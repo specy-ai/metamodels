@@ -44,7 +44,7 @@ import {
     type MarkdownReadResult,
     type Section,
 } from '../kit/markdown-reader.js';
-import { dateToken, distributionShape, durationToken, instantToken, num, pct, rowLiteral, scalarToken } from './printer.js';
+import { copyIsland, dateToken, distributionShape, durationToken, instantToken, num, pct, pinIsland, rowLiteral, scalarToken } from './printer.js';
 
 type Rec = Record<string, unknown>;
 
@@ -54,11 +54,13 @@ type Rec = Record<string, unknown>;
 
 export const SCENARIO_KIND: KindSpec[] = [{ kind: 'scenario', words: ['synth scenario', 'synthetic data scenario', 'synthetic-data scenario'] }];
 
-/** The six blocks of a scenario, as group headings. */
+/** The blocks of a scenario, as group headings. */
 export const BLOCK_KINDS: KindSpec[] = [
     { kind: 'populations', group: ['populations', 'population', 'rows', 'row counts', 'volumes', 'how many rows'] },
     { kind: 'outcomes', group: ['outcomes', 'outcome', 'facts', 'figures', 'targets', 'what the data adds up to'] },
     { kind: 'givens', group: ['givens', 'given', 'reference data', 'master data', 'supplied data', 'catalogues'] },
+    { kind: 'pins', group: ['pins', 'pin', 'pinned instances', 'pinned individuals', 'named instances', 'the cast'] },
+    { kind: 'copies', group: ['copies', 'copy', 'projections', 'mirrors', 're-entries'] },
     { kind: 'vocabulary', group: ['vocabulary', 'vocab', 'words', 'word lists', 'text'] },
     { kind: 'distributions', group: ['distributions', 'distribution', 'shapes', 'spreads'] },
     { kind: 'options', group: ['options', 'option', 'settings', 'knobs', 'generator options'] },
@@ -100,6 +102,15 @@ export function scenarioToMarkdown(doc: ScenarioJson): string {
     if (d.givens?.length) {
         w.heading(2, 'Givens');
         for (const g of d.givens as Rec[]) writeGiven(w, g);
+    }
+    // Pins and copies: one specy island each, the DSL being the clearest form of a fixed individual and of a field mapping
+    if (d.pins?.length) {
+        w.heading(2, 'Pins');
+        for (const pin of d.pins as Rec[]) w.code(pinIsland(pin));
+    }
+    if (d.copies?.length) {
+        w.heading(2, 'Copies');
+        for (const c of d.copies as Rec[]) w.code(copyIsland(c));
     }
     if (d.vocabulary) {
         w.heading(2, 'Vocabulary');
@@ -308,6 +319,7 @@ function writeOptions(w: MarkdownWriter, o: Rec): void {
     if (o.defaultDwell !== undefined) w.label('Default dwell', String(o.defaultDwell));
     if (o.reactionLatency !== undefined) w.label('Reaction latency', String(o.reactionLatency));
     if (o.rejections !== undefined) w.label('Rejections', num(o.rejections));
+    if (o.recurringEvents !== undefined) w.label('Recurring events', String(o.recurringEvents));
     const dwell = o.dwell as Record<string, string> | undefined;
     if (dwell && Object.keys(dwell).length) {
         w.labelList(
@@ -555,7 +567,7 @@ class SynthReader {
                 groups.set('outcomes', [...(groups.get('outcomes') ?? []), { blocks: [], children: [child], heading: child.heading }]);
                 continue;
             }
-            this.b.warn(child.heading!.line, `heading "${child.heading!.text}" names no part of a scenario (Populations, Outcomes, Givens, Vocabulary, Distributions, Options); its sub-headings are read in place`, 'MD-HEADING');
+            this.b.warn(child.heading!.line, `heading "${child.heading!.text}" names no part of a scenario (Populations, Outcomes, Givens, Pins, Copies, Vocabulary, Distributions, Options); its sub-headings are read in place`, 'MD-HEADING');
             this.reportUnmapped(collect(child.blocks, ANY_LABEL), `under the heading "${child.heading!.text}"`);
             for (const sub of child.children) {
                 const gk2 = groupKind(sub.heading!.text, BLOCK_KINDS);
@@ -578,6 +590,8 @@ class SynthReader {
         this.emitPopulations(popSections, line);
         if (groups.has('outcomes')) this.emitOutcomes(groups.get('outcomes')!);
         if (groups.has('givens')) this.emitGivens(groups.get('givens')!);
+        if (groups.has('pins')) this.emitIslandBlock('pins', 'Pins', groups.get('pins')!);
+        if (groups.has('copies')) this.emitIslandBlock('copies', 'Copies', groups.get('copies')!);
         if (groups.has('vocabulary')) this.emitVocabulary(groups.get('vocabulary')!);
         if (groups.has('distributions')) this.emitDistributions(groups.get('distributions')!);
         if (groups.has('options')) this.emitOptions(groups.get('options')!);
@@ -983,6 +997,22 @@ class SynthReader {
     }
 
     // -----------------------------------------------------------------------
+    // Pins and copies: specy islands, pasted verbatim inside the block
+    // -----------------------------------------------------------------------
+
+    private emitIslandBlock(keyword: 'pins' | 'copies', title: string, sections: Section[]): void {
+        const line = sections[0]?.heading?.line ?? 1;
+        this.b.open(keyword, line);
+        for (const s of sections) {
+            const parts = collect([...s.blocks, ...s.children.flatMap(c => c.blocks)], NO_LABEL);
+            this.islands(parts);
+            parts.description = undefined;
+            this.reportUnmapped(parts, `in ${title} (write each ${keyword === 'pins' ? 'pin' : 'copy'} as a specy code block)`);
+        }
+        this.b.close(line);
+    }
+
+    // -----------------------------------------------------------------------
     // Vocabulary, distributions, options
     // -----------------------------------------------------------------------
 
@@ -1156,6 +1186,12 @@ class SynthReader {
             simple('default-dwell', 'duration', 'default dwell', 'dwell default', 'mean dwell');
             simple('reaction-latency', 'duration', 'reaction latency', 'latency');
             simple('rejections', 'number', 'rejections', 'rejected commands', 'negative fixtures');
+            const recurring = this.take(parts, 'recurring events', 'recurring-events', 'recurring temporal events');
+            if (recurring) {
+                const v = pathToken(recurring.value).replace(/^"|"$/g, '').trim().toLowerCase().replace(/\s+/g, '-');
+                if (v === 'all' || v === 'with-effects') this.b.line(`recurring-events ${v}`, recurring.line);
+                else this.b.unmapped({ line: recurring.line }, `recurring events "${recurring.value}"`, 'expected all or with-effects');
+            }
             const dwell = this.take(parts, 'dwell', 'dwells', 'dwell times', 'transition dwell');
             const dwellItems = dwell?.list ?? [];
             const table = parts.tables.shift();

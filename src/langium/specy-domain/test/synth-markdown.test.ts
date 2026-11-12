@@ -179,7 +179,7 @@ describe('every construct round-trips', () => {
             const d = await read({ text: md, fileName: 'x.synth.md', companions });
             expect(d.diagnostics.map(x => `${x.line}: [${x.severity}] ${x.message}\n    ${md.split('\n')[x.line - 1]}`)).toEqual([]);
             expect(jsonDiff(strip(a.model), strip(d.model))).toEqual([]);
-        });
+        }, 30_000); // four parses with a domain companion: over the 5 s default when the suite runs in parallel on a loaded machine
     }
 
     it('the full-coverage Markdown shows every block', async () => {

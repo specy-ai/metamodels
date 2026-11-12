@@ -47,6 +47,8 @@ ScenarioDef:
         populations=PopulationsBlock
         outcomes=OutcomesBlock?
         givens=GivensBlock?
+        pins=PinsBlock?
+        copies=CopiesBlock?
         vocabulary=VocabularyBlock?
         distributions=DistributionsBlock?
         options=OptionsBlock?
@@ -303,8 +305,9 @@ GrammarDecl:
     field=SynthPath 'grammar' file=STRING ('by' by=SynthPath)?
     description=Description?;
 
+// SynthIdent, not ID alone: a locale may be spelled like a keyword of this grammar (`id`) or capitalised.
 LocaleName returns string:
-    ID | STRING;
+    SynthIdent | STRING;
 
 WordListDecl:
     field=SynthPath 'words' (file=STRING | '[' (values+=STRING (','? values+=STRING)*)? ']')
@@ -380,7 +383,7 @@ OptionsBlock:
     'options' '{' (entries+=OptionEntry)* '}';
 
 OptionEntry:
-    AlphaOption | DecimalsOption | NullRateOption | DefaultDwellOption | DwellBlock | ReactionLatencyOption | RejectionsOption;
+    AlphaOption | DecimalsOption | NullRateOption | DefaultDwellOption | DwellBlock | ReactionLatencyOption | RejectionsOption | RecurringEventsOption;
 
 AlphaOption:       'alpha' value=NUMBER;
 DecimalsOption:    'decimals' value=NUMBER;
@@ -388,6 +391,8 @@ NullRateOption:    'null-rate' value=Fraction;
 DefaultDwellOption:'default-dwell' value=DurationText;
 ReactionLatencyOption: 'reaction-latency' value=DurationText;
 RejectionsOption:  'rejections' value=NUMBER;
+// all (the default): every occurrence of a recurring temporal event; with-effects: only those that cause a step the document holds.
+RecurringEventsOption: 'recurring-events' value=('all' | 'with-effects');
 
 DwellBlock:
     'dwell' '{' (entries+=DwellEntry)* '}';
@@ -398,6 +403,157 @@ DwellEntry:
 // 4h, 2d, 45min, 30s, 500ms, 1w — or any string synthy's duration parser reads ("PT2H", "3 days").
 DurationText returns string:
     DURATION | STRING;
+
+// -----------------------------------------------------------------------------
+// Pins — the individuals a story is about (metamodel: Pin). A pin is one row of
+// its row source: its identity when given, its label, values, links, history
+// and notes are fixed, everything else is still drawn. A value may be taken from
+// another pin (`loyaltyCode = regular.loyaltyCode`).
+//
+//   pins {
+//       regular = Customer id "c-0001" label "The regular" :: "comes every morning" {
+//           name = "Sample regular"
+//           referredBy -> none
+//       }
+//       saturday = Order label "Saturday's order" {
+//           customer -> regular
+//           total = { amount: 12.40, currency: "EUR" }
+//           history {
+//               placed at 2026-03-07T08:10:00Z
+//               paid   at 2026-03-07T08:12:00Z on "Pay"
+//           }
+//           note total "the total is the two lines" "2 × 4.20 + 1 × 4.00"
+//       }
+//       croissants = OrderLine in saturday.lines { quantity = 2 }
+//   }
+// -----------------------------------------------------------------------------
+
+PinsBlock:
+    'pins' '{' (pins+=PinDecl)* '}';
+
+// `copy of key`: a row of a copy's target, the copy of the pinned source row `key`.
+PinDecl:
+    key=SynthIdent '=' entity=[DomainRef:TypeName]
+    ('copy' 'of' copyOf=SynthIdent)?
+    ('id' id=PinId)?
+    ('in' owner=SynthIdent '.' slot=SynthIdent)?
+    ('label' label=STRING)?
+    description=Description?
+    ('{' (entries+=PinEntry)* '}')?;
+
+// An identity is a text or a number (a value-typed identity as its compact text).
+PinId:
+    text=STRING | number=NUMBER;
+
+PinEntry:
+    PinValue | PinLink | PinHistory | PinNote;
+
+// A slot of the pin's class (or a member of a value it holds) and its value.
+// `:: "…"` labels a value taken from another pin: the pair it makes.
+PinValue:
+    steps+=SynthPathStep ('.' steps+=SynthPathStep)* '=' value=PinValueExpr description=Description? ','?;
+
+// In a given row's spelling, plus a date, an instant or an enum member written
+// bare, `none` for an absent value, and `key.path`: the value another pin holds.
+// `none`, a member and a pin key are words, told apart by the normalizer.
+PinValueExpr:
+      {infer PinText} value=STRING
+    | {infer PinNumber} value=NUMBER
+    | {infer PinBoolean} value=BooleanKw
+    | {infer PinNull} value='null'
+    | {infer PinTemporal} value=(DATE_TIME | DATE | DURATION)
+    | {infer PinWord} word=SynthIdent ('.' steps+=SynthIdent)*
+    | {infer PinObject} row=RowLiteral
+    | {infer PinList} list=RowArray;
+
+// A reference of the pin's class and the pins it points at; `none` leaves it empty.
+PinLink:
+    slot=[DomainRef:SynthIdent] '->' (targets+=SynthIdent | many?='[' (targets+=SynthIdent (','? targets+=SynthIdent)*)? ']') ','?;
+
+// The states the instance went through, the first one reached from [*], each
+// at its instant; `on` names the operation when several transitions join two states.
+PinHistory:
+    'history' '{' (moves+=PinMove)* '}';
+
+// `state`, a state of the class's first machine, or `Machine.state`.
+PinMove:
+    (machine=SynthIdent '.')? state=SynthIdent 'at' at=InstantLiteral ('on' operation=STRING)? ','?;
+
+// The author's statement about the instance, or one of its slots: a check whose source is a note.
+// The author's verdict: it holds, unless the note says `broken`.
+PinNote:
+    'note' (steps+=SynthIdent ('.' steps+=SynthIdent)*)? label=STRING detail=STRING? broken?='broken'? ','?;
+
+// -----------------------------------------------------------------------------
+// Copies — how the rows of one entity mirror the rows of another, field by
+// field (metamodel: Copy). A projection follows its source: a read-only entity
+// refreshed on a schedule. A re-entry is copied once, some time after its
+// source row appears: an entity someone types again. Paths and the condition
+// are read on the source row.
+//
+//   copies {
+//       PaidOrder from Order where status = paid refreshed daily at 02:00 {
+//           total = total.amount
+//       }
+//       Invoice from Order where status = paid after 1d .. 5d {
+//           amount       = total.amount mistyped 2%
+//           customerName = customer.name retyped
+//           note         = omitted 70%
+//       }
+//   }
+// -----------------------------------------------------------------------------
+
+CopiesBlock:
+    'copies' '{' (copies+=CopyDecl)* '}';
+
+CopyDecl:
+    target=[DomainRef:TypeName] 'from' source=[DomainRef:TypeName]
+    ('where' where=CopyWhere)?
+    refresh=CopyRefresh?
+    after=CopyAfter?
+    description=Description?
+    '{' (fields+=CopyField)* '}';
+
+CopyRefresh:
+    'refreshed' (daily?='daily' 'at' at=ClockTime | 'every' every=DurationText ('at' at=ClockTime)?);
+
+CopyAfter:
+    'after' min=DurationText ('..' max=DurationText)?;
+
+// A field of the target, and the path on the source it copies, with its drift;
+// or `omitted`: the field is left empty. `omitted` is tried first: a source
+// field of that name cannot be copied.
+CopyField:
+    steps+=SynthPathStep '=' (omitted?='omitted' rate=Fraction? | from=CopyPath drift=CopyDrift?) ','?;
+
+CopyPath:
+    steps+=SynthPathStep ('.' steps+=SynthPathStep)*;
+
+CopyDrift:
+      kind='retyped' rate=Fraction?
+    | kind='mistyped' rate=Fraction;
+
+// The source rows that have a copy: a rate's predicate, read on the source row.
+CopyWhere:
+    CopyOr;
+
+CopyOr infers CopyWhere:
+    CopyAnd ({infer CopyBinary.left=current} op='or' right=CopyAnd)*;
+
+CopyAnd infers CopyWhere:
+    CopyUnary ({infer CopyBinary.left=current} op='and' right=CopyUnary)*;
+
+CopyUnary infers CopyWhere:
+    {infer CopyNot} 'not' operand=CopyUnary | CopyPrimary;
+
+CopyPrimary infers CopyWhere:
+    '(' CopyOr ')' | CopyCondition;
+
+CopyCondition:
+    path=CopyPath (op=('=' | '!=') (member=SynthIdent | literal=BooleanKw))?;
+
+ClockTime returns string:
+    TIME | STRING;
 
 // -----------------------------------------------------------------------------
 // Dot-paths into the domain
@@ -446,7 +602,9 @@ SynthKeywordAsIdent returns string:
     | 'curve' | 'total' | 'share' | 'mix' | 'rate' | 'rollup' | 'exactly' | 'from'
     | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'given' | 'rejections'
     | 'vocabulary' | 'locale' | 'pack' | 'words' | 'distributions' | 'uniform' | 'lognormal' | 'median' | 'sigma' | 'zipf'
-    | 'since' | 'as' | 'when' | 'among' | 'grammar';
+    | 'since' | 'as' | 'when' | 'among' | 'grammar'
+    | 'pins' | 'id' | 'label' | 'in' | 'history' | 'at' | 'on' | 'note' | 'copy' | 'of' | 'broken' | 'all'
+    | 'copies' | 'where' | 'refreshed' | 'daily' | 'every' | 'after' | 'retyped' | 'mistyped' | 'omitted';
 
 SynthIdent returns string:
     ID | TYPE_NAME | SynthKeywordAsIdent;
@@ -458,6 +616,8 @@ SynthIdent returns string:
 // -----------------------------------------------------------------------------
 
 terminal DATE_TIME: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?/;
+// hh:mm, the time of day a refresh runs at
+terminal TIME: /\d{2}:\d{2}(?!\d)/;
 terminal PERIOD_KEY: /\d{4}-(W\d{2}|Q[1-4])(?!\w)/;
 terminal DATE: /\d{4}-\d{2}(-\d{2})?(?!\d)/;
 terminal DURATION: /\d+(\.\d+)?(ms|min|s|h|d|w)(?!\w)/;

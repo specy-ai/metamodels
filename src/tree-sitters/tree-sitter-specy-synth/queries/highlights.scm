@@ -19,6 +19,8 @@
 "mix" @keyword.type
 "rate" @keyword.type
 "rollup" @keyword.type
+"pins" @keyword.type
+"copies" @keyword.type
 
 (scenario_def name: (scenario_name) @type.definition)
 (outcome_name) @function
@@ -124,3 +126,13 @@
 "," @punctuation.delimiter
 ":" @punctuation.delimiter
 "." @punctuation.delimiter
+
+; Pins and copies
+[
+  "id" "label" "in" "history" "at" "on" "note"
+  "where" "refreshed" "daily" "every" "after" "retyped" "mistyped" "omitted"
+] @keyword
+"->" @operator
+(pin_decl key: (member_name) @variable)
+(pin_link target: (member_name) @variable)
+(time) @number

@@ -121,6 +121,18 @@ All parsers use standard neovim tree-sitter capture names:
 | `@punctuation.delimiter` | `,`, `:` |
 
 
+## Known limits
+
+The tree-sitter parsers serve highlighting only; the Langium parser (the CLI, the language server) is the one that decides what a file means. Where a word is both a keyword and a name, Langium looks ahead and reads it right. Tree-sitter's LR parser has to choose one reading once and for all, and takes the keyword. In a `.synth` file this mis-highlights three cases, which Langium reads correctly. The choices are the `prec.right` comments in `tree-sitter-specy-synth/grammar.js`.
+
+- After a pin's class, `copy`, `id`, `in` and `label` open the pin's clause. So a pin keyed `copy`, `id`, `in` or `label` that comes right after a pin without a body is highlighted as an error. Give the pin before it a body (`{ }`), or another key.
+- After an instant in a history, `on` names the operation. So a state called `on` right after an entry without `on "…"` is highlighted as an error.
+- After a copy's path, `retyped` and `mistyped` are its drift. So a target field called `retyped` or `mistyped` right after a field without drift is highlighted as an error.
+- After a note's texts, `broken` is its verdict. So a slot called `broken` right after a note is highlighted as an error.
+
+One more choice belongs to the language, not to tree-sitter: in a copy, `field = omitted` always leaves the field empty, in both parsers. A source field named `omitted` cannot be copied (SYNTH-METAMODEL.md, Copy).
+
+
 ## Project structure
 
 ```

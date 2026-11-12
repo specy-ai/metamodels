@@ -18,6 +18,7 @@ export const SpecyDomainTerminals = {
     NUMBER: /-?\d+(\.\d+)?/,
     REGEX: /\[[^\]]*[a-z][^\]]*\][*+?]/,
     DATE_TIME: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?/,
+    TIME: /\d{2}:\d{2}(?!\d)/,
     PERIOD_KEY: /\d{4}-(W\d{2}|Q[1-4])(?!\w)/,
     DATE: /\d{4}-\d{2}(-\d{2})?(?!\d)/,
     DURATION: /\d+(\.\d+)?(ms|min|s|h|d|w)(?!\w)/,
@@ -73,9 +74,11 @@ export type SpecyDomainKeywordNames =
     | "addresses"
     | "adequately-served"
     | "advances"
+    | "after"
     | "aggregate"
     | "agreement"
     | "alert"
+    | "all"
     | "alpha"
     | "among"
     | "analytics"
@@ -91,6 +94,7 @@ export type SpecyDomainKeywordNames =
     | "assumption"
     | "async"
     | "asynchronous-projection"
+    | "at"
     | "automated"
     | "avoid"
     | "backoffice"
@@ -99,6 +103,7 @@ export type SpecyDomainKeywordNames =
     | "blocks"
     | "boolean"
     | "boundedContext"
+    | "broken"
     | "businessDay"
     | "businessDays"
     | "by"
@@ -130,6 +135,8 @@ export type SpecyDomainKeywordNames =
     | "context"
     | "contractual"
     | "coordination"
+    | "copies"
+    | "copy"
     | "core"
     | "could"
     | "count"
@@ -141,6 +148,7 @@ export type SpecyDomainKeywordNames =
     | "curve"
     | "customer-feedback"
     | "d"
+    | "daily"
     | "date"
     | "datetime"
     | "day"
@@ -232,6 +240,7 @@ export type SpecyDomainKeywordNames =
     | "h"
     | "handles"
     | "high"
+    | "history"
     | "horizon"
     | "hotspot"
     | "hours"
@@ -267,6 +276,7 @@ export type SpecyDomainKeywordNames =
     | "job"
     | "journey"
     | "json"
+    | "label"
     | "likelihood"
     | "list"
     | "locale"
@@ -294,6 +304,7 @@ export type SpecyDomainKeywordNames =
     | "min"
     | "minLength"
     | "minutes"
+    | "mistyped"
     | "mitigate"
     | "mitigation"
     | "mix"
@@ -310,10 +321,12 @@ export type SpecyDomainKeywordNames =
     | "node"
     | "non-goals"
     | "not"
+    | "note"
     | "null"
     | "null-rate"
     | "of"
     | "offset"
+    | "omitted"
     | "on"
     | "oneway"
     | "open"
@@ -342,6 +355,7 @@ export type SpecyDomainKeywordNames =
     | "persona"
     | "phase"
     | "physical"
+    | "pins"
     | "planned"
     | "populations"
     | "postcondition"
@@ -371,8 +385,10 @@ export type SpecyDomainKeywordNames =
     | "reads-from"
     | "realizes"
     | "reconciliation"
+    | "recurring-events"
     | "reference"
     | "references"
+    | "refreshed"
     | "region"
     | "regulatory"
     | "rejected"
@@ -393,6 +409,7 @@ export type SpecyDomainKeywordNames =
     | "resource"
     | "retry"
     | "returns"
+    | "retyped"
     | "risk"
     | "role"
     | "rollup"
@@ -506,6 +523,7 @@ export type SpecyDomainKeywordNames =
     | "weight"
     | "when"
     | "where"
+    | "with-effects"
     | "wont"
     | "words"
     | "y"
@@ -734,6 +752,12 @@ export function isBooleanKw(item: unknown): item is BooleanKw {
     return item === 'true' || item === 'false';
 }
 
+export type ClockTime = string;
+
+export function isClockTime(item: unknown): item is ClockTime {
+    return (typeof item === 'string' && (/\d{2}:\d{2}(?!\d)/.test(item) || /"[^"]*"/.test(item)));
+}
+
 export type CollectionKind = 'list' | 'map' | 'set';
 
 export function isCollectionKind(item: unknown): item is CollectionKind {
@@ -772,6 +796,14 @@ export type CoordinationStyle = 'choreography' | 'orchestration';
 
 export function isCoordinationStyle(item: unknown): item is CoordinationStyle {
     return item === 'choreography' || item === 'orchestration';
+}
+
+export type CopyWhere = CopyBinary | CopyCondition | CopyNot;
+
+export const CopyWhere = 'CopyWhere';
+
+export function isCopyWhere(item: unknown): item is CopyWhere {
+    return reflection.isInstance(item, CopyWhere);
 }
 
 export type DateLiteral = string;
@@ -882,10 +914,10 @@ export function isLiteralValue(item: unknown): item is LiteralValue {
     return reflection.isInstance(item, LiteralValue);
 }
 
-export type LocaleName = string;
+export type LocaleName = SynthIdent | string;
 
 export function isLocaleName(item: unknown): item is LocaleName {
-    return (typeof item === 'string' && (/[a-zA-Z_][a-zA-Z0-9_]*/.test(item) || /"[^"]*"/.test(item)));
+    return isSynthIdent(item) || (typeof item === 'string' && (/"[^"]*"/.test(item)));
 }
 
 export type OperationClause = CreatesClause | EmitsClause | ForeachClause | PostconditionClause | PreconditionClause | ResolvesClause | ReturnsClause | ServiceCallClause | SetsClause;
@@ -910,7 +942,7 @@ export function isOperationRef(item: unknown): item is OperationRef {
     return isIdent(item) || (typeof item === 'string' && (/"[^"]*"/.test(item)));
 }
 
-export type OptionEntry = AlphaOption | DecimalsOption | DefaultDwellOption | DwellBlock | NullRateOption | ReactionLatencyOption | RejectionsOption;
+export type OptionEntry = AlphaOption | DecimalsOption | DefaultDwellOption | DwellBlock | NullRateOption | ReactionLatencyOption | RecurringEventsOption | RejectionsOption;
 
 export const OptionEntry = 'OptionEntry';
 
@@ -936,6 +968,22 @@ export type PeriodKey = string;
 
 export function isPeriodKey(item: unknown): item is PeriodKey {
     return (typeof item === 'string' && (/\d{4}-(W\d{2}|Q[1-4])(?!\w)/.test(item) || /\d{4}-\d{2}(-\d{2})?(?!\d)/.test(item) || /-?\d+(\.\d+)?/.test(item)));
+}
+
+export type PinEntry = PinHistory | PinLink | PinNote | PinValue;
+
+export const PinEntry = 'PinEntry';
+
+export function isPinEntry(item: unknown): item is PinEntry {
+    return reflection.isInstance(item, PinEntry);
+}
+
+export type PinValueExpr = PinBoolean | PinList | PinNull | PinNumber | PinObject | PinTemporal | PinText | PinWord;
+
+export const PinValueExpr = 'PinValueExpr';
+
+export function isPinValueExpr(item: unknown): item is PinValueExpr {
+    return reflection.isInstance(item, PinValueExpr);
 }
 
 export type PrdAssumptionStatus = 'invalidated' | 'unvalidated' | 'validated';
@@ -1208,10 +1256,10 @@ export function isSynthIdent(item: unknown): item is SynthIdent {
     return isSynthKeywordAsIdent(item) || (typeof item === 'string' && (/[a-zA-Z_][a-zA-Z0-9_]*/.test(item) || /[A-Z][a-zA-Z0-9]*(?!\w)/.test(item)));
 }
 
-export type SynthKeywordAsIdent = 'alpha' | 'among' | 'as' | 'by' | 'clock' | 'count' | 'csv' | 'curve' | 'day' | 'decimals' | 'distributions' | 'dwell' | 'exactly' | 'from' | 'given' | 'givens' | 'grammar' | 'horizon' | 'json' | 'locale' | 'lognormal' | 'median' | 'mix' | 'month' | 'options' | 'outcomes' | 'over' | 'pack' | 'per' | 'populations' | 'quarter' | 'rate' | 'rejections' | 'rollup' | 'rows' | 'scenario' | 'seed' | 'share' | 'sigma' | 'since' | 'total' | 'uniform' | 'vocabulary' | 'week' | 'when' | 'words' | 'year' | 'zipf';
+export type SynthKeywordAsIdent = 'after' | 'all' | 'alpha' | 'among' | 'as' | 'at' | 'broken' | 'by' | 'clock' | 'copies' | 'copy' | 'count' | 'csv' | 'curve' | 'daily' | 'day' | 'decimals' | 'distributions' | 'dwell' | 'every' | 'exactly' | 'from' | 'given' | 'givens' | 'grammar' | 'history' | 'horizon' | 'id' | 'in' | 'json' | 'label' | 'locale' | 'lognormal' | 'median' | 'mistyped' | 'mix' | 'month' | 'note' | 'of' | 'omitted' | 'on' | 'options' | 'outcomes' | 'over' | 'pack' | 'per' | 'pins' | 'populations' | 'quarter' | 'rate' | 'refreshed' | 'rejections' | 'retyped' | 'rollup' | 'rows' | 'scenario' | 'seed' | 'share' | 'sigma' | 'since' | 'total' | 'uniform' | 'vocabulary' | 'week' | 'when' | 'where' | 'words' | 'year' | 'zipf';
 
 export function isSynthKeywordAsIdent(item: unknown): item is SynthKeywordAsIdent {
-    return item === 'count' || item === 'per' || item === 'by' || item === 'rows' || item === 'over' || item === 'csv' || item === 'json' || item === 'alpha' || item === 'decimals' || item === 'dwell' || item === 'clock' || item === 'seed' || item === 'horizon' || item === 'scenario' || item === 'populations' || item === 'outcomes' || item === 'givens' || item === 'options' || item === 'curve' || item === 'total' || item === 'share' || item === 'mix' || item === 'rate' || item === 'rollup' || item === 'exactly' || item === 'from' || item === 'day' || item === 'week' || item === 'month' || item === 'quarter' || item === 'year' || item === 'given' || item === 'rejections' || item === 'vocabulary' || item === 'locale' || item === 'pack' || item === 'words' || item === 'distributions' || item === 'uniform' || item === 'lognormal' || item === 'median' || item === 'sigma' || item === 'zipf' || item === 'since' || item === 'as' || item === 'when' || item === 'among' || item === 'grammar';
+    return item === 'count' || item === 'per' || item === 'by' || item === 'rows' || item === 'over' || item === 'csv' || item === 'json' || item === 'alpha' || item === 'decimals' || item === 'dwell' || item === 'clock' || item === 'seed' || item === 'horizon' || item === 'scenario' || item === 'populations' || item === 'outcomes' || item === 'givens' || item === 'options' || item === 'curve' || item === 'total' || item === 'share' || item === 'mix' || item === 'rate' || item === 'rollup' || item === 'exactly' || item === 'from' || item === 'day' || item === 'week' || item === 'month' || item === 'quarter' || item === 'year' || item === 'given' || item === 'rejections' || item === 'vocabulary' || item === 'locale' || item === 'pack' || item === 'words' || item === 'distributions' || item === 'uniform' || item === 'lognormal' || item === 'median' || item === 'sigma' || item === 'zipf' || item === 'since' || item === 'as' || item === 'when' || item === 'among' || item === 'grammar' || item === 'pins' || item === 'id' || item === 'label' || item === 'in' || item === 'history' || item === 'at' || item === 'on' || item === 'note' || item === 'copy' || item === 'of' || item === 'broken' || item === 'all' || item === 'copies' || item === 'where' || item === 'refreshed' || item === 'daily' || item === 'every' || item === 'after' || item === 'retyped' || item === 'mistyped' || item === 'omitted';
 }
 
 export type SynthPeriod = 'day' | 'month' | 'quarter' | 'week' | 'year';
@@ -2580,6 +2628,145 @@ export function isContextMapBlock(item: unknown): item is ContextMapBlock {
     return reflection.isInstance(item, ContextMapBlock);
 }
 
+export interface CopiesBlock extends langium.AstNode {
+    readonly $container: ScenarioDef;
+    readonly $type: 'CopiesBlock';
+    copies: Array<CopyDecl>;
+}
+
+export const CopiesBlock = 'CopiesBlock';
+
+export function isCopiesBlock(item: unknown): item is CopiesBlock {
+    return reflection.isInstance(item, CopiesBlock);
+}
+
+export interface CopyAfter extends langium.AstNode {
+    readonly $container: CopyDecl;
+    readonly $type: 'CopyAfter';
+    max?: DurationText;
+    min: DurationText;
+}
+
+export const CopyAfter = 'CopyAfter';
+
+export function isCopyAfter(item: unknown): item is CopyAfter {
+    return reflection.isInstance(item, CopyAfter);
+}
+
+export interface CopyBinary extends langium.AstNode {
+    readonly $container: CopyBinary | CopyDecl | CopyNot;
+    readonly $type: 'CopyBinary';
+    left: CopyWhere;
+    op: 'and' | 'or';
+    right: CopyWhere;
+}
+
+export const CopyBinary = 'CopyBinary';
+
+export function isCopyBinary(item: unknown): item is CopyBinary {
+    return reflection.isInstance(item, CopyBinary);
+}
+
+export interface CopyCondition extends langium.AstNode {
+    readonly $container: CopyBinary | CopyDecl | CopyNot;
+    readonly $type: 'CopyCondition';
+    literal?: BooleanKw;
+    member?: SynthIdent;
+    op?: '!=' | '=';
+    path: CopyPath;
+}
+
+export const CopyCondition = 'CopyCondition';
+
+export function isCopyCondition(item: unknown): item is CopyCondition {
+    return reflection.isInstance(item, CopyCondition);
+}
+
+export interface CopyDecl extends langium.AstNode {
+    readonly $container: CopiesBlock;
+    readonly $type: 'CopyDecl';
+    after?: CopyAfter;
+    description?: Description;
+    fields: Array<CopyField>;
+    refresh?: CopyRefresh;
+    source: langium.Reference<DomainRef>;
+    target: langium.Reference<DomainRef>;
+    where?: CopyWhere;
+}
+
+export const CopyDecl = 'CopyDecl';
+
+export function isCopyDecl(item: unknown): item is CopyDecl {
+    return reflection.isInstance(item, CopyDecl);
+}
+
+export interface CopyDrift extends langium.AstNode {
+    readonly $container: CopyField;
+    readonly $type: 'CopyDrift';
+    kind: 'mistyped' | 'retyped';
+    rate?: Fraction;
+}
+
+export const CopyDrift = 'CopyDrift';
+
+export function isCopyDrift(item: unknown): item is CopyDrift {
+    return reflection.isInstance(item, CopyDrift);
+}
+
+export interface CopyField extends langium.AstNode {
+    readonly $container: CopyDecl;
+    readonly $type: 'CopyField';
+    drift?: CopyDrift;
+    from?: CopyPath;
+    omitted: boolean;
+    rate?: Fraction;
+    steps: Array<SynthPathStep>;
+}
+
+export const CopyField = 'CopyField';
+
+export function isCopyField(item: unknown): item is CopyField {
+    return reflection.isInstance(item, CopyField);
+}
+
+export interface CopyNot extends langium.AstNode {
+    readonly $container: CopyBinary | CopyDecl | CopyNot;
+    readonly $type: 'CopyNot';
+    operand: CopyWhere;
+}
+
+export const CopyNot = 'CopyNot';
+
+export function isCopyNot(item: unknown): item is CopyNot {
+    return reflection.isInstance(item, CopyNot);
+}
+
+export interface CopyPath extends langium.AstNode {
+    readonly $container: CopyCondition | CopyField;
+    readonly $type: 'CopyPath';
+    steps: Array<SynthPathStep>;
+}
+
+export const CopyPath = 'CopyPath';
+
+export function isCopyPath(item: unknown): item is CopyPath {
+    return reflection.isInstance(item, CopyPath);
+}
+
+export interface CopyRefresh extends langium.AstNode {
+    readonly $container: CopyDecl;
+    readonly $type: 'CopyRefresh';
+    at: ClockTime;
+    daily: boolean;
+    every?: DurationText;
+}
+
+export const CopyRefresh = 'CopyRefresh';
+
+export function isCopyRefresh(item: unknown): item is CopyRefresh {
+    return reflection.isInstance(item, CopyRefresh);
+}
+
 export interface CreatesClause extends langium.AstNode {
     readonly $container: ForeachClause | OperationBody;
     readonly $type: 'CreatesClause';
@@ -2687,7 +2874,7 @@ export function isDescribesClause(item: unknown): item is DescribesClause {
 }
 
 export interface Description extends langium.AstNode {
-    readonly $container: AggregateDef | AgreementDef | ApplicationServiceDef | ArchArchitectureDef | ArchAreaDef | ArchBoundedContextDecl | ArchChannelDef | ArchComponentDef | ArchConnectorDef | ArchContainerDef | ArchDependencyDef | ArchEnumDef | ArchEnvironmentDef | ArchExceptionDef | ArchExternalSystemDef | ArchFieldDef | ArchFlowDef | ArchHotspotDef | ArchInterfaceDef | ArchNodeDef | ArchOperationDef | ArchOrgExternalSystemDef | ArchOrgSystemDef | ArchOrganizationDef | ArchPersonDef | ArchPhaseDef | ArchResourceDef | ArchStructDef | ArchSystemDef | ArchUnionDef | BindingDecl | CommandDef | CommandTriggeredOp | ContextDef | CurveOutcome | DistributionDecl | DomainServiceDef | EntityDef | EnumDef | EnumValue | ErrorEventDef | EscalationChainDef | EscalationStep | EventDef | ExternalEventDef | FieldDecl | GivenDecl | GrammarDecl | InfrastructureServiceDef | InterfaceDef | InternalOp | InvariantDef | MixOutcome | ModuleDef | OperationSignature | OrganizationDef | PopulationDecl | PostconditionClause | PreconditionClause | QueryDef | RateOutcome | ReactionDef | ReadOnlyEntityDef | ReconciliationDef | ReferenceDecl | RepositoryDef | RollupOutcome | SafeOpDef | ScenarioDef | ScopedInvariantDef | ServiceCallClause | ShareOutcome | StateDef | StateMachineDef | SubdomainDecl | TemporalEventDef | TotalOutcome | TransitionDef | ValueDef | ValueOpDef | WordListDecl;
+    readonly $container: AggregateDef | AgreementDef | ApplicationServiceDef | ArchArchitectureDef | ArchAreaDef | ArchBoundedContextDecl | ArchChannelDef | ArchComponentDef | ArchConnectorDef | ArchContainerDef | ArchDependencyDef | ArchEnumDef | ArchEnvironmentDef | ArchExceptionDef | ArchExternalSystemDef | ArchFieldDef | ArchFlowDef | ArchHotspotDef | ArchInterfaceDef | ArchNodeDef | ArchOperationDef | ArchOrgExternalSystemDef | ArchOrgSystemDef | ArchOrganizationDef | ArchPersonDef | ArchPhaseDef | ArchResourceDef | ArchStructDef | ArchSystemDef | ArchUnionDef | BindingDecl | CommandDef | CommandTriggeredOp | ContextDef | CopyDecl | CurveOutcome | DistributionDecl | DomainServiceDef | EntityDef | EnumDef | EnumValue | ErrorEventDef | EscalationChainDef | EscalationStep | EventDef | ExternalEventDef | FieldDecl | GivenDecl | GrammarDecl | InfrastructureServiceDef | InterfaceDef | InternalOp | InvariantDef | MixOutcome | ModuleDef | OperationSignature | OrganizationDef | PinDecl | PinValue | PopulationDecl | PostconditionClause | PreconditionClause | QueryDef | RateOutcome | ReactionDef | ReadOnlyEntityDef | ReconciliationDef | ReferenceDecl | RepositoryDef | RollupOutcome | SafeOpDef | ScenarioDef | ScopedInvariantDef | ServiceCallClause | ShareOutcome | StateDef | StateMachineDef | SubdomainDecl | TemporalEventDef | TotalOutcome | TransitionDef | ValueDef | ValueOpDef | WordListDecl;
     readonly $type: 'Description';
     text: string;
 }
@@ -3155,7 +3342,7 @@ export function isForeachClause(item: unknown): item is ForeachClause {
 }
 
 export interface Fraction extends langium.AstNode {
-    readonly $container: AmongValue | MixEntry | NullRateOption | RateOutcome | RatePoint | ShareEntry;
+    readonly $container: AmongValue | CopyDrift | CopyField | MixEntry | NullRateOption | RateOutcome | RatePoint | ShareEntry;
     readonly $type: 'Fraction';
     percent: boolean;
     value: string;
@@ -3776,6 +3963,218 @@ export const PathSegment = 'PathSegment';
 
 export function isPathSegment(item: unknown): item is PathSegment {
     return reflection.isInstance(item, PathSegment);
+}
+
+export interface PinBoolean extends langium.AstNode {
+    readonly $container: PinValue;
+    readonly $type: 'PinBoolean';
+    value: BooleanKw;
+}
+
+export const PinBoolean = 'PinBoolean';
+
+export function isPinBoolean(item: unknown): item is PinBoolean {
+    return reflection.isInstance(item, PinBoolean);
+}
+
+export interface PinDecl extends langium.AstNode {
+    readonly $container: PinsBlock;
+    readonly $type: 'PinDecl';
+    copyOf?: SynthIdent;
+    description?: Description;
+    entity: langium.Reference<DomainRef>;
+    entries: Array<PinEntry>;
+    id?: PinId;
+    key: SynthIdent;
+    label?: string;
+    owner?: SynthIdent;
+    slot?: SynthIdent;
+}
+
+export const PinDecl = 'PinDecl';
+
+export function isPinDecl(item: unknown): item is PinDecl {
+    return reflection.isInstance(item, PinDecl);
+}
+
+export interface PinHistory extends langium.AstNode {
+    readonly $container: PinDecl;
+    readonly $type: 'PinHistory';
+    moves: Array<PinMove>;
+}
+
+export const PinHistory = 'PinHistory';
+
+export function isPinHistory(item: unknown): item is PinHistory {
+    return reflection.isInstance(item, PinHistory);
+}
+
+export interface PinId extends langium.AstNode {
+    readonly $container: PinDecl;
+    readonly $type: 'PinId';
+    number?: string;
+    text?: string;
+}
+
+export const PinId = 'PinId';
+
+export function isPinId(item: unknown): item is PinId {
+    return reflection.isInstance(item, PinId);
+}
+
+export interface PinLink extends langium.AstNode {
+    readonly $container: PinDecl;
+    readonly $type: 'PinLink';
+    many: boolean;
+    slot: langium.Reference<DomainRef>;
+    targets: Array<SynthIdent>;
+}
+
+export const PinLink = 'PinLink';
+
+export function isPinLink(item: unknown): item is PinLink {
+    return reflection.isInstance(item, PinLink);
+}
+
+export interface PinList extends langium.AstNode {
+    readonly $container: PinValue;
+    readonly $type: 'PinList';
+    list: RowArray;
+}
+
+export const PinList = 'PinList';
+
+export function isPinList(item: unknown): item is PinList {
+    return reflection.isInstance(item, PinList);
+}
+
+export interface PinMove extends langium.AstNode {
+    readonly $container: PinHistory;
+    readonly $type: 'PinMove';
+    at: InstantLiteral;
+    machine?: SynthIdent;
+    operation?: string;
+    state: SynthIdent;
+}
+
+export const PinMove = 'PinMove';
+
+export function isPinMove(item: unknown): item is PinMove {
+    return reflection.isInstance(item, PinMove);
+}
+
+export interface PinNote extends langium.AstNode {
+    readonly $container: PinDecl;
+    readonly $type: 'PinNote';
+    broken: boolean;
+    detail?: string;
+    label: string;
+    steps: Array<SynthIdent>;
+}
+
+export const PinNote = 'PinNote';
+
+export function isPinNote(item: unknown): item is PinNote {
+    return reflection.isInstance(item, PinNote);
+}
+
+export interface PinNull extends langium.AstNode {
+    readonly $container: PinValue;
+    readonly $type: 'PinNull';
+    value: 'null';
+}
+
+export const PinNull = 'PinNull';
+
+export function isPinNull(item: unknown): item is PinNull {
+    return reflection.isInstance(item, PinNull);
+}
+
+export interface PinNumber extends langium.AstNode {
+    readonly $container: PinValue;
+    readonly $type: 'PinNumber';
+    value: string;
+}
+
+export const PinNumber = 'PinNumber';
+
+export function isPinNumber(item: unknown): item is PinNumber {
+    return reflection.isInstance(item, PinNumber);
+}
+
+export interface PinObject extends langium.AstNode {
+    readonly $container: PinValue;
+    readonly $type: 'PinObject';
+    row: RowLiteral;
+}
+
+export const PinObject = 'PinObject';
+
+export function isPinObject(item: unknown): item is PinObject {
+    return reflection.isInstance(item, PinObject);
+}
+
+export interface PinsBlock extends langium.AstNode {
+    readonly $container: ScenarioDef;
+    readonly $type: 'PinsBlock';
+    pins: Array<PinDecl>;
+}
+
+export const PinsBlock = 'PinsBlock';
+
+export function isPinsBlock(item: unknown): item is PinsBlock {
+    return reflection.isInstance(item, PinsBlock);
+}
+
+export interface PinTemporal extends langium.AstNode {
+    readonly $container: PinValue;
+    readonly $type: 'PinTemporal';
+    value: string;
+}
+
+export const PinTemporal = 'PinTemporal';
+
+export function isPinTemporal(item: unknown): item is PinTemporal {
+    return reflection.isInstance(item, PinTemporal);
+}
+
+export interface PinText extends langium.AstNode {
+    readonly $container: PinValue;
+    readonly $type: 'PinText';
+    value: string;
+}
+
+export const PinText = 'PinText';
+
+export function isPinText(item: unknown): item is PinText {
+    return reflection.isInstance(item, PinText);
+}
+
+export interface PinValue extends langium.AstNode {
+    readonly $container: PinDecl;
+    readonly $type: 'PinValue';
+    description?: Description;
+    steps: Array<SynthPathStep>;
+    value: PinValueExpr;
+}
+
+export const PinValue = 'PinValue';
+
+export function isPinValue(item: unknown): item is PinValue {
+    return reflection.isInstance(item, PinValue);
+}
+
+export interface PinWord extends langium.AstNode {
+    readonly $container: PinValue;
+    readonly $type: 'PinWord';
+    steps: Array<SynthIdent>;
+    word: SynthIdent;
+}
+
+export const PinWord = 'PinWord';
+
+export function isPinWord(item: unknown): item is PinWord {
+    return reflection.isInstance(item, PinWord);
 }
 
 export interface PopulationDecl extends langium.AstNode {
@@ -4644,6 +5043,18 @@ export function isRecurringAnchor(item: unknown): item is RecurringAnchor {
     return reflection.isInstance(item, RecurringAnchor);
 }
 
+export interface RecurringEventsOption extends langium.AstNode {
+    readonly $container: OptionsBlock;
+    readonly $type: 'RecurringEventsOption';
+    value: 'all' | 'with-effects';
+}
+
+export const RecurringEventsOption = 'RecurringEventsOption';
+
+export function isRecurringEventsOption(item: unknown): item is RecurringEventsOption {
+    return reflection.isInstance(item, RecurringEventsOption);
+}
+
 export interface ReferenceDecl extends langium.AstNode {
     readonly $container: ReferencesBlock;
     readonly $type: 'ReferenceDecl';
@@ -4947,7 +5358,7 @@ export function isRollupOutcome(item: unknown): item is RollupOutcome {
 }
 
 export interface RowArray extends langium.AstNode {
-    readonly $container: RowArray | RowEntry;
+    readonly $container: PinList | RowArray | RowEntry;
     readonly $type: 'RowArray';
     items: Array<RowValue>;
 }
@@ -4984,7 +5395,7 @@ export function isRowEntry(item: unknown): item is RowEntry {
 }
 
 export interface RowLiteral extends langium.AstNode {
-    readonly $container: GivenDecl | RowArray | RowEntry;
+    readonly $container: GivenDecl | PinObject | RowArray | RowEntry;
     readonly $type: 'RowLiteral';
     entries: Array<RowEntry>;
 }
@@ -5107,6 +5518,7 @@ export interface ScenarioDef extends langium.AstNode {
     readonly $container: SynthFile;
     readonly $type: 'ScenarioDef';
     asOf?: AsOfDecl;
+    copies?: CopiesBlock;
     description?: Description;
     distributions?: DistributionsBlock;
     domainSource: DomainSourceDecl;
@@ -5115,6 +5527,7 @@ export interface ScenarioDef extends langium.AstNode {
     name: ScenarioName;
     options?: OptionsBlock;
     outcomes?: OutcomesBlock;
+    pins?: PinsBlock;
     populations: PopulationsBlock;
     requirementsSource?: RequirementsSourceDecl;
     satisfies?: SatisfiesDecl;
@@ -5402,7 +5815,7 @@ export function isSynthPath(item: unknown): item is SynthPath {
 }
 
 export interface SynthPathStep extends langium.AstNode {
-    readonly $container: GivenColumn | SynthPath;
+    readonly $container: CopyField | CopyPath | GivenColumn | PinValue | SynthPath;
     readonly $type: 'SynthPathStep';
     target: langium.Reference<DomainRef>;
 }
@@ -5758,6 +6171,17 @@ export type SpecyDomainAstType = {
     ContextDef: ContextDef
     ContextMapBlock: ContextMapBlock
     ContextRelation: ContextRelation
+    CopiesBlock: CopiesBlock
+    CopyAfter: CopyAfter
+    CopyBinary: CopyBinary
+    CopyCondition: CopyCondition
+    CopyDecl: CopyDecl
+    CopyDrift: CopyDrift
+    CopyField: CopyField
+    CopyNot: CopyNot
+    CopyPath: CopyPath
+    CopyRefresh: CopyRefresh
+    CopyWhere: CopyWhere
     CreatesClause: CreatesClause
     CurveOutcome: CurveOutcome
     CurvePoint: CurvePoint
@@ -5856,6 +6280,24 @@ export type SpecyDomainAstType = {
     ParenExpr: ParenExpr
     ParticipantsClause: ParticipantsClause
     PathSegment: PathSegment
+    PinBoolean: PinBoolean
+    PinDecl: PinDecl
+    PinEntry: PinEntry
+    PinHistory: PinHistory
+    PinId: PinId
+    PinLink: PinLink
+    PinList: PinList
+    PinMove: PinMove
+    PinNote: PinNote
+    PinNull: PinNull
+    PinNumber: PinNumber
+    PinObject: PinObject
+    PinTemporal: PinTemporal
+    PinText: PinText
+    PinValue: PinValue
+    PinValueExpr: PinValueExpr
+    PinWord: PinWord
+    PinsBlock: PinsBlock
     PopulationDecl: PopulationDecl
     PopulationsBlock: PopulationsBlock
     PostconditionClause: PostconditionClause
@@ -5921,6 +6363,7 @@ export type SpecyDomainAstType = {
     ReconciliationDef: ReconciliationDef
     ReconciliationTrigger: ReconciliationTrigger
     RecurringAnchor: RecurringAnchor
+    RecurringEventsOption: RecurringEventsOption
     ReferenceDecl: ReferenceDecl
     ReferencesBlock: ReferencesBlock
     RejectionsOption: RejectionsOption
@@ -6004,7 +6447,7 @@ export type SpecyDomainAstType = {
 export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
 
     getAllTypes(): string[] {
-        return [AboutClause, AbsoluteAnchor, AggregateDef, AggregateEntitiesDecl, AgreementDef, AlphaOption, AmongValue, ApplicationServiceDef, ArchArchitectureDef, ArchArchitectureMember, ArchAreaDef, ArchAreaRef, ArchArgDecl, ArchBooleanLiteral, ArchBoundedContextDecl, ArchBoundedContextRef, ArchCarriedConcept, ArchChannelDef, ArchCollectionType, ArchComponentClause, ArchComponentDef, ArchConceptRef, ArchConcernRef, ArchConnectorDef, ArchConnectorRef, ArchConsumesClause, ArchContainerClause, ArchContainerDef, ArchDependencyDef, ArchDeployClause, ArchDetailedInDecl, ArchDomainSourceDecl, ArchEnumDef, ArchEnumMember, ArchEnvironmentDef, ArchEnvironmentMember, ArchExceptionDef, ArchExternalSystemClause, ArchExternalSystemDef, ArchFieldDef, ArchFieldType, ArchFile, ArchFlowConcern, ArchFlowDef, ArchHandlesClause, ArchHotspotDef, ArchImportDecl, ArchInterfaceDef, ArchLevel0Clause, ArchLiteral, ArchMastersClause, ArchMechanism, ArchMetadataBlock, ArchMetadataEntry, ArchNamedType, ArchNamedTypeDef, ArchNodeAttribute, ArchNodeDef, ArchNodeMember, ArchNullLiteral, ArchNumberLiteral, ArchOperationDef, ArchOrgExternalSystemClause, ArchOrgExternalSystemDef, ArchOrgSystemDef, ArchOrganizationDef, ArchOrganizationMember, ArchPersonDef, ArchPhaseDef, ArchPhasedMechanism, ArchPrimitiveType, ArchProvidesClause, ArchPublishesClause, ArchRealizesDecl, ArchRealizesRef, ArchRequirementsSourceDecl, ArchRequiresClause, ArchResourceDef, ArchRoot, ArchStringLiteral, ArchStructDef, ArchSubscribesClause, ArchSystemDef, ArchSystemMember, ArchTechnologyDecl, ArchTypedefDef, ArchUnionDef, ArchUnionMember, ArchUsedByClause, ArgList, ArrayIndex, ArrayLiteral, AsOfDecl, AssignmentClause, BinaryExpr, BindingDecl, BooleanLiteral, BooleanLiteralExpr, CallExpr, CallsBlock, CausedByClause, CollectionType, CommandDef, CommandTriggeredOp, CompensationClause, ConditionClause, ConditionalExpr, Constraint, ContainsExpr, ContextDef, ContextMapBlock, ContextRelation, CreatesClause, CurveOutcome, CurvePoint, DecimalsOption, DefaultDwellOption, Definition, DependsBlock, DescribedByClause, DescribesClause, Description, DistributionDecl, DistributionsBlock, DomainFile, DomainRef, DomainServiceDef, DomainSourceDecl, DotPath, DotPathExpr, DownstreamRelation, DuplicateDetection, DurationLiteral, DwellBlock, DwellEntry, EffectsClause, EmitsClause, EnforcementStrategy, EntityDef, EnumDef, EnumValue, ErrorEventDef, EscalationAction, EscalationChainDef, EscalationStep, EventDef, EveryExpr, ExposedByClause, ExposesBlock, ExposesClause, Expression, ExternalEventDef, FieldDecl, FieldType, FieldsBlock, ForeachClause, Fraction, GenericType, GivenColumn, GivenDecl, GivenTarget, GivensBlock, GrammarDecl, GuardBlock, HorizonDecl, IdentityDecl, IfExpr, InExpr, InfrastructureServiceDef, InterfaceDef, InterfaceMember, InternalOp, InvariantDef, InvariantsBlock, IsDefinedExpr, IsNotDefinedExpr, IsNotNullExpr, IsNullExpr, LiteralValue, MatchPattern, MatchesExpr, MetadataBlock, MetadataEntry, MixEntry, MixOutcome, ModelsClause, ModuleDef, MustBlock, NamedArg, NamedArgList, NotInExpr, NullLiteralExpr, NullRateOption, NumberLiteral, NumberLiteralExpr, OperationBody, OperationClause, OperationDef, OperationSignature, OperationsBlock, OptionEntry, OptionsBlock, OrganizationDef, OutcomeDecl, OutcomesBlock, ParamDecl, ParamList, ParenExpr, ParticipantsClause, PathSegment, PopulationDecl, PopulationsBlock, PostconditionClause, PrdAcceptanceCriterion, PrdAssumptionDef, PrdConstraintDef, PrdDependsOnDecl, PrdDesignReference, PrdDesignReferencesBlock, PrdDesiredOutcome, PrdDesiredOutcomesBlock, PrdEntryCriteriaBlock, PrdEvidenceDef, PrdExitCriteriaBlock, PrdFeatureDef, PrdFile, PrdGoalDef, PrdHypothesisDef, PrdIncludesBlock, PrdJobDef, PrdJourneyDef, PrdMember, PrdMetricBlock, PrdNonGoalsBlock, PrdOpenQuestionDef, PrdPersonaDef, PrdProblemBlock, PrdProductDef, PrdReleaseDef, PrdReleaseMember, PrdReleaseStatusDecl, PrdRiskDef, PrdScopeBlock, PrdStepActionDecl, PrdStepChannelDecl, PrdStepDef, PrdStepMember, PrdStepOrderDecl, PrdStepSystemResponseDecl, PrdStepToneDecl, PrdStepsBlock, PrdStoriesBlock, PrdStoryDef, PrdTargetDateDecl, PrdThemeDecl, PrdVisionDecl, PreconditionClause, PredicateBlock, PrimitiveType, ProjectedByClause, QuantifierExpr, QueryDef, RateBinary, RateExpr, RateNot, RateOutcome, RatePoint, RatePredicate, ReactionDef, ReactionLatencyOption, ReadOnlyEntityDef, ReadsFromClause, ReconciliationDef, ReconciliationTrigger, RecurringAnchor, ReferenceDecl, ReferencesBlock, RejectionsOption, RelativeAnchor, RepositoryDef, ReqClause, ReqConflictsWith, ReqDecomposedInto, ReqDependsOn, ReqDomainRef, ReqFile, ReqModuleBlock, ReqPrdSourceDecl, ReqRationale, ReqRequirementDef, ReqSatisfactionLink, ReqSatisfiedBy, ReqSetDef, ReqSetMember, ReqSourceDecl, ReqTraceClause, RequirementsSourceDecl, RequiresBlock, ResolvesClause, ReturnsClause, RollupOutcome, RowArray, RowBoolean, RowEntry, RowLiteral, RowNull, RowNumber, RowString, RowValue, SafeForeachClause, SafeOpDef, SafeOperationClause, SafeOperationsBlock, SatisfiesDecl, ScalarValue, ScenarioDef, ScopedInvariantDef, SeedDecl, ServiceCallClause, SetsClause, ShareEntry, ShareGroup, ShareOutcome, Shortname, SignatureOperationsBlock, SourcedFromClause, StateDef, StateMachineDef, StatesBlock, StringLiteral, StringLiteralExpr, SubdomainDecl, SymmetricRelation, SyncedViaClause, SynthFile, SynthPath, SynthPathStep, TemporalAnchor, TemporalEventDef, TopLevelElement, TotalOutcome, TransitionDef, TriggeredByClause, UnaryExpr, UpstreamRelation, ValueDef, ValueExpr, ValueList, ValueOpDef, ValueOperationsBlock, VocabularyBlock, WhenClause, WordListDecl];
+        return [AboutClause, AbsoluteAnchor, AggregateDef, AggregateEntitiesDecl, AgreementDef, AlphaOption, AmongValue, ApplicationServiceDef, ArchArchitectureDef, ArchArchitectureMember, ArchAreaDef, ArchAreaRef, ArchArgDecl, ArchBooleanLiteral, ArchBoundedContextDecl, ArchBoundedContextRef, ArchCarriedConcept, ArchChannelDef, ArchCollectionType, ArchComponentClause, ArchComponentDef, ArchConceptRef, ArchConcernRef, ArchConnectorDef, ArchConnectorRef, ArchConsumesClause, ArchContainerClause, ArchContainerDef, ArchDependencyDef, ArchDeployClause, ArchDetailedInDecl, ArchDomainSourceDecl, ArchEnumDef, ArchEnumMember, ArchEnvironmentDef, ArchEnvironmentMember, ArchExceptionDef, ArchExternalSystemClause, ArchExternalSystemDef, ArchFieldDef, ArchFieldType, ArchFile, ArchFlowConcern, ArchFlowDef, ArchHandlesClause, ArchHotspotDef, ArchImportDecl, ArchInterfaceDef, ArchLevel0Clause, ArchLiteral, ArchMastersClause, ArchMechanism, ArchMetadataBlock, ArchMetadataEntry, ArchNamedType, ArchNamedTypeDef, ArchNodeAttribute, ArchNodeDef, ArchNodeMember, ArchNullLiteral, ArchNumberLiteral, ArchOperationDef, ArchOrgExternalSystemClause, ArchOrgExternalSystemDef, ArchOrgSystemDef, ArchOrganizationDef, ArchOrganizationMember, ArchPersonDef, ArchPhaseDef, ArchPhasedMechanism, ArchPrimitiveType, ArchProvidesClause, ArchPublishesClause, ArchRealizesDecl, ArchRealizesRef, ArchRequirementsSourceDecl, ArchRequiresClause, ArchResourceDef, ArchRoot, ArchStringLiteral, ArchStructDef, ArchSubscribesClause, ArchSystemDef, ArchSystemMember, ArchTechnologyDecl, ArchTypedefDef, ArchUnionDef, ArchUnionMember, ArchUsedByClause, ArgList, ArrayIndex, ArrayLiteral, AsOfDecl, AssignmentClause, BinaryExpr, BindingDecl, BooleanLiteral, BooleanLiteralExpr, CallExpr, CallsBlock, CausedByClause, CollectionType, CommandDef, CommandTriggeredOp, CompensationClause, ConditionClause, ConditionalExpr, Constraint, ContainsExpr, ContextDef, ContextMapBlock, ContextRelation, CopiesBlock, CopyAfter, CopyBinary, CopyCondition, CopyDecl, CopyDrift, CopyField, CopyNot, CopyPath, CopyRefresh, CopyWhere, CreatesClause, CurveOutcome, CurvePoint, DecimalsOption, DefaultDwellOption, Definition, DependsBlock, DescribedByClause, DescribesClause, Description, DistributionDecl, DistributionsBlock, DomainFile, DomainRef, DomainServiceDef, DomainSourceDecl, DotPath, DotPathExpr, DownstreamRelation, DuplicateDetection, DurationLiteral, DwellBlock, DwellEntry, EffectsClause, EmitsClause, EnforcementStrategy, EntityDef, EnumDef, EnumValue, ErrorEventDef, EscalationAction, EscalationChainDef, EscalationStep, EventDef, EveryExpr, ExposedByClause, ExposesBlock, ExposesClause, Expression, ExternalEventDef, FieldDecl, FieldType, FieldsBlock, ForeachClause, Fraction, GenericType, GivenColumn, GivenDecl, GivenTarget, GivensBlock, GrammarDecl, GuardBlock, HorizonDecl, IdentityDecl, IfExpr, InExpr, InfrastructureServiceDef, InterfaceDef, InterfaceMember, InternalOp, InvariantDef, InvariantsBlock, IsDefinedExpr, IsNotDefinedExpr, IsNotNullExpr, IsNullExpr, LiteralValue, MatchPattern, MatchesExpr, MetadataBlock, MetadataEntry, MixEntry, MixOutcome, ModelsClause, ModuleDef, MustBlock, NamedArg, NamedArgList, NotInExpr, NullLiteralExpr, NullRateOption, NumberLiteral, NumberLiteralExpr, OperationBody, OperationClause, OperationDef, OperationSignature, OperationsBlock, OptionEntry, OptionsBlock, OrganizationDef, OutcomeDecl, OutcomesBlock, ParamDecl, ParamList, ParenExpr, ParticipantsClause, PathSegment, PinBoolean, PinDecl, PinEntry, PinHistory, PinId, PinLink, PinList, PinMove, PinNote, PinNull, PinNumber, PinObject, PinTemporal, PinText, PinValue, PinValueExpr, PinWord, PinsBlock, PopulationDecl, PopulationsBlock, PostconditionClause, PrdAcceptanceCriterion, PrdAssumptionDef, PrdConstraintDef, PrdDependsOnDecl, PrdDesignReference, PrdDesignReferencesBlock, PrdDesiredOutcome, PrdDesiredOutcomesBlock, PrdEntryCriteriaBlock, PrdEvidenceDef, PrdExitCriteriaBlock, PrdFeatureDef, PrdFile, PrdGoalDef, PrdHypothesisDef, PrdIncludesBlock, PrdJobDef, PrdJourneyDef, PrdMember, PrdMetricBlock, PrdNonGoalsBlock, PrdOpenQuestionDef, PrdPersonaDef, PrdProblemBlock, PrdProductDef, PrdReleaseDef, PrdReleaseMember, PrdReleaseStatusDecl, PrdRiskDef, PrdScopeBlock, PrdStepActionDecl, PrdStepChannelDecl, PrdStepDef, PrdStepMember, PrdStepOrderDecl, PrdStepSystemResponseDecl, PrdStepToneDecl, PrdStepsBlock, PrdStoriesBlock, PrdStoryDef, PrdTargetDateDecl, PrdThemeDecl, PrdVisionDecl, PreconditionClause, PredicateBlock, PrimitiveType, ProjectedByClause, QuantifierExpr, QueryDef, RateBinary, RateExpr, RateNot, RateOutcome, RatePoint, RatePredicate, ReactionDef, ReactionLatencyOption, ReadOnlyEntityDef, ReadsFromClause, ReconciliationDef, ReconciliationTrigger, RecurringAnchor, RecurringEventsOption, ReferenceDecl, ReferencesBlock, RejectionsOption, RelativeAnchor, RepositoryDef, ReqClause, ReqConflictsWith, ReqDecomposedInto, ReqDependsOn, ReqDomainRef, ReqFile, ReqModuleBlock, ReqPrdSourceDecl, ReqRationale, ReqRequirementDef, ReqSatisfactionLink, ReqSatisfiedBy, ReqSetDef, ReqSetMember, ReqSourceDecl, ReqTraceClause, RequirementsSourceDecl, RequiresBlock, ResolvesClause, ReturnsClause, RollupOutcome, RowArray, RowBoolean, RowEntry, RowLiteral, RowNull, RowNumber, RowString, RowValue, SafeForeachClause, SafeOpDef, SafeOperationClause, SafeOperationsBlock, SatisfiesDecl, ScalarValue, ScenarioDef, ScopedInvariantDef, SeedDecl, ServiceCallClause, SetsClause, ShareEntry, ShareGroup, ShareOutcome, Shortname, SignatureOperationsBlock, SourcedFromClause, StateDef, StateMachineDef, StatesBlock, StringLiteral, StringLiteralExpr, SubdomainDecl, SymmetricRelation, SyncedViaClause, SynthFile, SynthPath, SynthPathStep, TemporalAnchor, TemporalEventDef, TopLevelElement, TotalOutcome, TransitionDef, TriggeredByClause, UnaryExpr, UpstreamRelation, ValueDef, ValueExpr, ValueList, ValueOpDef, ValueOperationsBlock, VocabularyBlock, WhenClause, WordListDecl];
     }
 
     protected override computeIsSubtype(subtype: string, supertype: string): boolean {
@@ -6042,6 +6485,7 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
             case DwellBlock:
             case NullRateOption:
             case ReactionLatencyOption:
+            case RecurringEventsOption:
             case RejectionsOption: {
                 return this.isSubtype(OptionEntry, supertype);
             }
@@ -6179,6 +6623,11 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
             case OrganizationDef: {
                 return this.isSubtype(TopLevelElement, supertype);
             }
+            case CopyBinary:
+            case CopyCondition:
+            case CopyNot: {
+                return this.isSubtype(CopyWhere, supertype);
+            }
             case CreatesClause:
             case EmitsClause:
             case ForeachClause:
@@ -6211,6 +6660,22 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
             case ReferenceDecl:
             case StateMachineDef: {
                 return this.isSubtype(DomainRef, supertype);
+            }
+            case PinBoolean:
+            case PinList:
+            case PinNull:
+            case PinNumber:
+            case PinObject:
+            case PinTemporal:
+            case PinText:
+            case PinWord: {
+                return this.isSubtype(PinValueExpr, supertype);
+            }
+            case PinHistory:
+            case PinLink:
+            case PinNote:
+            case PinValue: {
+                return this.isSubtype(PinEntry, supertype);
             }
             case PostconditionClause:
             case PreconditionClause: {
@@ -6296,18 +6761,22 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
     getReferenceType(refInfo: langium.ReferenceInfo): string {
         const referenceId = `${refInfo.container.$type}:${refInfo.property}`;
         switch (referenceId) {
-            case 'GivenDecl:entity': {
-                return GivenTarget;
-            }
-            case 'MixEntry:state': {
-                return StateDef;
-            }
+            case 'CopyDecl:source':
+            case 'CopyDecl:target':
+            case 'PinDecl:entity':
+            case 'PinLink:slot':
             case 'PopulationDecl:clock':
             case 'PopulationDecl:entity':
             case 'PopulationDecl:parent':
             case 'SynthPath:root':
             case 'SynthPathStep:target': {
                 return DomainRef;
+            }
+            case 'GivenDecl:entity': {
+                return GivenTarget;
+            }
+            case 'MixEntry:state': {
+                return StateDef;
             }
             case 'RatePredicate:member':
             case 'ShareEntry:member':
@@ -7265,6 +7734,105 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                     ]
                 };
             }
+            case CopiesBlock: {
+                return {
+                    name: CopiesBlock,
+                    properties: [
+                        { name: 'copies', defaultValue: [] }
+                    ]
+                };
+            }
+            case CopyAfter: {
+                return {
+                    name: CopyAfter,
+                    properties: [
+                        { name: 'max' },
+                        { name: 'min' }
+                    ]
+                };
+            }
+            case CopyBinary: {
+                return {
+                    name: CopyBinary,
+                    properties: [
+                        { name: 'left' },
+                        { name: 'op' },
+                        { name: 'right' }
+                    ]
+                };
+            }
+            case CopyCondition: {
+                return {
+                    name: CopyCondition,
+                    properties: [
+                        { name: 'literal' },
+                        { name: 'member' },
+                        { name: 'op' },
+                        { name: 'path' }
+                    ]
+                };
+            }
+            case CopyDecl: {
+                return {
+                    name: CopyDecl,
+                    properties: [
+                        { name: 'after' },
+                        { name: 'description' },
+                        { name: 'fields', defaultValue: [] },
+                        { name: 'refresh' },
+                        { name: 'source' },
+                        { name: 'target' },
+                        { name: 'where' }
+                    ]
+                };
+            }
+            case CopyDrift: {
+                return {
+                    name: CopyDrift,
+                    properties: [
+                        { name: 'kind' },
+                        { name: 'rate' }
+                    ]
+                };
+            }
+            case CopyField: {
+                return {
+                    name: CopyField,
+                    properties: [
+                        { name: 'drift' },
+                        { name: 'from' },
+                        { name: 'omitted', defaultValue: false },
+                        { name: 'rate' },
+                        { name: 'steps', defaultValue: [] }
+                    ]
+                };
+            }
+            case CopyNot: {
+                return {
+                    name: CopyNot,
+                    properties: [
+                        { name: 'operand' }
+                    ]
+                };
+            }
+            case CopyPath: {
+                return {
+                    name: CopyPath,
+                    properties: [
+                        { name: 'steps', defaultValue: [] }
+                    ]
+                };
+            }
+            case CopyRefresh: {
+                return {
+                    name: CopyRefresh,
+                    properties: [
+                        { name: 'at' },
+                        { name: 'daily', defaultValue: false },
+                        { name: 'every' }
+                    ]
+                };
+            }
             case CreatesClause: {
                 return {
                     name: CreatesClause,
@@ -8117,6 +8685,154 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                     ]
                 };
             }
+            case PinBoolean: {
+                return {
+                    name: PinBoolean,
+                    properties: [
+                        { name: 'value' }
+                    ]
+                };
+            }
+            case PinDecl: {
+                return {
+                    name: PinDecl,
+                    properties: [
+                        { name: 'copyOf' },
+                        { name: 'description' },
+                        { name: 'entity' },
+                        { name: 'entries', defaultValue: [] },
+                        { name: 'id' },
+                        { name: 'key' },
+                        { name: 'label' },
+                        { name: 'owner' },
+                        { name: 'slot' }
+                    ]
+                };
+            }
+            case PinHistory: {
+                return {
+                    name: PinHistory,
+                    properties: [
+                        { name: 'moves', defaultValue: [] }
+                    ]
+                };
+            }
+            case PinId: {
+                return {
+                    name: PinId,
+                    properties: [
+                        { name: 'number' },
+                        { name: 'text' }
+                    ]
+                };
+            }
+            case PinLink: {
+                return {
+                    name: PinLink,
+                    properties: [
+                        { name: 'many', defaultValue: false },
+                        { name: 'slot' },
+                        { name: 'targets', defaultValue: [] }
+                    ]
+                };
+            }
+            case PinList: {
+                return {
+                    name: PinList,
+                    properties: [
+                        { name: 'list' }
+                    ]
+                };
+            }
+            case PinMove: {
+                return {
+                    name: PinMove,
+                    properties: [
+                        { name: 'at' },
+                        { name: 'machine' },
+                        { name: 'operation' },
+                        { name: 'state' }
+                    ]
+                };
+            }
+            case PinNote: {
+                return {
+                    name: PinNote,
+                    properties: [
+                        { name: 'broken', defaultValue: false },
+                        { name: 'detail' },
+                        { name: 'label' },
+                        { name: 'steps', defaultValue: [] }
+                    ]
+                };
+            }
+            case PinNull: {
+                return {
+                    name: PinNull,
+                    properties: [
+                        { name: 'value' }
+                    ]
+                };
+            }
+            case PinNumber: {
+                return {
+                    name: PinNumber,
+                    properties: [
+                        { name: 'value' }
+                    ]
+                };
+            }
+            case PinObject: {
+                return {
+                    name: PinObject,
+                    properties: [
+                        { name: 'row' }
+                    ]
+                };
+            }
+            case PinsBlock: {
+                return {
+                    name: PinsBlock,
+                    properties: [
+                        { name: 'pins', defaultValue: [] }
+                    ]
+                };
+            }
+            case PinTemporal: {
+                return {
+                    name: PinTemporal,
+                    properties: [
+                        { name: 'value' }
+                    ]
+                };
+            }
+            case PinText: {
+                return {
+                    name: PinText,
+                    properties: [
+                        { name: 'value' }
+                    ]
+                };
+            }
+            case PinValue: {
+                return {
+                    name: PinValue,
+                    properties: [
+                        { name: 'description' },
+                        { name: 'steps', defaultValue: [] },
+                        { name: 'value' }
+                    ]
+                };
+            }
+            case PinWord: {
+                return {
+                    name: PinWord,
+                    properties: [
+                        { name: 'steps', defaultValue: [] },
+                        { name: 'word' }
+                    ]
+                };
+            }
             case PopulationDecl: {
                 return {
                     name: PopulationDecl,
@@ -8744,6 +9460,14 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                     ]
                 };
             }
+            case RecurringEventsOption: {
+                return {
+                    name: RecurringEventsOption,
+                    properties: [
+                        { name: 'value' }
+                    ]
+                };
+            }
             case ReferenceDecl: {
                 return {
                     name: ReferenceDecl,
@@ -9069,6 +9793,7 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                     name: ScenarioDef,
                     properties: [
                         { name: 'asOf' },
+                        { name: 'copies' },
                         { name: 'description' },
                         { name: 'distributions' },
                         { name: 'domainSource' },
@@ -9077,6 +9802,7 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                         { name: 'name' },
                         { name: 'options' },
                         { name: 'outcomes' },
+                        { name: 'pins' },
                         { name: 'populations' },
                         { name: 'requirementsSource' },
                         { name: 'satisfies' },

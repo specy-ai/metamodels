@@ -275,6 +275,14 @@ export function previousOf(step: ast.SynthPathStep): AstNode | undefined {
     const path = step.$container;
     const i = step.$containerIndex ?? 0;
     if (ast.isGivenColumn(path)) return i === 0 ? path.$container.entity?.ref : path.steps[i - 1]?.target?.ref;
+    // a pin's value and a copy's field start at the pin's entity, at the copy's target
+    if (ast.isPinValue(path)) return i === 0 ? path.$container.entity?.ref : path.steps[i - 1]?.target?.ref;
+    if (ast.isCopyField(path)) return path.$container.target?.ref;
+    // a copy's path, and its condition's, are read on the source row
+    if (ast.isCopyPath(path)) {
+        const copy = AstUtils.getContainerOfType(path, ast.isCopyDecl);
+        return i === 0 ? copy?.source?.ref : path.steps[i - 1]?.target?.ref;
+    }
     return i === 0 ? path.root?.ref : path.steps[i - 1]?.target?.ref;
 }
 

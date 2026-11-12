@@ -599,11 +599,13 @@ A scenario is written against a `.domain`: the front matter names it (`domain: o
 | `### curve monthlyRevenue`, `### total revenue`, `### share paymentByStatus`, `### mix`, `### rate availability`, `### rollup` | one outcome; the name is optional, and the heading may carry the path instead (`### mix Order.OrderLifecycle`, `### Lifecycle mix Order.OrderLifecycle`) |
 | `## Givens` (`Reference data`, `Master data`, `Catalogues`) | `givens { … }` |
 | `### given Product` (tolerated: `### Product`) | one given |
+| `## Pins` (`Pinned instances`, `Named instances`, `The cast`) | `pins { … }`: one `specy` island per pin |
+| `## Copies` (`Projections`, `Mirrors`, `Re-entries`) | `copies { … }`: one `specy` island per copy |
 | `## Vocabulary` (`Vocab`, `Words`) | `vocabulary { … }` |
 | `## Distributions` (`Shapes`) | `distributions { … }` |
 | `## Options` (`Settings`, `Knobs`) | `options { … }` |
 
-The six blocks may come in any order; the reader writes them in the grammar's. An outcome heading written directly under the scenario (without `## Outcomes`) is read as well.
+The blocks may come in any order; the reader writes them in the grammar's. An outcome heading written directly under the scenario (without `## Outcomes`) is read as well.
 
 ### Labels
 
@@ -618,7 +620,7 @@ The six blocks may come in any order; the reader writes them in the grammar's. A
 | rollup | `Total` (`Parent`, `Sum`); `Parts` (`From`, `Children`); `Satisfies` | `rollup name total from parts` |
 | given | `Csv` (`File`, `Source`); `Json`; `Columns` + list `` `path` from `column` `` | `Entity csv "…" { path from "column" }` |
 | vocabulary | `Locale` (`Language`); `Pack`; `Words` + list; `Bindings` + list | `locale fr`; `pack "…"`; `path words […]`; `path as kind` |
-| options | `Alpha`; `Decimals`; `Null rate`; `Default dwell`; `Reaction latency`; `Rejections`; `Dwell` + list `from --> to: 4h` (tolerated: a table with from, to and dwell columns) | `alpha 2`; `decimals 2`; `null-rate 20%`; `default-dwell 1d`; `reaction-latency 1min`; `rejections 3`; `dwell { from --> to : 4h }` |
+| options | `Alpha`; `Decimals`; `Null rate`; `Default dwell`; `Reaction latency`; `Rejections`; `Recurring events` (`all`, `with-effects`); `Dwell` + list `from --> to: 4h` (tolerated: a table with from, to and dwell columns) | `alpha 2`; `decimals 2`; `null-rate 20%`; `default-dwell 1d`; `reaction-latency 1min`; `rejections 3`; `recurring-events with-effects`; `dwell { from --> to : 4h }` |
 
 Labels may be written as a bullet list (`- Seed: 7`). The first paragraph under the scenario heading, an outcome heading or a given heading is its `::` description.
 
@@ -630,6 +632,7 @@ Labels may be written as a bullet list (`- Seed: 7`). The first paragraph under 
 - **Word lists**: `` - `Product.name`: "a", "b" `` or `` - `Product.name`: file `vocab/wines.txt` ``; bindings: `` - `Iban` as iban ``. A table with `field`, `words`/`file` and `kind` columns is read too.
 - **Distributions**: a table `| field | shape | median | sigma | exponent | description |`, or a list `- Order.customer: zipf 0.8 — Regulars`.
 - **Islands**: a fenced `specy` block under a group heading is a complete declaration of that block, pasted verbatim (`curve … { … }` under Outcomes, `Product csv "…" { … }` under Givens).
+- **Pins and copies** are islands only: the writer gives each pin (`regular = Customer label "…" { … }`) and each copy (`PaidOrder from Order where status = paid refreshed daily at 02:00 { … }`) a `specy` block of its own under `## Pins` and `## Copies`, and the reader pastes them inside the block. A pin's values, links, history and notes, and a copy's field mapping and drift, read best in the DSL; anything else under those headings is reported as unmapped.
 
 ### Example
 

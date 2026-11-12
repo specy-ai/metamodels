@@ -36,6 +36,8 @@ export function candidatesFor(index: DomainAstIndex, context: ReferenceInfo): As
     if (ast.isSynthPath(c) && context.property === 'root') return index.rowSources();
     if (ast.isSynthPathStep(c) && ast.isGivenColumn(c.$container) && (c.$containerIndex ?? 0) === 0) return index.membersOf(givenRowsOf(index, c.$container.$container));
     if (ast.isSynthPathStep(c)) return isMachineStep(c) ? index.machinesOf(previousOf(c)) : index.membersOf(previousOf(c));
+    if (ast.isPinLink(c)) return index.membersOf(c.$container.entity?.ref);
+    if (ast.isPinDecl(c) || ast.isCopyDecl(c)) return index.rowSources();
     if (ast.isPopulationDecl(c)) {
         if (context.property === 'entity' || context.property === 'parent') return index.rowSources();
         if (context.property === 'clock') {

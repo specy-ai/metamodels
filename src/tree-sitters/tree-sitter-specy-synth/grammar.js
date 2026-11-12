@@ -15,6 +15,8 @@ const KEYWORDS_AS_IDENT = [
   'day', 'week', 'month', 'quarter', 'year', 'given', 'rejections',
   'vocabulary', 'locale', 'pack', 'words', 'distributions', 'uniform', 'lognormal', 'median', 'sigma', 'zipf',
   'since', 'as', 'when', 'among', 'grammar',
+  'pins', 'id', 'label', 'in', 'history', 'at', 'on', 'note', 'copy', 'of', 'broken', 'all',
+  'copies', 'where', 'refreshed', 'daily', 'every', 'after', 'retyped', 'mistyped', 'omitted',
 ];
 
 module.exports = grammar({
@@ -46,6 +48,8 @@ module.exports = grammar({
       $.populations_block,
       optional($.outcomes_block),
       optional($.givens_block),
+      optional($.pins_block),
+      optional($.copies_block),
       optional($.vocabulary_block),
       optional($.distributions_block),
       optional($.options_block),
@@ -229,6 +233,86 @@ module.exports = grammar({
     null: $ => 'null',
 
     // =========================================================================
+    // Pins (metamodel: Pin)
+    // =========================================================================
+
+    pins_block: $ => seq('pins', '{', repeat($.pin_decl), '}'),
+
+    // prec.right: after the class, `id`, `in` and `label` open the clause, not the key of the next pin
+    pin_decl: $ => prec.right(seq(
+      field('key', $.member_name), '=', field('entity', $.entity_ref),
+      optional(seq('copy', 'of', field('copy_of', $.member_name))),
+      optional(seq('id', field('id', choice($.string_literal, $.number)))),
+      optional(seq('in', field('owner', $.member_name), '.', field('collection', $.member_ref))),
+      optional(seq('label', field('label', $.string_literal))),
+      optional($.description),
+      optional(seq('{', repeat(choice($.pin_value, $.pin_link, $.pin_history, $.pin_note)), '}')),
+    )),
+
+    pin_value: $ => seq(
+      field('slot', $.member_ref), repeat(seq('.', field('slot', $.member_ref))), '=',
+      field('value', choice($._row_value, $.date_time, $.date, $.duration, $.pin_word)),
+      optional($.description),
+      optional(','),
+    ),
+
+    // an enum member, none, or key.path: the value another pin holds
+    pin_word: $ => seq($.member_name, repeat(seq('.', $.member_ref))),
+
+    pin_link: $ => seq(
+      field('slot', $.member_ref), '->',
+      choice(field('target', $.member_name), seq('[', optional(seq(field('target', $.member_name), repeat(seq(optional(','), field('target', $.member_name))))), ']')),
+      optional(','),
+    ),
+
+    pin_history: $ => seq('history', '{', repeat($.history_entry), '}'),
+
+    // prec.right: after the instant, `on` names the operation, not the next state
+    history_entry: $ => prec.right(seq(optional(seq(field('machine', $.member_name), '.')), field('state', $.state_ref), 'at', field('at', $.instant_literal), optional(seq('on', field('operation', $.string_literal))), optional(','))),
+
+    // prec.right: after the texts, `broken` is the note's verdict, not the next slot
+    pin_note: $ => prec.right(seq('note', optional(seq($.member_ref, repeat(seq('.', $.member_ref)))), field('label', $.string_literal), optional(field('detail', $.string_literal)), optional('broken'), optional(','))),
+
+    // =========================================================================
+    // Copies (metamodel: Copy)
+    // =========================================================================
+
+    copies_block: $ => seq('copies', '{', repeat($.copy_decl), '}'),
+
+    copy_decl: $ => seq(
+      field('target', $.entity_ref), 'from', field('source', $.entity_ref),
+      optional(seq('where', field('where', $._copy_condition))),
+      optional($.copy_schedule),
+      optional($.copy_delay),
+      optional($.description),
+      '{', repeat($.copy_field), '}',
+    ),
+
+    copy_schedule: $ => seq('refreshed', choice(seq('daily', 'at', $.clock_time), seq('every', $.duration_text, optional(seq('at', $.clock_time))))),
+
+    copy_delay: $ => seq('after', $.duration_text, optional(seq('..', $.duration_text))),
+
+    // `omitted` before a path of that name, as the Langium grammar reads it
+    copy_field: $ => choice(
+      prec(2, seq(field('field', $.member_ref), '=', 'omitted', optional($.fraction), optional(','))),
+      // prec.right: after the path, `retyped` and `mistyped` are its drift, not the next field's name
+      prec.right(seq(field('field', $.member_ref), '=', field('from', $.copy_path), optional($.drift), optional(','))),
+    ),
+
+    copy_path: $ => seq($.member_ref, repeat(seq('.', $.member_ref))),
+
+    drift: $ => choice(seq('retyped', optional($.fraction)), seq('mistyped', $.fraction)),
+
+    _copy_condition: $ => choice($.copy_or, $.copy_and, $.copy_not, $.copy_group, $.copy_atom),
+    copy_or: $ => prec.left(1, seq($._copy_condition, 'or', $._copy_condition)),
+    copy_and: $ => prec.left(2, seq($._copy_condition, 'and', $._copy_condition)),
+    copy_not: $ => prec(3, seq('not', $._copy_condition)),
+    copy_group: $ => seq('(', $._copy_condition, ')'),
+    copy_atom: $ => seq(field('path', $.copy_path), optional(seq(choice('=', '!='), choice(field('member', $.member_ref), $.boolean)))),
+
+    clock_time: $ => choice($.time, $.string_literal),
+
+    // =========================================================================
     // Options
     // =========================================================================
 
@@ -238,7 +322,7 @@ module.exports = grammar({
 
     vocabulary_block: $ => seq(
       'vocabulary', '{',
-      optional(seq('locale', field('locale', choice($.identifier, $.string_literal)))),
+      optional(seq('locale', field('locale', choice($.member_name, $.string_literal)))),
       optional(seq('pack', field('pack', $.string_literal))),
       repeat(choice($.word_list, $.grammar_decl, $.binding)),
       '}',
@@ -307,6 +391,7 @@ module.exports = grammar({
       $.dwell_block,
       $.reaction_latency_option,
       $.rejections_option,
+      $.recurring_events_option,
     ),
 
     alpha_option: $ => seq('alpha', $.number),
@@ -315,6 +400,7 @@ module.exports = grammar({
     default_dwell_option: $ => seq('default-dwell', $.duration_text),
     reaction_latency_option: $ => seq('reaction-latency', $.duration_text),
     rejections_option: $ => seq('rejections', $.number),
+    recurring_events_option: $ => seq('recurring-events', choice('all', 'with-effects')),
 
     dwell_block: $ => seq('dwell', '{', repeat($.dwell_entry), '}'),
 
@@ -371,6 +457,8 @@ module.exports = grammar({
     date: $ => token(/\d{4}-\d{2}(-\d{2})?/),
 
     duration: $ => token(/\d+(\.\d+)?(ms|min|s|h|d|w)/),
+
+    time: $ => token(/\d{2}:\d{2}/),
 
     number: $ => token(/-?\d+(\.\d+)?/),
 

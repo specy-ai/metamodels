@@ -10,7 +10,7 @@
     },
     {
       "name": "keyword.control.specy-synth",
-      "match": "\\b(alpha|among|and|as|as-of|by|clock|count|csv|curve|day|decimals|default-dwell|distributions|domain-source|dwell|exactly|false|from|given|givens|grammar|horizon|json|locale|lognormal|median|mix|month|not|null|null-rate|options|or|outcomes|over|pack|per|populations|quarter|rate|reaction-latency|rejections|requirements-source|rollup|rows|satisfies|scenario|seed|share|sigma|since|total|true|uniform|vocabulary|week|when|words|year|zipf)\\b"
+      "match": "\\b(after|all|alpha|among|and|as|as-of|at|broken|by|clock|copies|copy|count|csv|curve|daily|day|decimals|default-dwell|distributions|domain-source|dwell|every|exactly|false|from|given|givens|grammar|history|horizon|id|in|json|label|locale|lognormal|median|mistyped|mix|month|not|note|null|null-rate|of|omitted|on|options|or|outcomes|over|pack|per|pins|populations|quarter|rate|reaction-latency|recurring-events|refreshed|rejections|requirements-source|retyped|rollup|rows|satisfies|scenario|seed|share|sigma|since|total|true|uniform|vocabulary|week|when|where|with-effects|words|year|zipf)\\b"
     },
     {
       "name": "string.quoted.double.specy-synth",

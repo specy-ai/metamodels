@@ -14,6 +14,7 @@ import * as ast from '../generated/ast.js';
 import type { SpecySynthServices } from './specy-synth-module.js';
 import { DomainAstIndex, NUMERIC_PRIMITIVES, TEMPORAL_PRIMITIVES, domainOf, givenRowsOf, isEntityLike, isMachineStep, isRowSource, previousOf, type LeafType, type ResolvedSynthPath } from './specy-synth-domain-index.js';
 import { closestName, pathText } from './specy-synth-linker.js';
+import { checkCopies, checkPins, checkPinsAgainstPopulations } from './specy-synth-story-validator.js';
 import { SYNTH_KIND_NAMES, synthKind, type KindTarget } from './synth-kinds.js';
 
 export function registerSynthValidationChecks(services: SpecySynthServices): void {
@@ -21,7 +22,7 @@ export function registerSynthValidationChecks(services: SpecySynthServices): voi
     const validator = services.validation.SpecySynthValidator;
     validator.documents = services.shared.workspace.LangiumDocuments;
     const checks: ValidationChecks<ast.SpecyDomainAstType> = {
-        ScenarioDef: [validator.checkDomainLoaded, validator.checkTimeline, validator.checkPopulationsDistinct, validator.checkGivensDistinct, validator.checkOutcomesDisjoint, validator.checkRuleCycles],
+        ScenarioDef: [validator.checkDomainLoaded, validator.checkTimeline, validator.checkPopulationsDistinct, validator.checkGivensDistinct, validator.checkOutcomesDisjoint, validator.checkRuleCycles, validator.checkStory],
         PopulationDecl: validator.checkPopulation,
         CurveOutcome: validator.checkCurve,
         TotalOutcome: validator.checkTotal,
@@ -67,6 +68,7 @@ export class SpecySynthDocumentValidator extends DefaultDocumentValidator {
             const err = reference.error;
             if (!err) continue;
             if (ast.isSynthPathStep(err.container) && previousOf(err.container) === undefined) cascades.add(err.message);
+            if (ast.isPinLink(err.container) && !err.container.$container.entity?.ref) cascades.add(err.message);
             const code = linkingCode(err.container, err.property);
             if (code) codes.set(err.message, code);
         }
@@ -86,6 +88,11 @@ function linkingCode(node: AstNode, property: string): string | undefined {
     if (ast.isSynthPath(node)) return 'SYN-E001';
     if (ast.isGivenDecl(node)) return 'SYN-E001';
     if (ast.isPopulationDecl(node)) return property === 'clock' ? 'SYN-E006' : 'SYN-E001';
+    // a pin that does not fit the model, a copy that does not resolve
+    if (ast.isPinDecl(node) || ast.isPinLink(node)) return 'SYN-E027';
+    if (ast.isCopyDecl(node)) return 'SYN-E029';
+    if (ast.isSynthPathStep(node) && ast.isPinValue(node.$container)) return 'SYN-E027';
+    if (ast.isSynthPathStep(node) && (ast.isCopyField(node.$container) || ast.isCopyPath(node.$container))) return 'SYN-E029';
     if (ast.isSynthPathStep(node)) return ast.isGivenColumn(node.$container) ? 'SYN-E023' : isMachineStep(node) ? 'SYN-E008' : 'SYN-E005';
     if (ast.isShareEntry(node) || ast.isShareGroup(node)) return 'SYN-E007';
     if (ast.isMixEntry(node)) return 'SYN-E008';
@@ -97,6 +104,17 @@ export class SpecySynthValidator {
     documents!: LangiumDocuments;
 
     // ------------------------------------------------------------------ scenario
+
+    /** Pins and copies (SYN-E027, E028, E029, W018, W019): specy-synth-story-validator.ts. */
+    checkStory(s: ast.ScenarioDef, accept: ValidationAcceptor): void {
+        const index = domainOf(s, this.documents).index;
+        if (!index) return;
+        if (s.pins) {
+            checkPins(index, s.pins, accept);
+            checkPinsAgainstPopulations(index, s, accept);
+        }
+        if (s.copies) checkCopies(index, s, accept);
+    }
 
     checkDomainLoaded(s: ast.ScenarioDef, accept: ValidationAcceptor): void {
         const lookup = domainOf(s, this.documents);
@@ -250,8 +268,9 @@ export class SpecySynthValidator {
         if (p.parent) {
             const scenario = p.$container.$container;
             const name = p.parent.$refText;
-            const hasRows = scenario.populations.populations.some(q => q !== p && q.entity?.$refText === name) || (scenario.givens?.givens ?? []).some(g => g.entity?.$refText === name);
-            if (p.parent.ref && !hasRows) accept('error', `${p.entity.$refText} is declared per ${name}, which has no population or given.`, { node: p, property: 'parent', code: 'SYN-E003' });
+            // a row source with pins and no population has exactly its pins: rows a per child is drawn under
+            const hasRows = scenario.populations.populations.some(q => q !== p && q.entity?.$refText === name) || (scenario.givens?.givens ?? []).some(g => g.entity?.$refText === name) || (scenario.pins?.pins ?? []).some(x => x.entity?.$refText === name);
+            if (p.parent.ref && !hasRows) accept('error', `${p.entity.$refText} is declared per ${name}, which has no population, given or pin.`, { node: p, property: 'parent', code: 'SYN-E003' });
             if (name === p.entity.$refText) accept('error', 'An entity cannot be per itself.', { node: p, property: 'parent', code: 'SYN-E003' });
             if (index && isEntityLike(p.entity.ref) && isEntityLike(p.parent.ref)) {
                 const parentRef = (p.parent.ref.references?.refs ?? []).find(r => r.target === p.entity.$refText && !/\.\.1$/.test(r.cardinality));
@@ -284,7 +303,7 @@ export class SpecySynthValidator {
         if (!index || !oc.measure || !oc.by) return;
         const m = this.onTable(index, oc.measure, 'numeric', accept, oc, 'measure');
         const pop = m && this.populationOf(oc, m.root.name);
-        if (m && !pop && !this.givenOf(oc, m.root.name)) accept('error', `"${m.root.name}" has no population or given.`, { node: oc, property: 'measure', code: 'SYN-E003' });
+        if (m && !pop && !this.givenOf(oc, m.root.name) && !this.pinsOf(oc, m.root.name)) accept('error', `"${m.root.name}" has no population, given or pin.`, { node: oc, property: 'measure', code: 'SYN-E003' });
         if (m) this.checkAxis(index, oc, m.root.name, accept, 'curve');
         this.checkPeriodKeys(oc, oc.points, accept);
         const withRows = oc.points.filter(p => p.rows !== undefined);
@@ -302,7 +321,7 @@ export class SpecySynthValidator {
         if (!index || !oc.measure) return;
         const m = this.onTable(index, oc.measure, 'numeric', accept, oc, 'measure');
         const pop = m && this.populationOf(oc, m.root.name);
-        if (m && !pop && !this.givenOf(oc, m.root.name)) accept('error', `"${m.root.name}" has no population or given.`, { node: oc, property: 'measure', code: 'SYN-E003' });
+        if (m && !pop && !this.givenOf(oc, m.root.name) && !this.pinsOf(oc, m.root.name)) accept('error', `"${m.root.name}" has no population, given or pin.`, { node: oc, property: 'measure', code: 'SYN-E003' });
         if (pop && pop.count === undefined) accept('error', `A total needs a count population; ${pop.entity.$refText} is per ${pop.parent?.$refText}.`, { node: oc, property: 'measure', code: 'SYN-E011' });
         if (oc.alpha !== undefined && !(Number(oc.alpha) > 0)) accept('error', 'alpha must be positive.', { node: oc, property: 'alpha', code: 'SYN-E011' });
     }
@@ -311,7 +330,7 @@ export class SpecySynthValidator {
         const index = this.indexOf(oc);
         if (!index || !oc.dimension) return;
         const d = this.onTable(index, oc.dimension, 'categorical', accept, oc, 'dimension');
-        if (d && !this.populationOf(oc, d.root.name) && !this.givenOf(oc, d.root.name)) accept('error', `"${d.root.name}" has no population or given.`, { node: oc, property: 'dimension', code: 'SYN-E003' });
+        if (d && !this.populationOf(oc, d.root.name) && !this.givenOf(oc, d.root.name) && !this.pinsOf(oc, d.root.name)) accept('error', `"${d.root.name}" has no population, given or pin.`, { node: oc, property: 'dimension', code: 'SYN-E003' });
         const isBoolean = d?.leaf.kind === 'primitive';
         const split = (entries: ast.ShareEntry[], node: AstNode, label: string) => {
             const seen = new Set<string>();
@@ -370,7 +389,7 @@ export class SpecySynthValidator {
             else if (!named) accept('error', `${root.name} has no state machine.`, { node: oc.machine, property: 'root', code: 'SYN-E008' });
             return;
         }
-        if (!this.populationOf(oc, root.name) && !this.givenOf(oc, root.name)) accept('error', `"${root.name}" has no population or given.`, { node: oc.machine, property: 'root', code: 'SYN-E003' });
+        if (!this.populationOf(oc, root.name) && !this.givenOf(oc, root.name) && !this.pinsOf(oc, root.name)) accept('error', `"${root.name}" has no population, given or pin.`, { node: oc.machine, property: 'root', code: 'SYN-E003' });
         const reach = index.reachableStatesOf(machine);
         const seen = new Set<string>();
         for (const e of oc.states) {
@@ -409,7 +428,7 @@ export class SpecySynthValidator {
         if (simple && machineAtoms.length) accept('error', `${pathText(atoms[0].path)} is driven by the state machine; declare a mix instead of a rate.`, { node: oc.predicate, code: 'SYN-E009' });
         else if (machineAtoms.length === resolved.length) accept('error', `Every column this predicate reads is driven by the state machine; declare a mix instead.`, { node: oc, property: 'predicate', code: 'SYN-E009' });
         const pop = this.populationOf(oc, root);
-        if (!pop && !this.givenOf(oc, root)) accept('error', `"${root}" has no population or given.`, { node: atoms[0], property: 'path', code: 'SYN-E003' });
+        if (!pop && !this.givenOf(oc, root) && !this.pinsOf(oc, root)) accept('error', `"${root}" has no population, given or pin.`, { node: atoms[0], property: 'path', code: 'SYN-E003' });
         if (oc.by) this.checkAxis(index, oc, root, accept, 'per-period rate');
         for (const f of oc.value ? [oc.value] : oc.points.map(p => p.value)) {
             if (!f || f.value === undefined) continue;
@@ -426,7 +445,7 @@ export class SpecySynthValidator {
         const p = this.onTable(index, oc.parts, 'numeric', accept, oc, 'parts');
         if (!t || !p) return;
         const child = this.populationOf(oc, p.root.name);
-        if (!this.populationOf(oc, t.root.name) && !this.givenOf(oc, t.root.name)) accept('error', `"${t.root.name}" has no population or given.`, { node: oc, property: 'total', code: 'SYN-E003' });
+        if (!this.populationOf(oc, t.root.name) && !this.givenOf(oc, t.root.name) && !this.pinsOf(oc, t.root.name)) accept('error', `"${t.root.name}" has no population, given or pin.`, { node: oc, property: 'total', code: 'SYN-E003' });
         if (!child) accept('error', `"${p.root.name}" has no population.`, { node: oc, property: 'parts', code: 'SYN-E003' });
         else if (child.parent?.$refText !== t.root.name) accept('error', `${p.root.name} must be declared per ${t.root.name} for the rollup to hold.`, { node: oc, property: 'parts', code: 'SYN-E013' });
     }
@@ -553,7 +572,7 @@ export class SpecySynthValidator {
         const r = index.resolvePath(w.field);
         if (!r) return;
         const text = pathText(w.field);
-        if (!this.populationOf(w, r.root.name) && !this.givenOf(w, r.root.name)) accept('error', `"${r.root.name}" has no population or given.`, { node: w, property: 'field', code: 'SYN-E003' });
+        if (!this.populationOf(w, r.root.name) && !this.givenOf(w, r.root.name) && !this.pinsOf(w, r.root.name)) accept('error', `"${r.root.name}" has no population, given or pin.`, { node: w, property: 'field', code: 'SYN-E003' });
         const leaf = r.leaf.kind === 'collection' && r.leaf.element ? r.leaf.element : r.leaf;
         if (r.viaReference || !(leaf.kind === 'primitive' && (leaf.name === 'string' || leaf.name === 'text'))) {
             accept('error', `Words apply to text fields; ${text} is ${r.viaReference ? 'reached through a reference' : r.leaf.name}.`, { node: w, property: 'field', code: 'SYN-E024' });
@@ -677,7 +696,7 @@ export class SpecySynthValidator {
         const whenText = d.when ? ` when ${pathText(d.when.field)} = ${scalarText(d.when.value)}` : '';
         const refuse = (why: string) => accept('error', `${d.shape} does not fit ${text}${whenText}: ${why}.`, { node: d, property: 'shape', code: 'SYN-E025' });
         if (d.shape === 'among' && d.values.length === 0) accept('error', 'among needs the values to draw from.', { node: d, property: 'shape', code: 'SYN-E025' });
-        if (!this.populationOf(d, r.root.name) && !this.givenOf(d, r.root.name)) accept('error', `"${r.root.name}" has no population or given.`, { node: d, property: 'field', code: 'SYN-E003' });
+        if (!this.populationOf(d, r.root.name) && !this.givenOf(d, r.root.name) && !this.pinsOf(d, r.root.name)) accept('error', `"${r.root.name}" has no population, given or pin.`, { node: d, property: 'field', code: 'SYN-E003' });
         const last = r.last;
         const isReference = (ast.isReferenceDecl(last) && r.leaf.kind !== 'collection') || (ast.isFieldDecl(last) && r.leaf.kind === 'entity') || (ast.isFieldDecl(last) && r.leaf.kind === 'primitive' && r.leaf.name === 'uuid' && /Id$/.test(last.name) && this.hasRows(d, last.name.slice(0, -2)));
         if (d.when && isReference && d.field.steps.length === 1) return refuse('a reference takes a shape without a condition');
@@ -789,7 +808,7 @@ export class SpecySynthValidator {
         const r = index.resolvePath(g.field);
         if (!r) return;
         const text = pathText(g.field);
-        if (!this.populationOf(g, r.root.name) && !this.givenOf(g, r.root.name)) accept('error', `"${r.root.name}" has no population or given.`, { node: g, property: 'field', code: 'SYN-E003' });
+        if (!this.populationOf(g, r.root.name) && !this.givenOf(g, r.root.name) && !this.pinsOf(g, r.root.name)) accept('error', `"${r.root.name}" has no population, given or pin.`, { node: g, property: 'field', code: 'SYN-E003' });
         const leaf = r.leaf.kind === 'collection' && r.leaf.element ? r.leaf.element : r.leaf;
         if (r.viaReference || !(leaf.kind === 'primitive' && (leaf.name === 'string' || leaf.name === 'text'))) {
             accept('error', `A grammar applies to a text field; ${text} is ${r.viaReference ? 'reached through a reference' : r.leaf.name}.`, { node: g, property: 'field', code: 'SYN-E024' });
@@ -924,11 +943,17 @@ export class SpecySynthValidator {
         return scenarioOf(node)?.givens?.givens.find(g => g.entity?.$refText === entity);
     }
 
-    /** True when `name` (an entity, first letter either case) has a population or a given. */
+    /** The pins of `entity`: a row source with pins and no population has exactly its pins. */
+    private pinsOf(node: AstNode, entity: string): ast.PinDecl[] | undefined {
+        const pins = (scenarioOf(node)?.pins?.pins ?? []).filter(p => p.entity?.$refText === entity);
+        return pins.length ? pins : undefined;
+    }
+
+    /** True when `name` (an entity, first letter either case) has a population, a given or pins. */
     private hasRows(node: AstNode, name: string): boolean {
         const scenario = scenarioOf(node);
         const is = (n: string | undefined) => !!n && n.toLowerCase() === name.toLowerCase();
-        return !!scenario && (scenario.populations.populations.some(p => is(p.entity?.$refText)) || (scenario.givens?.givens ?? []).some(g => is(g.entity?.$refText)));
+        return !!scenario && (scenario.populations.populations.some(p => is(p.entity?.$refText)) || (scenario.givens?.givens ?? []).some(g => is(g.entity?.$refText)) || (scenario.pins?.pins ?? []).some(x => is(x.entity?.$refText)));
     }
 
     // -------------------------------------------------------------------- helpers

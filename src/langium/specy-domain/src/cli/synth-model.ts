@@ -31,6 +31,8 @@ export interface ScenarioJson {
     populations: Record<string, unknown>[];
     outcomes?: Record<string, unknown>[];
     givens?: Record<string, unknown>[];
+    pins?: Record<string, unknown>[];
+    copies?: Record<string, unknown>[];
     vocabulary?: Record<string, unknown>;
     distributions?: Record<string, unknown>[];
     options?: Record<string, unknown>;
@@ -53,6 +55,8 @@ export function normalizeScenario(file: ast.SynthFile): ScenarioJson {
         populations: (s.populations?.populations ?? []).map(population),
         outcomes: s.outcomes ? s.outcomes.outcomes.map(outcome) : undefined,
         givens: s.givens ? s.givens.givens.map(given) : undefined,
+        pins: s.pins ? s.pins.pins.map(pin) : undefined,
+        copies: s.copies ? s.copies.copies.map(copy) : undefined,
         vocabulary: s.vocabulary ? vocabulary(s.vocabulary) : undefined,
         distributions: s.distributions && s.distributions.distributions.length ? s.distributions.distributions.map(distribution) : undefined,
         options: s.options ? options(s.options) : undefined,
@@ -114,6 +118,95 @@ function given(g: ast.GivenDecl): Record<string, unknown> {
         columns: g.columns.length ? Object.fromEntries(g.columns.map(c => [c.steps.map(st => st.target?.$refText ?? '').join('.'), c.source])) : undefined,
         description: g.description?.text,
     });
+}
+
+/**
+ * A pin: key, entity, copyOf, id, in, label, description, values, links, history,
+ * notes (the order of SYNTH-METAMODEL.md, Pin). Values are slot paths to values
+ * in a given row's spelling: `none` is null, a member a text, and a value taken
+ * from another pin `{ "$pin": "key.path" }`.
+ */
+function pin(p: ast.PinDecl): Record<string, unknown> {
+    const values: Record<string, unknown> = {};
+    const links: Record<string, unknown> = {};
+    const history: Record<string, unknown>[] = [];
+    const notes: Record<string, unknown>[] = [];
+    for (const e of p.entries) {
+        if (ast.isPinValue(e)) {
+            const v = pinValue(e.value);
+            // a description labels a value taken from another pin, the pair it makes
+            values[e.steps.map(st => st.target?.$refText ?? '').join('.')] = e.description && v && typeof v === 'object' && '$pin' in v ? { ...v, description: e.description.text } : v;
+        }
+        else if (ast.isPinLink(e)) links[e.slot?.$refText ?? ''] = e.many ? [...e.targets] : e.targets[0] === 'none' ? null : e.targets[0];
+        else if (ast.isPinHistory(e)) history.push(...e.moves.map(m => compact({ state: m.machine ? `${m.machine}.${m.state}` : m.state, at: m.at, on: m.operation })));
+        else if (ast.isPinNote(e)) notes.push(compact({ path: e.steps.length ? e.steps.join('.') : undefined, label: e.label, detail: e.detail, holds: e.broken ? false : undefined }));
+    }
+    return compact({
+        key: p.key,
+        entity: p.entity?.$refText,
+        copyOf: p.copyOf,
+        id: p.id ? (p.id.number !== undefined ? numberOf(p.id.number) : p.id.text) : undefined,
+        in: p.owner !== undefined ? `${p.owner}.${p.slot ?? ''}` : undefined,
+        label: p.label,
+        description: p.description?.text,
+        values: Object.keys(values).length ? values : undefined,
+        links: Object.keys(links).length ? links : undefined,
+        history: history.length ? history : undefined,
+        notes: notes.length ? notes : undefined,
+    });
+}
+
+function pinValue(v: ast.PinValueExpr | undefined): unknown {
+    if (!v) return null;
+    if (ast.isPinText(v) || ast.isPinTemporal(v)) return v.value;
+    if (ast.isPinNumber(v)) return numberOf(v.value);
+    if (ast.isPinBoolean(v)) return v.value === 'true';
+    if (ast.isPinNull(v)) return null;
+    if (ast.isPinObject(v)) return v.row ? row(v.row) : {};
+    if (ast.isPinList(v)) return v.list ? v.list.items.map(rowValue) : [];
+    // a word: none, an enum member, or key.path, the value another pin holds
+    if (v.steps.length) return { $pin: [v.word, ...v.steps].join('.') };
+    return v.word === 'none' ? null : v.word;
+}
+
+/**
+ * A copy: target, source, where, refresh or after, description, fields (the
+ * order of SYNTH-METAMODEL.md, Copy). Paths and the condition are read on the
+ * source row, written as they are; the condition in a rate predicate's spelling.
+ */
+function copy(c: ast.CopyDecl): Record<string, unknown> {
+    return compact({
+        target: c.target?.$refText,
+        source: c.source?.$refText,
+        where: c.where ? copyWhere(c.where) : undefined,
+        refresh: c.refresh ? compact({ every: c.refresh.daily ? '1d' : c.refresh.every, at: c.refresh.at }) : undefined,
+        after: c.after ? compact({ min: c.after.min, max: c.after.max }) : undefined,
+        description: c.description?.text,
+        fields: c.fields.map(f =>
+            compact({
+                field: f.steps.map(st => st.target?.$refText ?? '').join('.'),
+                from: f.from ? copyPath(f.from) : undefined,
+                drift: f.omitted ? compact({ kind: 'omitted', rate: f.rate ? fraction(f.rate) : undefined }) : f.drift ? compact({ kind: f.drift.kind, rate: f.drift.rate ? fraction(f.drift.rate) : undefined }) : undefined,
+            }),
+        ),
+    });
+}
+
+function copyPath(p: ast.CopyPath): string {
+    return p.steps.map(st => st.target?.$refText ?? '').join('.');
+}
+
+/** A copy's condition in the one spelling of a rate's predicate (ratePredicate), its paths read on the source row. */
+export function copyWhere(e: ast.CopyWhere | undefined, parent?: 'and' | 'or' | 'not'): string {
+    if (!e) return '';
+    if (ast.isCopyCondition(e)) {
+        const value = e.member ?? e.literal;
+        return value === undefined ? copyPath(e.path) : `${copyPath(e.path)} ${e.op ?? '='} ${value}`;
+    }
+    if (ast.isCopyNot(e)) return `not ${copyWhere(e.operand, 'not')}`;
+    const k = e.op as 'and' | 'or';
+    const s = `${copyWhere(e.left, k)} ${k} ${copyWhere(e.right, k)}`;
+    return parent === 'not' || (parent === 'and' && k === 'or') ? `(${s})` : s;
 }
 
 function vocabulary(v: ast.VocabularyBlock): Record<string, unknown> | undefined {
@@ -189,9 +282,9 @@ export function ratePredicate(e: ast.RateExpr | undefined, parent?: 'and' | 'or'
     return parent === 'not' || (parent === 'and' && k === 'or') ? `(${s})` : s;
 }
 
-/** Options in the canonical key order (alpha, decimals, nullRate, defaultDwell, dwell, reactionLatency, rejections), whatever order the text uses. */
+/** Options in the canonical key order (alpha, decimals, nullRate, defaultDwell, dwell, reactionLatency, rejections, recurringEvents), whatever order the text uses. */
 function options(o: ast.OptionsBlock): Record<string, unknown> {
-    const out: Record<string, unknown> = { alpha: undefined, decimals: undefined, nullRate: undefined, defaultDwell: undefined, dwell: undefined, reactionLatency: undefined, rejections: undefined };
+    const out: Record<string, unknown> = { alpha: undefined, decimals: undefined, nullRate: undefined, defaultDwell: undefined, dwell: undefined, reactionLatency: undefined, rejections: undefined, recurringEvents: undefined };
     for (const e of o.entries) {
         if (ast.isAlphaOption(e)) out.alpha = numberOf(e.value);
         else if (ast.isDecimalsOption(e)) out.decimals = numberOf(e.value);
@@ -199,6 +292,7 @@ function options(o: ast.OptionsBlock): Record<string, unknown> {
         else if (ast.isDefaultDwellOption(e)) out.defaultDwell = e.value;
         else if (ast.isReactionLatencyOption(e)) out.reactionLatency = e.value;
         else if (ast.isRejectionsOption(e)) out.rejections = numberOf(e.value);
+        else if (ast.isRecurringEventsOption(e)) out.recurringEvents = e.value;
         else if (ast.isDwellBlock(e)) {
             const dwell: Record<string, string> = (out.dwell as Record<string, string>) ?? {};
             for (const d of e.entries) dwell[`${d.from}->${d.to}`] = d.duration;

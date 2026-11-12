@@ -1,0 +1,165 @@
+// =============================================================================
+// Conformance fixture — the model behind bakery-story.synth, which exercises a
+// scenario's pins and copies. A fictional corner bakery in two contexts:
+// Ordering takes the orders (an aggregate with its lines); Accounting mirrors
+// the paid ones in a read-only projection refreshed every night, and an
+// accountant types each one again on an invoice.
+//
+// It is deliberately small, and the bakery fictional.
+// =============================================================================
+
+organization Crumb :: "A fictional corner bakery" {
+
+    context Ordering (ord) :: "Orders taken at the counter and online" {
+        map {
+            upstream Accounting : OHS
+        }
+
+        module Counter {
+
+            enum OrderStatus {
+                placed
+                paid
+                collected
+                cancelled
+            }
+
+            value Money {
+                fields {
+                    amount : decimal min(0)
+                    currency : string default("EUR") maxLength(3)
+                }
+            }
+
+            command PlaceOrder {
+                identity commandId : uuid
+                fields {
+                    customerId : uuid
+                }
+            }
+
+            command PayOrder {
+                identity orderId : uuid
+                fields { }
+            }
+
+            command CollectOrder {
+                identity orderId : uuid
+                fields { }
+            }
+
+            event OrderPaid {
+                about Order
+                caused-by PayOrder
+                fields {
+                    orderId : uuid
+                }
+            }
+
+            entity Customer :: "A customer of the bakery" {
+                identity id : uuid
+                fields {
+                    name : string minLength(1) maxLength(80)
+                    loyaltyCode : string optional maxLength(12)
+                }
+                references {
+                    referredBy : Customer 0..1
+                }
+            }
+
+            aggregate Order :: "An order, with its lines" {
+                identity id : uuid
+                fields {
+                    status : OrderStatus default("placed")
+                    total : Money
+                    placedAt : datetime
+                    paidAt : datetime optional
+                }
+                entities { OrderLine }
+                references {
+                    customer : Customer 1..1
+                    lines : OrderLine 1..N
+                }
+
+                operations {
+                    "Place an order" on PlaceOrder {
+                        unsafe
+                        sets Order {
+                            placedAt = now()
+                        }
+                    }
+
+                    "Pay" on PayOrder {
+                        unsafe
+                        sets Order {
+                            paidAt = now()
+                        }
+                        emits OrderPaid {
+                            orderId = id
+                        }
+                    }
+
+                    "Collect" on CollectOrder {
+                        unsafe
+                    }
+
+                    cancel() :: "Cancel an order nobody collected" {
+                        unsafe
+                    }
+                }
+
+                states {
+                    machine OrderLifecycle {
+                        state placed
+                        state paid
+                        final collected
+                        final cancelled
+
+                        [*] --> placed on "Place an order"
+                        placed --> paid on "Pay"
+                        paid --> collected on "Collect"
+                        placed --> cancelled on cancel
+                    }
+                }
+            }
+
+            entity OrderLine {
+                identity id : uuid
+                fields {
+                    product : string minLength(1) maxLength(40)
+                    quantity : int min(1) max(50)
+                    price : Money
+                }
+            }
+        }
+    }
+
+    context Accounting (acc) :: "The books" {
+        map {
+            downstream Ordering : Conformist
+        }
+
+        module Books {
+
+            read-only entity PaidOrder :: "An order as the books see it, synchronized every night" {
+                sourced-from Ordering
+                synced-via asynchronous-projection
+                identity id : uuid
+                fields {
+                    total : decimal min(0)
+                    paidAt : datetime optional
+                }
+            }
+
+            entity Invoice :: "An invoice an accountant types again from a paid order" {
+                identity number : string
+                fields {
+                    orderId : uuid
+                    amount : decimal min(0)
+                    customerName : string maxLength(80)
+                    note : string optional maxLength(200)
+                }
+            }
+        }
+    }
+}

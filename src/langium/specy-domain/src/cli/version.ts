@@ -13,10 +13,12 @@
  * DSL, JSON, YAML and Markdown; 1.8.0: conditional distribution rules (`when`),
  * the `among` shape and vocabulary `grammars`; 1.9.0: the `from` shape (a copy
  * through one declared reference, `source` in the JSON), and conditions and
- * grammar `by` that read through one declared reference). Consumers such as
- * synthy pin the minimum they accept.
+ * grammar `by` that read through one declared reference; 1.10.0: a scenario's
+ * `pins` (the individuals a story is about) and `copies` (projections and
+ * re-entries between contexts), and a locale spelled like any identifier).
+ * Consumers such as synthy pin the minimum they accept.
  */
-export const PARSER_VERSION = '1.9.0';
+export const PARSER_VERSION = '1.10.0';
 
 /**
  * The JSON Schema of the scenario document (`src/schemas/synth-scenario.schema.json`

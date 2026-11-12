@@ -226,7 +226,7 @@ describe('specy-synth parse -f yaml', () => {
         expect(yaml.status).toBe(0);
         expect(parseYaml(yaml.stdout, { schema: 'core' })).toEqual(JSON.parse(json.stdout));
         expect(errorsOf(parseYaml(yaml.stdout))).toEqual([]);
-    });
+    }, 30_000); // two parser processes: over the 5 s default when the suite runs in parallel
 
     it('quotes what a YAML 1.1 reader would retype, and nothing else', () => {
         const yaml = synthCli('parse', file, '--strict', '-f', 'yaml').stdout;

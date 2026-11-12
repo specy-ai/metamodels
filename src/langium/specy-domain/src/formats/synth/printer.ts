@@ -12,7 +12,8 @@
  * else as the fraction itself: both spellings are the same number to the parser.
  */
 import type { ScenarioJson } from '../../cli/synth-model.js';
-import { IndentWriter, describe, isIdent, quote, satisfiesInline, satisfiesLine } from '../kit/dsl.js';
+import { IndentWriter, describe, quote, satisfiesInline, satisfiesLine } from '../kit/dsl.js';
+import { synthIdentOrString } from './ident.js';
 
 type Rec = Record<string, unknown>;
 
@@ -40,6 +41,24 @@ export function printScenario(doc: ScenarioJson): string {
             w.blank();
             w.block('givens', () => {
                 for (const g of d.givens!) printGiven(w, g);
+            });
+        }
+        if (d.pins?.length) {
+            w.blank();
+            w.block('pins', () => {
+                d.pins!.forEach((pin, i) => {
+                    if (i) w.blank();
+                    printPin(w, pin);
+                });
+            });
+        }
+        if (d.copies?.length) {
+            w.blank();
+            w.block('copies', () => {
+                d.copies!.forEach((c, i) => {
+                    if (i) w.blank();
+                    printCopy(w, c);
+                });
             });
         }
         if (d.vocabulary) {
@@ -111,9 +130,9 @@ function memberToken(k: string): string {
     return k;
 }
 
-/** A row key: an identifier, else quoted. A few keywords cannot be identifiers here. */
+/** A row key: bare when the parser reads it back as an identifier (ident.ts), quoted otherwise. */
 function rowKey(k: string): string {
-    return isIdent(k) && !/^(satisfies|true|false|null|and|or|not)$/.test(k) ? k : quote(k);
+    return synthIdentOrString(k, quote);
 }
 
 // ---------------------------------------------------------------------------
@@ -264,6 +283,104 @@ export function printGiven(w: IndentWriter, g: Rec): void {
 }
 
 // ---------------------------------------------------------------------------
+// Pins and copies
+// ---------------------------------------------------------------------------
+
+/** `hh:mm` bare (the TIME terminal), anything else quoted. */
+export function clockToken(s: unknown): string {
+    const t = String(s ?? '');
+    return /^\d{2}:\d{2}$/.test(t) ? t : quote(t);
+}
+
+/** `{ "$pin": "key.path", "description"? }`: a value taken from another pin, and the description of the pair. */
+function pinRef(v: unknown): string | undefined {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const keys = Object.keys(v);
+    const only = keys.every(k => k === '$pin' || k === 'description') && keys.includes('$pin');
+    return only && typeof (v as Rec).$pin === 'string' ? ((v as Rec).$pin as string) : undefined;
+}
+
+/**
+ * A pin's value. The document does not say whether a text is an enum member,
+ * so every text is quoted but a date and an instant, which read back as the
+ * same text: `none` for null, `key.path` for a value taken from another pin.
+ */
+export function pinValueToken(v: unknown): string {
+    if (v === null || v === undefined) return 'none';
+    const from = pinRef(v);
+    if (from !== undefined) return from;
+    if (typeof v === 'string') return /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/.test(v) ? v : quote(v);
+    return rowValue(v);
+}
+
+export function pinHead(p: Rec): string {
+    const id = p.id === undefined ? '' : ` id ${typeof p.id === 'number' ? num(p.id) : quote(String(p.id))}`;
+    return `${p.key} = ${p.entity}${p.copyOf !== undefined ? ` copy of ${p.copyOf}` : ''}${id}${p.in !== undefined ? ` in ${p.in}` : ''}${p.label !== undefined ? ` label ${quote(String(p.label))}` : ''}${describe(p.description as string | undefined)}`;
+}
+
+/** The body of a pin: its values, links, history and notes, one per line. */
+export function pinBody(w: IndentWriter, p: Rec): void {
+    for (const [path, v] of Object.entries((p.values as Rec) ?? {})) {
+        const pair = pinRef(v) !== undefined ? describe((v as Rec).description as string | undefined) : '';
+        w.line(`${path} = ${pinValueToken(v)}${pair}`);
+    }
+    for (const [slot, t] of Object.entries((p.links as Rec) ?? {})) {
+        w.line(`${slot} -> ${t === null ? 'none' : Array.isArray(t) ? `[ ${t.join(', ')} ]` : String(t)}`);
+    }
+    const history = (p.history as Rec[]) ?? [];
+    if (history.length) {
+        w.block('history', () => {
+            for (const m of history) w.line(`${m.state} at ${instantToken(m.at)}${m.on !== undefined ? ` on ${quote(String(m.on))}` : ''}`);
+        });
+    }
+    for (const n of (p.notes as Rec[]) ?? []) {
+        w.line(`note${n.path !== undefined ? ` ${n.path}` : ''} ${quote(String(n.label ?? ''))}${n.detail !== undefined ? ` ${quote(String(n.detail))}` : ''}${n.holds === false ? ' broken' : ''}`);
+    }
+}
+
+export function printPin(w: IndentWriter, p: Rec): void {
+    const empty = !Object.keys((p.values as Rec) ?? {}).length && !Object.keys((p.links as Rec) ?? {}).length && !((p.history as Rec[]) ?? []).length && !((p.notes as Rec[]) ?? []).length;
+    if (empty) w.line(pinHead(p));
+    else w.block(pinHead(p), () => pinBody(w, p));
+}
+
+export function copyHead(c: Rec): string {
+    const parts = [`${c.target} from ${c.source}`];
+    if (c.where !== undefined) parts.push(`where ${c.where}`);
+    const r = c.refresh as Rec | undefined;
+    if (r) parts.push(r.every === '1d' && r.at !== undefined ? `refreshed daily at ${clockToken(r.at)}` : `refreshed every ${durationToken(r.every)}${r.at !== undefined ? ` at ${clockToken(r.at)}` : ''}`);
+    const a = c.after as Rec | undefined;
+    if (a) parts.push(`after ${durationToken(a.min)}${a.max !== undefined ? ` .. ${durationToken(a.max)}` : ''}`);
+    return parts.join(' ') + describe(c.description as string | undefined);
+}
+
+export function copyFieldLine(f: Rec): string {
+    const drift = f.drift as Rec | undefined;
+    const rate = drift?.rate !== undefined ? ` ${pct(drift.rate)}` : '';
+    if (f.from === undefined) return `${f.field} = omitted${rate}`;
+    return `${f.field} = ${f.from}${drift ? ` ${drift.kind}${rate}` : ''}`;
+}
+
+export function printCopy(w: IndentWriter, c: Rec): void {
+    w.block(copyHead(c), () => {
+        for (const f of (c.fields as Rec[]) ?? []) w.line(copyFieldLine(f));
+    });
+}
+
+/** A pin or a copy as text, for a Markdown island. */
+export function pinIsland(p: Rec): string {
+    const w = new IndentWriter('    ');
+    printPin(w, p);
+    return w.toString();
+}
+
+export function copyIsland(c: Rec): string {
+    const w = new IndentWriter('    ');
+    printCopy(w, c);
+    return w.toString();
+}
+
+// ---------------------------------------------------------------------------
 // Vocabulary, distributions, options
 // ---------------------------------------------------------------------------
 
@@ -284,7 +401,7 @@ export function grammarLine(g: Rec): string {
 
 export function printVocabulary(w: IndentWriter, v: Rec): void {
     w.block('vocabulary', () => {
-        if (v.locale !== undefined) w.line(`locale ${isIdent(String(v.locale)) ? v.locale : quote(String(v.locale))}`);
+        if (v.locale !== undefined) w.line(`locale ${synthIdentOrString(String(v.locale), quote)}`);
         if (v.pack !== undefined) w.line(`pack ${quote(String(v.pack))}`);
         for (const wd of (v.words as Rec[]) ?? []) w.line(wordListLine(wd));
         for (const g of (v.grammars as Rec[]) ?? []) w.line(grammarLine(g));
@@ -296,8 +413,7 @@ export function printVocabulary(w: IndentWriter, v: Rec): void {
 export function scalarToken(v: unknown): string {
     if (typeof v === 'number') return num(v);
     if (typeof v === 'boolean') return String(v);
-    const s = String(v);
-    return isIdent(s) && !['true', 'false', 'null', 'satisfies'].includes(s) ? s : quote(s);
+    return synthIdentOrString(String(v), quote);
 }
 
 export function distributionShape(d: Rec): string {
@@ -344,5 +460,6 @@ export function printOptions(w: IndentWriter, o: Rec): void {
         }
         if (o.reactionLatency !== undefined) w.line(`reaction-latency ${durationToken(o.reactionLatency)}`);
         if (o.rejections !== undefined) w.line(`rejections ${num(o.rejections)}`);
+        if (o.recurringEvents !== undefined) w.line(`recurring-events ${o.recurringEvents}`);
     });
 }

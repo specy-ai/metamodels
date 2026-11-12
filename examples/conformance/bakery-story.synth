@@ -1,0 +1,98 @@
+// =============================================================================
+// Conformance fixture — a story with pins and copies, written against
+// bakery.domain. The pins are the named instances the story is about: two
+// customers, the regular's Saturday order and its two lines, an order nobody
+// collected, and two rows of Accounting that copy the Saturday order: its row in
+// the nightly projection, and the invoice an accountant typed with a wrong total.
+// The copies say how Accounting mirrors Ordering's rows: a projection refreshed
+// every night, and a re-entry typed again a few days later.
+//
+// The copy targets have no population of their own: their rows are the copies.
+// The round-trip tests (test/formats.test.ts) pin it in the four encodings.
+// =============================================================================
+
+scenario BakeryStory :: "One Saturday order through the counter and the books" {
+    domain-source "bakery.domain"
+    seed 7
+    horizon 2026-03-01 .. 2026-04-01
+
+    populations {
+        Customer  count 20
+        Order     count 60
+        OrderLine per Order 1..4
+    }
+
+    pins {
+        regular = Customer id "0c1d2e3f-4a5b-4c6d-8e7f-901a2b3c4d5e" label "The regular" :: "comes every morning" {
+            name = "Sample regular"
+            loyaltyCode = "CRUMB-7"
+            referredBy -> none
+        }
+
+        newcomer = Customer label "The newcomer" {
+            loyaltyCode = regular.loyaltyCode :: "the card the regular passed on"
+            referredBy -> regular
+        }
+
+        saturday = Order id "5f6e7d8c-9b0a-4f1e-8d2c-3b4a5f6e7d8c" label "Saturday's order" {
+            total = { amount: 12.40, currency: "EUR" }
+            placedAt = 2026-03-07T08:10:00Z
+            customer -> regular
+            history {
+                placed at 2026-03-07T08:10:00Z on "Place an order"
+                paid at 2026-03-07T08:12:00Z on "Pay"
+                collected at 2026-03-07T09:30:00Z on "Collect"
+            }
+            note total "the total is the two lines" "2 × 4.20 + 1 × 4.00"
+        }
+
+        croissants = OrderLine in saturday.lines {
+            product = "croissant"
+            quantity = 2
+            price.amount = 4.2
+        }
+
+        loaf = OrderLine in saturday.lines {
+            product = "country loaf"
+            quantity = 1
+        }
+
+        forgotten = Order label "Never collected" {
+            customer -> newcomer
+            history {
+                OrderLifecycle.placed at 2026-03-09T17:00:00Z
+                cancelled at 2026-03-10T07:00:00Z on "cancel"
+            }
+            note "nobody came for it" "cancelled the next morning"
+        }
+
+        // a projection's row follows its source: a label, a description and notes only
+        nightly = PaidOrder copy of saturday label "Saturday's order in the books"
+
+        // a re-entry states where it disagrees with its source; the rest is copied
+        typed = Invoice copy of saturday label "The invoice with a wrong total" :: "12.40 typed as 12.04" {
+            amount = 12.04
+            note = none
+            note amount "the invoice matches its order" "12.04 against 12.40" broken
+        }
+    }
+
+    copies {
+        PaidOrder from Order where status = paid or status = collected refreshed daily at 02:00 :: "the nightly synchronization" {
+            id     = id
+            total  = total.amount
+            paidAt = paidAt
+        }
+
+        Invoice from Order where status = paid or status = collected after 1d .. 5d :: "typed again by the accountant" {
+            orderId      = id
+            amount       = total.amount mistyped 2%
+            customerName = customer.name retyped 30%
+            note         = omitted 70%
+        }
+    }
+
+    options {
+        recurring-events with-effects
+    }
+}

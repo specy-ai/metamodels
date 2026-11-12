@@ -22,6 +22,8 @@ GRAMMARS=(
 EXAMPLES=(
   "examples/conformance/all-constructs.domain"
   "examples/conformance/operation-labels.domain"
+  "examples/conformance/bakery.domain"
+  "examples/conformance/bakery-story.synth"
   "examples/business-loan/business-loan.prd"
   "examples/business-loan/business-loan.sysreq"
   "examples/business-loan/business-loan.domain"
