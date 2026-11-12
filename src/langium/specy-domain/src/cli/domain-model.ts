@@ -604,7 +604,8 @@ function normalizeDefinition(def: ast.Definition): { group: string; construct: C
         base.identity = identityOf(def.identity);
         base.duplicateDetection = def.duplicateDetection ? cleanValue(def.duplicateDetection.expr) : undefined;
         base.fields = fieldsOf(def.fields);
-        base.entities = def.entities.entities.map(nameOf);
+        // absent only in an AST recovered from a syntax error: best-effort output, never a crash
+        base.entities = (def.entities?.entities ?? []).map(nameOf);
         base.references = referencesOf(def.references);
         base.operations = operationsOf(def.operations);
         base.stateMachines = statesOf(def.states);

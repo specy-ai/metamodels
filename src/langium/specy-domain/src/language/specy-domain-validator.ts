@@ -191,8 +191,22 @@ export class SpecyDomainValidator {
         }
     }
 
-    /** An aggregate IS its root, so it cannot also list itself as a child entity. */
+    /**
+     * An aggregate IS its root, so it cannot also list itself as a child entity.
+     * And it contains at least one child (DOMAIN-METAMODEL.md, Aggregate: 1..n
+     * "contains"): without `entities { … }` the parser stops at a syntax error,
+     * and this check, which runs on the AST it recovers, says what to write.
+     */
     checkAggregateIsNotItsOwnChild(aggregate: AggregateDef, accept: ValidationAcceptor): void {
+        if (!aggregate.entities) {
+            accept(
+                'error',
+                `Aggregate "${aggregate.name}" names no child entity: an aggregate is a root with the entities of its cluster, ` +
+                    'listed in `entities { … }` after its fields. A class with no children is an `entity`.',
+                { node: aggregate, property: 'name' },
+            );
+            return;
+        }
         if (aggregate.entities.entities.includes(aggregate.name)) {
             accept(
                 'error',
