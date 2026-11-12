@@ -21,6 +21,7 @@ GRAMMARS=(
 # drifted apart in the first place.
 EXAMPLES=(
   "examples/conformance/all-constructs.domain"
+  "examples/conformance/operation-labels.domain"
   "examples/business-loan/business-loan.prd"
   "examples/business-loan/business-loan.sysreq"
   "examples/business-loan/business-loan.domain"

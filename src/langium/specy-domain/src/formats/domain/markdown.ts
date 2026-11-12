@@ -200,7 +200,7 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
             writeFields(w, c.fields);
             if (c.kind === 'aggregate') w.labelInline('Entities', r.entities as string[] | undefined);
             writeReferences(w, r.references as Rec[] | undefined);
-            islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'entity'), statesIsland(r.stateMachines as Rec[] | undefined), invariantsIsland(r.invariants as Rec[] | undefined));
+            islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'entity'), statesIsland(r.stateMachines as Rec[] | undefined, r.operations as OperationModel[] | undefined), invariantsIsland(r.invariants as Rec[] | undefined));
             break;
         case 'read-only-entity':
             w.label('Sourced from', r.sourcedFrom as string | undefined);

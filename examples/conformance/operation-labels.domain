@@ -1,0 +1,150 @@
+// =============================================================================
+// Conformance fixture — every spelling of an operation label, of a transition
+// trigger and of a condition name the grammar accepts.
+//
+// A transition's trigger and a condition's name are `Ident | STRING`. Both
+// spellings parse to the same text, so a printer writing the model back (from
+// JSON, YAML or Markdown) must choose one the parser reads again: the label of
+// a command-triggered operation quoted ("Lend", "renew"), an internal
+// operation's name bare (close, and suspend, a keyword the grammar lets be a
+// name), and quoted whatever the lexer would not read as an identifier: a
+// capitalised word ("Available") or a keyword it keeps ("defined").
+//
+// The round-trip tests (test/formats.test.ts) pin it in the four encodings.
+// It is deliberately small, and the domain fictional.
+// =============================================================================
+
+module Lending :: "Loans of a neighbourhood tool library" {
+
+    enum LoanStatus {
+        requested
+        active
+        suspended
+        returned
+        closed
+    }
+
+    command RequestTool {
+        identity commandId : uuid
+        fields {
+            toolId : uuid
+        }
+    }
+
+    command LendTool {
+        identity loanId : uuid
+        fields { }
+    }
+
+    command RenewLoan {
+        identity loanId : uuid
+        fields { }
+    }
+
+    command ReturnTool {
+        identity loanId : uuid
+        fields { }
+    }
+
+    event ToolLent {
+        about Loan
+        caused-by LendTool
+        fields {
+            loanId : uuid
+        }
+    }
+
+    entity Loan :: "A tool lent to a member" {
+        identity id : uuid
+        fields {
+            toolId : uuid
+            status : LoanStatus default("requested")
+            dueOn : date optional
+            renewals : int default(0) min(0)
+        }
+
+        operations {
+            // a label of several words
+            "Request a tool" on RequestTool {
+                unsafe
+                creates Loan {
+                    toolId = requestTool.toolId
+                    status = requested
+                }
+            }
+
+            // a one-word label, capitalised: a TYPE_NAME if it were bare
+            "Lend" on LendTool {
+                unsafe
+                precondition "Available" :: "The tool is not lent to someone else" {
+                    status = requested or status = suspended
+                } rejects "The tool is already out"
+
+                sets Loan {
+                    status = active
+                }
+
+                emits ToolLent {
+                    loanId = id
+                }
+            }
+
+            // a one-word label in lower case: it stays a label
+            "renew" on RenewLoan {
+                unsafe
+                precondition withinLimit :: "At most three renewals" {
+                    renewals < 3
+                } rejects "A loan is renewed three times at most"
+
+                sets Loan {
+                    renewals = renewals + 1
+                }
+            }
+
+            "Return" on ReturnTool {
+                unsafe
+                sets Loan {
+                    status = returned
+                }
+            }
+
+            // internal operations: their names are identifiers
+            close() :: "Close a request nobody picked up" {
+                unsafe
+                sets Loan {
+                    status = closed
+                }
+            }
+
+            suspend() :: "Suspend the loan of a member who owes a tool" {
+                unsafe
+                sets Loan {
+                    status = suspended
+                }
+            }
+        }
+
+        states {
+            machine LoanLifecycle :: "From the request to the return" {
+                state requested
+                state active
+                state suspended
+                final returned
+                final closed
+
+                [*] --> requested on "Request a tool"
+                requested --> active on "Lend"
+                active --> active on "renew" {
+                    // a condition named by a keyword the lexer keeps for itself
+                    precondition "defined" :: "The loan has a due date" {
+                        dueOn is defined
+                    } rejects "A loan without a due date is not renewed"
+                }
+                active --> suspended on suspend
+                suspended --> active on "Lend"
+                active --> returned on "Return"
+                requested --> closed on close
+            }
+        }
+    }
+}

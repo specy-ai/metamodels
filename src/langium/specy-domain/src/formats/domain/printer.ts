@@ -11,7 +11,8 @@
  * islands of the Markdown encoding.
  */
 import type { ConstructModel, ContextModel, DefinitionGroups, DomainModel, FieldModel, ModuleModel, OperationModel, OrganizationModel } from '../../cli/domain-model.js';
-import { IndentWriter, describe, identOrString, isTypeName, literal, metaBlock, nameOrString, quote, satisfiesLine } from '../kit/dsl.js';
+import { IndentWriter, describe, isTypeName, literal, metaBlock, nameOrString, quote, satisfiesLine } from '../kit/dsl.js';
+import { isIdent } from './ident.js';
 import { printArgs, printExpression, printLiteral } from './expressions.js';
 
 type Rec = Record<string, unknown>;
@@ -171,7 +172,7 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
                 printFields(w, c.fields);
                 printReferences(w, r.references as Rec[] | undefined);
                 printOperations(w, r.operations as OperationModel[] | undefined, 'entity');
-                printStates(w, r.stateMachines as Rec[] | undefined);
+                printStates(w, r.stateMachines as Rec[] | undefined, r.operations as OperationModel[] | undefined);
                 printInvariantsBlock(w, r.invariants as Rec[] | undefined);
                 break;
             case 'read-only-entity':
@@ -191,7 +192,7 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
                 w.line(`entities { ${((r.entities as string[]) ?? []).join(' ')} }`);
                 printReferences(w, r.references as Rec[] | undefined);
                 printOperations(w, r.operations as OperationModel[] | undefined, 'entity');
-                printStates(w, r.stateMachines as Rec[] | undefined);
+                printStates(w, r.stateMachines as Rec[] | undefined, r.operations as OperationModel[] | undefined);
                 printInvariantsBlock(w, r.invariants as Rec[] | undefined);
                 break;
             case 'command':
@@ -339,6 +340,22 @@ function params(op: OperationModel): string {
     return (op.accepts ?? []).join(', ');
 }
 
+/** Where the grammar takes `Ident | STRING`: bare only when the parser reads the text back as an identifier (ident.ts). */
+function identOrString(s: string): string {
+    return isIdent(s) ? s : quote(s);
+}
+
+/**
+ * A transition's trigger, spelled as the operation it names is declared: the
+ * label of a command-triggered operation is quoted, as the operation's header
+ * writes it; an internal operation's name, or a trigger that names no
+ * operation of the class, is bare when the parser reads it back as an
+ * identifier and quoted otherwise.
+ */
+function triggerOf(on: string, operations: OperationModel[] | undefined): string {
+    return operations?.some(op => op.on && op.name === on) ? quote(on) : identOrString(on);
+}
+
 function opHead(op: OperationModel): string {
     const ret = op.returns ? ` : ${op.returns}` : '';
     const base = op.on ? `${quote(op.name)} on ${op.on}` : `${identOrString(op.name)}(${params(op)})${ret}`;
@@ -470,7 +487,8 @@ function idsOf(s: unknown): string[] | undefined {
 // States & invariants
 // ---------------------------------------------------------------------------
 
-export function printStates(w: IndentWriter, machines: Rec[] | undefined): void {
+/** The state machines of a class; `operations` are the class's, which a transition's trigger names. */
+export function printStates(w: IndentWriter, machines: Rec[] | undefined, operations?: OperationModel[]): void {
     if (!machines?.length) return;
     w.block('states', () => {
         for (const m of machines) {
@@ -490,7 +508,7 @@ export function printStates(w: IndentWriter, machines: Rec[] | undefined): void 
                     }
                 }
                 for (const t of (m.transitions as Rec[]) ?? []) {
-                    const h = `${t.from} --> ${t.to} on ${identOrString(String(t.on))}${describe(t.description as string | undefined)}${metaHead(t.metadata as Record<string, unknown> | undefined)}`;
+                    const h = `${t.from} --> ${t.to} on ${triggerOf(String(t.on), operations)}${describe(t.description as string | undefined)}${metaHead(t.metadata as Record<string, unknown> | undefined)}`;
                     const conds = t.conditions as Rec[] | undefined;
                     const sat = t.satisfies as string[] | undefined;
                     if (conds?.length || sat?.length) {
@@ -507,10 +525,10 @@ export function printStates(w: IndentWriter, machines: Rec[] | undefined): void 
     });
 }
 
-export function statesIsland(machines: Rec[] | undefined): string | undefined {
+export function statesIsland(machines: Rec[] | undefined, operations?: OperationModel[]): string | undefined {
     if (!machines?.length) return undefined;
     const w = new IndentWriter('  ');
-    printStates(w, machines);
+    printStates(w, machines, operations);
     return w.toString();
 }
 

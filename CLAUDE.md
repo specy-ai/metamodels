@@ -91,5 +91,6 @@ Run `/review` or `/vision` from a session opened in `../app`, passing the propos
 
 - A grammar or metamodel change: rebuild the `skills` plugin (`../skills/src/skills/build.sh`, it copies from here) and commit its `dist/`.
 - A schema or parser-output change: `npm run sync:fixtures` in `../synthy`, then its tests; `../website/scripts/sync-schemas.sh`.
+- Bare or quoted: a printer that writes a text where the grammar takes an identifier rule or a STRING decides with the grammar's own keywords (`src/formats/kit/ident.ts`, `formats/domain/ident.ts`, `formats/synth/ident.ts`), never with the shape of the text alone. A new keyword in a grammar is either listed in its `KeywordAsIdent`/`SynthKeywordAsIdent` rule, so a model may still use it as a name, or deliberately left out of it.
 - A metamodel prose or diagram change: `../website/scripts/sync-metamodels.sh`, then deploy the site.
 - A browser-bundle change: copy `out/browser/specy-domain-langium.js` to `../app/vendor/`.

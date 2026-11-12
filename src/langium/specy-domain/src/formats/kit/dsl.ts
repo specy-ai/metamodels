@@ -97,7 +97,11 @@ export function nameOrString(s: string): string {
     return isTypeName(s) ? s : quote(s);
 }
 
-/** An identifier or a quoted label (operation names, condition names, transition triggers). */
+/**
+ * An identifier or a quoted label, by the shape of the text only. Not enough
+ * where the lexer reads keywords or a capitalised TYPE_NAME before ID: the
+ * domain printer decides with the grammar's own `Ident` (formats/domain/ident.ts).
+ */
 export function identOrString(s: string): string {
     return isIdent(s) ? s : quote(s);
 }

@@ -128,7 +128,7 @@ orders.synth:19:9  [error SYN-E008] Mix of Order.OrderLifecycle sum to 0.9, not 
 | `retail-media/` | `.domain` + a level-0 `.arch` landscape of an organization |
 | `ride-now/` | multi-context ride-sharing: `.prd`, `.sysreq`, `.domain` |
 | `ecommerce/v2/` | the orders `.domain` with its `.synth` scenarios, catalogue and vocabularies |
-| `conformance/` | `all-constructs.domain`, every construct of the domain grammar |
+| `conformance/` | `all-constructs.domain`, every construct of the domain grammar; `operation-labels.domain`, every spelling of an operation label, a transition trigger and a condition name |
 
 ## The Specy repositories
 
