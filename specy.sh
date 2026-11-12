@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# specy.sh — convert and validate Specy models between DSL, JSON, YAML and Markdown.
+# specy.sh — convert and validate Specy models between DSL, JSON, YAML and Markdown;
+# validate generations and write them from a domain model.
 #
 # A thin wrapper around the `specy` CLI of the Langium package in
 # src/langium/specy-domain/ (see src/metamodels/MODEL-FORMATS.md). Builds the
@@ -9,6 +10,11 @@
 #   ./specy.sh convert examples/ecommerce/v2/orders.domain --to markdown
 #   ./specy.sh convert orders.domain.md --to dsl -o orders.domain
 #   ./specy.sh validate examples/url-shortener/url-shortener.prd
+#   ./specy.sh validate orders.generation.json        # a generation: schema + document rules
+#   ./specy.sh instances examples/ecommerce/v2/orders.domain --seed 42 -o orders.generation.json
+#                                                     # instances of a model (any encoding), through synthy:
+#                                                     # --synthy <cli.js>, $SYNTHY_CLI, synthy on the PATH,
+#                                                     # or ../synthy/dist/cli.js next to this repository
 #   ./specy.sh formats
 set -euo pipefail
 

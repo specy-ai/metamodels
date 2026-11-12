@@ -1,0 +1,471 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specy.ai/schemas/generation/1.json",
+  "title": "Specy generation",
+  "description": "A generation: instances of one domain model, with the provenance that reproduces them, the log of what happened to them, the hand edits made to them and how they are displayed. Written by `specy instances`, by synthy and by the story builder; read by the instance diagrams, the timeline and the interpreter. Structure only: whether each entity, slot and state exists in the model is checked against the .domain by the tools. Metamodel: src/metamodels/GENERATION-METAMODEL.md.",
+  "type": "object",
+  "required": ["name", "kind", "synthetic", "createdAt", "model", "recipe"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: https://specy.ai/schemas/generation/1.json"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "The name the generation is stored and picked under; also its file stem (<name>.generation.json)."
+    },
+    "title": { "type": "string", "description": "A human title, shown above the instances." },
+    "description": { "type": "string" },
+    "kind": {
+      "enum": ["dataset", "story"],
+      "description": "dataset: instances generated from a scenario, usually many. story: a few named instances chosen to tell a journey."
+    },
+    "synthetic": {
+      "const": true,
+      "description": "Always true. Every surface that draws a generation says so."
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "createdBy": { "type": "string" },
+    "model": { "$ref": "#/$defs/model" },
+    "recipe": { "$ref": "#/$defs/recipe" },
+    "parent": {
+      "type": "object",
+      "description": "The generation this one was forked from, and the step the fork was taken at.",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "step": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "description": "What the generator could not make hold or could not read, as it reported it.",
+      "items": {
+        "type": "object",
+        "required": ["message"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "type": "string" },
+          "severity": { "enum": ["warning", "info"] },
+          "message": { "type": "string" },
+          "declarations": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "individuals": {
+      "type": "array",
+      "description": "The instances, each once: the state after the last step, every patch that applies applied (carried form). Left out, with the log, the checks and the same values, in the recipe form: a reader produces them from the recipe and replays the patches.",
+      "items": { "$ref": "#/$defs/individual" }
+    },
+    "log": {
+      "type": "array",
+      "description": "What happened, in order. `step` numbers start at 1 and increase by one; the cursor of a view is a step number, 0 meaning before anything happened. Only a document that carries its individuals has a log.",
+      "items": { "$ref": "#/$defs/step" }
+    },
+    "checks": {
+      "type": "array",
+      "description": "Rules evaluated on instances: an invariant, an agreement, a precondition, a derivation.",
+      "items": { "$ref": "#/$defs/check" }
+    },
+    "sameValues": {
+      "type": "array",
+      "description": "The same value held in two places: one instance holds a copy of what another holds, whether or not a reference joins them.",
+      "items": { "$ref": "#/$defs/sameValue" }
+    },
+    "patches": {
+      "type": "array",
+      "description": "Hand edits, in the order they were made, which is the order they are replayed in when the generation is produced again from its recipe, whatever their `at`.",
+      "items": { "$ref": "#/$defs/patch" }
+    },
+    "stubs": {
+      "type": "array",
+      "description": "The code that stood in for what the model does not express, in the steps of this generation.",
+      "items": {
+        "type": "object",
+        "required": ["operation", "file", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "operation": { "type": "string", "description": "The operation or service call it implements, as the model names it." },
+          "file": { "type": "string" },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "author": { "enum": ["agent", "human"] }
+        }
+      }
+    },
+    "view": { "$ref": "#/$defs/view" }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "model": {
+      "type": "object",
+      "description": "The model the instances are instances of. A generation whose model no longer has this digest is stale.",
+      "anyOf": [
+        { "properties": { "sha256": {} }, "required": ["sha256"] },
+        { "properties": { "digest": {} }, "required": ["digest"] }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "The organization or file stem the model is known by (orders)." },
+        "file": { "type": "string", "description": "The model file, relative to the folder of the generation file (to the working directory when the generation is written to standard output)." },
+        "sha256": { "$ref": "#/$defs/sha256", "description": "SHA-256 of the model file as read." },
+        "digest": { "type": "string", "description": "SHA-256, in hexadecimal, of the model's canonical JSON: the parsed model without its top-level $schema and parser members, object keys sorted, arrays in order, no whitespace. The same for every encoding of the model." },
+        "parser": {
+          "type": "object",
+          "required": ["name", "version"],
+          "additionalProperties": false,
+          "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+        }
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "description": "What reproduces the generation: the tool, its version and its inputs.",
+      "required": ["tool", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "tool": { "type": "string", "description": "specy-synthy, or the tool that compiled a hand-written story." },
+        "version": { "type": "string" },
+        "seed": { "type": "string" },
+        "scenario": {
+          "type": "object",
+          "description": "The scenario or story source the tool read: a file, or the document itself.",
+          "additionalProperties": false,
+          "properties": {
+            "file": { "type": "string" },
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "digest": { "type": "string" },
+            "inline": { "type": "object" }
+          }
+        },
+        "asOf": { "type": "string", "format": "date-time", "description": "The instant the instances are a snapshot of." },
+        "horizon": {
+          "type": "object",
+          "required": ["from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "from": { "type": "string", "format": "date-time" },
+            "to": { "type": "string", "format": "date-time" }
+          }
+        },
+        "options": {
+          "type": "object",
+          "description": "What else the tool was given that changes what it writes, in the tool's own words (for specy-synthy: which checks it writes). A tool that produces the generation again reads them back."
+        }
+      }
+    },
+    "ref": {
+      "type": "object",
+      "description": "A reference to an instance by identity: the entity's name and the identity value. Its key, where one string is needed, is `<Entity>:<id>`.",
+      "required": ["$ref", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "$ref": { "type": "string", "description": "The entity's name." },
+        "id": { "type": ["string", "number"] },
+        "$context": { "type": "string", "description": "The bounded context, when two contexts declare an entity of that name." }
+      }
+    },
+    "value": {
+      "description": "A slot's value: a scalar as JSON has it (dates as ISO 8601 text, decimals as numbers, enum members by their name), null for an absent optional value, a reference, a value type as an object of its members, an owned entity as an individual, or a list of these.",
+      "anyOf": [
+        { "type": ["null", "string", "number", "boolean"] },
+        { "$ref": "#/$defs/ref" },
+        { "$ref": "#/$defs/individual" },
+        {
+          "type": "object",
+          "not": {
+            "anyOf": [
+              { "properties": { "$ref": {} }, "required": ["$ref"] },
+              { "properties": { "$entity": {} }, "required": ["$entity"] }
+            ]
+          },
+          "additionalProperties": { "$ref": "#/$defs/value" }
+        },
+        { "type": "array", "items": { "$ref": "#/$defs/value" } }
+      ]
+    },
+    "individual": {
+      "type": "object",
+      "description": "One instance of an entity, an aggregate or a read-only entity. Its other members are its slots, named as the model names them: fields, references (a ref, a list of refs, or null) and owned collections (lists of individuals for child entities, of plain objects for value types). An owned individual appears inside its owner only.",
+      "required": ["$entity", "$id"],
+      "properties": {
+        "$entity": { "type": "string", "description": "The class's name." },
+        "$id": { "type": ["string", "number"], "description": "The identity value. A value-typed identity is written as its compact text." },
+        "$context": { "type": "string", "description": "The bounded context of the class; required when the name is declared in more than one." },
+        "$label": { "type": "string", "description": "A short human handle. Left out, readers derive one from a name-like field." },
+        "$partial": { "type": "boolean", "description": "True for an instance the generation knows only by identity and label: it is referenced, and lies beyond what the generation describes." },
+        "$description": { "type": "string", "description": "A sentence about this instance, for a reader (shown on hover)." },
+        "$text": {
+          "type": "object",
+          "description": "Display text for some slots, by slot path (\"totalAmount\": \"1 380,46 €\"). The slot keeps its raw value.",
+          "additionalProperties": { "type": "string" }
+        },
+        "$count": {
+          "type": "object",
+          "description": "The size of a collection of which the document may hold only some elements, by slot name: never less than the number of elements the slot's list holds.",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "additionalProperties": { "$ref": "#/$defs/value" }
+    },
+    "step": {
+      "type": "object",
+      "description": "One thing that happened. An operation run on an instance (kind command), accepted or rejected, with what it caused; an event that no command of this generation raised (temporal, external); a projection refreshed from its source; a hand edit.",
+      "required": ["step", "at", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "step": { "type": "integer", "minimum": 1 },
+        "at": { "type": "string", "format": "date-time", "description": "The instant on the generation's clock." },
+        "kind": { "enum": ["command", "event", "refresh", "edit"] },
+        "about": { "$ref": "#/$defs/ref", "description": "The instance the step acts on or creates." },
+        "causedBy": {
+          "type": "object",
+          "description": "The earlier step, and the event of it, that triggered this one (a reaction, a deadline).",
+          "required": ["step"],
+          "additionalProperties": false,
+          "properties": {
+            "step": { "type": "integer", "minimum": 1 },
+            "event": { "type": "string", "description": "The event's name or id within that step." }
+          }
+        },
+        "operation": {
+          "type": "string",
+          "description": "The operation that ran, by its label or name in the model. An operation may run without a command (the model declares none for it): the step then has an `operation` and no `command`."
+        },
+        "command": {
+          "type": "object",
+          "description": "The command that triggered the operation, when the model declares one.",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string" },
+            "name": { "type": "string", "description": "The command, as the model declares it." },
+            "arguments": { "type": "object", "description": "The command's fields. Absent when the generator did not record them." }
+          }
+        },
+        "outcome": { "enum": ["accepted", "rejected"], "description": "For a command." },
+        "rejection": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "precondition": { "type": "string" },
+            "condition": { "type": "string" },
+            "state": { "type": "string", "description": "The state the instance stood in." },
+            "reason": { "type": "string", "description": "The model's `rejects` text." },
+            "errorEvent": { "type": "string" }
+          }
+        },
+        "transition": {
+          "type": "object",
+          "required": ["machine", "from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "machine": { "type": "string" },
+            "from": { "type": "string", "description": "A state, or [*] for the creation." },
+            "to": { "type": "string" }
+          }
+        },
+        "created": { "type": "array", "items": { "$ref": "#/$defs/ref" }, "description": "Instances that exist from this step on." },
+        "removed": { "type": "array", "items": { "$ref": "#/$defs/individual" }, "description": "Instances of their own that no longer exist from this step on, as they were just before it. An owned instance that is deleted is a change of the collection slot of its owner instead." },
+        "changes": {
+          "type": "array",
+          "description": "Slots the step set. `exact: false` on the step says the list may be incomplete.",
+          "items": {
+            "type": "object",
+            "required": ["target", "path", "to"],
+            "additionalProperties": false,
+            "properties": {
+              "target": { "$ref": "#/$defs/ref" },
+              "path": { "type": "string", "description": "Slot path, dotted for a member of a value." },
+              "from": { "$ref": "#/$defs/value" },
+              "to": { "$ref": "#/$defs/value" }
+            }
+          }
+        },
+        "exact": { "type": "boolean", "description": "False when the step is read from a generator's log that does not record everything it set. Default true." },
+        "events": {
+          "type": "array",
+          "description": "The events the step emitted; for a step of kind event, the one event it is.",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "payload": { "type": "object" }
+            }
+          }
+        },
+        "patch": { "type": "integer", "minimum": 0, "description": "For a step of kind edit: the index of the patch in `patches`." },
+        "projection": {
+          "type": "object",
+          "description": "For a step of kind refresh: the read-only entity brought up to date, and the entity it copies. Such a step is about a whole projection, not one instance: it has no `about`, and says what it did in `created`, `removed` and `changes`.",
+          "required": ["entity"],
+          "additionalProperties": false,
+          "properties": {
+            "entity": { "type": "string", "description": "The read-only entity." },
+            "context": { "type": "string", "description": "Its bounded context, when two contexts declare an entity of that name." },
+            "by": { "type": "string", "description": "The service the model names as projecting it. A refresh step has no `operation`: no operation of the model ran." },
+            "source": {
+              "type": "object",
+              "description": "The entity it is a copy of.",
+              "required": ["entity"],
+              "additionalProperties": false,
+              "properties": {
+                "entity": { "type": "string" },
+                "context": { "type": "string" }
+              }
+            }
+          }
+        },
+        "stub": { "type": "string", "description": "The stub that acted in the step, by its `operation`." }
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": ["about", "label", "holds"],
+      "additionalProperties": false,
+      "properties": {
+        "about": { "$ref": "#/$defs/ref" },
+        "path": { "type": "string", "description": "The slot the rule is about, when it is not the instance as a whole: a slot path, with a 1-based index for an element of a collection (lines[2], lines[2].total)." },
+        "label": { "type": "string", "description": "The rule in a few words; it is drawn on the card." },
+        "holds": { "type": "boolean" },
+        "detail": { "type": "string", "description": "The values that make it hold or not." },
+        "enforcement": { "enum": ["rejection", "compensation", "alert"], "description": "What the model does when the rule is broken: the strategy an invariant declares; rejection for a precondition and for a field constraint. Left out when nothing enforces the rule (an agreement, a derivation, a note)." },
+        "source": {
+          "type": "object",
+          "description": "The declaration of the model the rule comes from.",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["invariant", "agreement", "precondition", "derivation", "constraint", "note"] },
+            "name": { "type": "string" }
+          }
+        }
+      }
+    },
+    "sameValue": {
+      "type": "object",
+      "description": "`from` holds a copy of values `to` holds: each pair is a slot path of `from` and the slot path of `to` it equals.",
+      "required": ["from", "to", "pairs"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/ref" },
+        "to": { "$ref": "#/$defs/ref" },
+        "pairs": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string" } }
+        },
+        "label": { "type": "string" }
+      }
+    },
+    "patch": {
+      "type": "object",
+      "description": "One hand edit, made on the state after the last step. set: the slot at `path` of `target` takes `value`. relink: the reference at `path` of `target` points at `value` (a ref or null; a list of refs when the reference allows several). add: `value` is created, an instance of its own (no `path`; `target` is its reference) or the last element of the collection at `path` of `target`. remove: the instance `target` is deleted with what it owns, or the element at `path` of `target`.",
+      "required": ["op", "target", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "enum": ["set", "add", "remove", "relink"] },
+        "target": { "$ref": "#/$defs/ref", "description": "The instance the edit is made on. A child entity is a target by its own identity; an element of a list of values is reached from its owner by `path`." },
+        "path": { "type": "string", "description": "A slot path of `target`." },
+        "value": { "$ref": "#/$defs/value" },
+        "by": { "type": "string", "description": "Who or what made the edit." },
+        "at": { "type": "string", "format": "date-time", "description": "When the edit was made, on the clock of the one who made it, not the generation's." },
+        "skipped": { "type": "string", "description": "Why the patch did not apply when the generation was last produced again from its recipe, in a sentence. Absent when it applied. A skipped patch changed nothing and has no step. An editor never writes one: it refuses the edit." }
+      },
+      "allOf": [
+        { "if": { "properties": { "op": { "enum": ["set", "relink"] } }, "required": ["op"] }, "then": { "required": ["path", "value"] } },
+        { "if": { "properties": { "op": { "const": "add" } }, "required": ["op"] }, "then": { "required": ["value"] } },
+        { "if": { "properties": { "op": { "const": "remove" } }, "required": ["op"] }, "then": { "properties": { "value": false } } }
+      ]
+    },
+    "view": {
+      "type": "object",
+      "description": "How the generation is displayed. Never part of the data: two views of one generation show the same instances.",
+      "additionalProperties": true,
+      "properties": {
+        "cursor": { "type": "integer", "minimum": 0, "description": "The step being looked at; 0 is before the first." },
+        "lens": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "roots": { "type": "array", "items": { "$ref": "#/$defs/ref" } },
+            "depth": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "contexts": {
+          "type": "array",
+          "description": "The bounded contexts to draw as groups, in order, with the title and subtitle each is shown under.",
+          "items": {
+            "type": "object",
+            "required": ["context"],
+            "additionalProperties": false,
+            "properties": {
+              "context": { "type": "string" },
+              "name": { "type": "string" },
+              "subtitle": { "type": "string" },
+              "level": { "enum": [1, 2, 3] },
+              "layout": { "type": "object" },
+              "foldedWidth": { "type": "number" }
+            }
+          }
+        },
+        "locale": { "type": "string", "description": "The language values are formatted for (fr, en)." },
+        "timeZone": { "type": "string", "description": "The time zone instants are shown in, by its IANA name (Europe/Paris). An instant written with an offset is shown at its wall time there. The document's instants keep their own offsets." },
+        "formats": {
+          "type": "object",
+          "description": "How values are shown, by type name (Money) or by slot (Order.reference): a template over the members of a value (\"{amount} {currency}\"), or a named format (duration, duration:s, money:<ISO 4217 code>, unit:<symbol>). A slot's format wins over its type's; an instance's $text wins over both. Display only: the slot keeps its raw value.",
+          "additionalProperties": { "type": "string" }
+        },
+        "layout": { "type": "object", "description": "Overrides of the diagram's layout hint." },
+        "contextLayout": { "type": "object" },
+        "boundaryLayout": { "type": "object" },
+        "boundaryLayouts": {
+          "type": "object",
+          "description": "Layout hints of one aggregate boundary, by the key of its root instance.",
+          "additionalProperties": { "type": "object" }
+        },
+        "explode": {
+          "type": "object",
+          "description": "Value slots also drawn as a card of their own, by instance key.",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
+        "contextLevel": { "enum": [1, 2, 3] },
+        "contextFoldedWidth": { "type": "number" },
+        "hide": {
+          "type": "object",
+          "description": "Slots folded behind « + N more » on a card, by instance key (<Entity>:<id>).",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
+        "positions": {
+          "type": "object",
+          "description": "Hand-placed boxes, by diagram node id.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["x", "y"],
+            "additionalProperties": false,
+            "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+          }
+        },
+        "sizes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["width", "height"],
+            "additionalProperties": false,
+            "properties": { "width": { "type": "number" }, "height": { "type": "number" } }
+          }
+        },
+        "levels": {
+          "type": "object",
+          "description": "Fold levels of groups, by diagram node id.",
+          "additionalProperties": { "enum": [1, 2, 3] }
+        }
+      }
+    }
+  }
+}

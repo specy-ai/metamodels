@@ -1,8 +1,8 @@
-// Embeds the JSON Schemas of the model documents (src/schemas/*.schema.json at
-// the root of specy-skill) into src/formats/generated/schemas.ts, so the CLI
-// and the browser bundle validate a JSON or YAML document without reading the
-// disk. The schema files stay the source of truth; this runs before tsc and
-// before the tests.
+// Embeds the JSON Schemas of the model documents and of the generation document
+// (src/schemas/*.schema.json at the root of this repository) into
+// src/formats/generated/schemas.ts, so the CLI and the browser bundle validate a
+// JSON or YAML document without reading the disk. The schema files stay the
+// source of truth; this runs before tsc and before the tests.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,13 +12,15 @@ const schemasDir = resolve(root, '../../schemas');
 const outDir = resolve(root, 'src/formats/generated');
 mkdirSync(outDir, { recursive: true });
 
-// file name -> language key of the registry
+// file name -> key in SCHEMAS: the language key of the codec registry, or the
+// name of a document that is not one of the five languages (a generation)
 const LANGUAGE_OF = {
     'domain-model.schema.json': 'domain',
     'prd.schema.json': 'prd',
     'sysreq.schema.json': 'sysreq',
     'architecture.schema.json': 'architecture',
     'synth-scenario.schema.json': 'synth',
+    'generation.schema.json': 'generation',
 };
 
 const entries = [];

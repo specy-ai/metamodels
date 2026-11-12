@@ -128,3 +128,8 @@ export { PARSER_VERSION as VERSION } from './cli/version.js';
 // `companions: [{ fileName: 'orders.domain', text }]`.
 export { convert, read, write, detect, codecFor, formatDiagnostics, LANGUAGES, FORMATS } from './formats/index.js';
 export type { ConvertRequest, ConvertResult, ReadResult, Diagnostic, Format, Language, ModelCodec } from './formats/index.js';
+
+// The generation document (GENERATION-METAMODEL.md): `readGeneration({ text })`
+// or `validateGeneration(doc)` give the schema's and the document rules' diagnostics.
+export { readGeneration, validateGeneration, detectGeneration, GENERATION_SCHEMA } from './formats/index.js';
+export type { GenerationReadResult } from './formats/index.js';

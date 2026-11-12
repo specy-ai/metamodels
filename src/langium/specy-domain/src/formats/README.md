@@ -19,6 +19,7 @@ formats/
 ├── convert.ts            read(): any encoding -> canonical model; write(): model -> any encoding; convert()
 ├── index.ts              registers the five codecs, exports the API
 ├── generated/schemas.ts  the JSON Schemas of src/schemas/, embedded by scripts/embed-schemas.mjs
+├── generation/document.ts  the generation document: recognised, validated (schema + document rules); not a language, no codec
 └── <language>/
     ├── codec.ts          the ModelCodec: parse (normalizer), print, toMarkdown, fromMarkdown, schema
     ├── model.ts          normalizer: Langium AST -> clean document (the domain's lives in cli/domain-model.ts)
@@ -71,8 +72,8 @@ formats/
   naming what was assumed; a required clause that is missing is an error naming
   the label to add.
 - The canonical Markdown round-trips with zero diagnostics; the tests pin it.
-- Diagnostics carry `source` (`parser`, `schema`, `markdown`, `printer`) and,
-  for Markdown input, the Markdown line.
+- Diagnostics carry `source` (`parser`, `schema`, `markdown`, `printer`, and
+  `document` for a rule of a generation) and, for Markdown input, the Markdown line.
 - The JSON of a language is what its existing consumers already read
   (synthy for `.synth` and `.domain`): additive changes only, with a bump of
   `PARSER_VERSION` and a line in its comment.

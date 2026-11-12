@@ -1,0 +1,81 @@
+{
+  "$schema": "https://specy.ai/schemas/generation/1.json",
+  "name": "garden-edits",
+  "title": "A plot edited by hand",
+  "description": "Carried form: one plot allotted by a command, then edited by hand, one patch of each op, and one patch that did not apply. Fictional model (garden.domain is not part of the examples).",
+  "kind": "story",
+  "synthetic": true,
+  "createdAt": "2026-11-10T12:00:00Z",
+  "createdBy": "test fixture",
+  "model": { "id": "garden", "file": "garden.domain", "digest": "9c1f0e2b7a4d4c3e8f6a5b2d1c0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e" },
+  "recipe": { "tool": "story builder", "version": "0.1.0", "asOf": "2026-03-01T08:00:00Z" },
+  "individuals": [
+    { "$entity": "Member", "$id": "m-2", "$label": "Second member", "joinedOn": "2025-04-12" },
+    { "$entity": "Member", "$id": "m-3", "$label": "Third member", "joinedOn": "2026-02-20" },
+    {
+      "$entity": "Plot",
+      "$id": "p-1",
+      "$label": "North plot",
+      "area": 14,
+      "gardener": { "$ref": "Member", "id": "m-2" },
+      "crops": ["tomato", "leek"],
+      "beds": [
+        { "$entity": "Bed", "$id": "b-1", "crop": "tomato" },
+        { "$entity": "Bed", "$id": "b-2", "crop": "leek" },
+        { "$entity": "Bed", "$id": "b-3", "crop": "beans" }
+      ]
+    }
+  ],
+  "log": [
+    {
+      "step": 1, "at": "2026-03-01T08:00:00Z", "kind": "command", "outcome": "accepted",
+      "about": { "$ref": "Plot", "id": "p-1" },
+      "operation": "Allot a plot", "command": { "name": "AllotPlot" },
+      "created": [{ "$ref": "Plot", "id": "p-1" }]
+    },
+    {
+      "step": 2, "at": "2026-03-01T08:00:00Z", "kind": "edit", "patch": 0,
+      "about": { "$ref": "Plot", "id": "p-1" },
+      "changes": [{ "target": { "$ref": "Plot", "id": "p-1" }, "path": "area", "from": 12, "to": 14 }]
+    },
+    {
+      "step": 3, "at": "2026-03-01T08:00:00Z", "kind": "edit", "patch": 1,
+      "about": { "$ref": "Plot", "id": "p-1" },
+      "changes": [{ "target": { "$ref": "Plot", "id": "p-1" }, "path": "gardener", "from": { "$ref": "Member", "id": "m-1" }, "to": { "$ref": "Member", "id": "m-2" } }]
+    },
+    {
+      "step": 4, "at": "2026-03-01T08:00:00Z", "kind": "edit", "patch": 3,
+      "about": { "$ref": "Plot", "id": "p-1" },
+      "changes": [{
+        "target": { "$ref": "Plot", "id": "p-1" }, "path": "beds",
+        "from": [{ "$entity": "Bed", "$id": "b-1", "crop": "tomato" }, { "$entity": "Bed", "$id": "b-2", "crop": "leek" }],
+        "to": [{ "$entity": "Bed", "$id": "b-1", "crop": "tomato" }, { "$entity": "Bed", "$id": "b-2", "crop": "leek" }, { "$entity": "Bed", "$id": "b-3", "crop": "beans" }]
+      }]
+    },
+    {
+      "step": 5, "at": "2026-03-01T08:00:00Z", "kind": "edit", "patch": 4,
+      "about": { "$ref": "Member", "id": "m-3" },
+      "created": [{ "$ref": "Member", "id": "m-3" }]
+    },
+    {
+      "step": 6, "at": "2026-03-01T08:00:00Z", "kind": "edit", "patch": 5,
+      "about": { "$ref": "Member", "id": "m-1" },
+      "removed": [{ "$entity": "Member", "$id": "m-1", "$label": "First member", "joinedOn": "2024-09-03" }]
+    },
+    {
+      "step": 7, "at": "2026-03-01T08:00:00Z", "kind": "edit", "patch": 6,
+      "about": { "$ref": "Plot", "id": "p-1" },
+      "changes": [{ "target": { "$ref": "Plot", "id": "p-1" }, "path": "crops", "from": ["tomato", "squash", "leek"], "to": ["tomato", "leek"] }]
+    }
+  ],
+  "patches": [
+    { "op": "set", "target": { "$ref": "Plot", "id": "p-1" }, "path": "area", "value": 14, "by": "a modeller", "at": "2026-11-10T09:00:00Z" },
+    { "op": "relink", "target": { "$ref": "Plot", "id": "p-1" }, "path": "gardener", "value": { "$ref": "Member", "id": "m-2" }, "by": "a modeller", "at": "2026-11-10T09:01:00Z" },
+    { "op": "set", "target": { "$ref": "Plot", "id": "p-1" }, "path": "soil", "value": "clay", "by": "a modeller", "at": "2026-11-10T09:02:00Z", "skipped": "Plot declares no slot soil." },
+    { "op": "add", "target": { "$ref": "Plot", "id": "p-1" }, "path": "beds", "value": { "$entity": "Bed", "$id": "b-3", "crop": "beans" }, "by": "a modeller", "at": "2026-11-10T09:03:00Z" },
+    { "op": "add", "target": { "$ref": "Member", "id": "m-3" }, "value": { "$entity": "Member", "$id": "m-3", "$label": "Third member", "joinedOn": "2026-02-20" }, "by": "a modeller", "at": "2026-11-10T09:04:00Z" },
+    { "op": "remove", "target": { "$ref": "Member", "id": "m-1" }, "by": "a modeller", "at": "2026-11-10T09:05:00Z" },
+    { "op": "remove", "target": { "$ref": "Plot", "id": "p-1" }, "path": "crops[2]", "by": "a modeller", "at": "2026-11-10T09:06:00Z" }
+  ],
+  "view": { "cursor": 7 }
+}

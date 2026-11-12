@@ -1,0 +1,243 @@
+{
+  "$schema": "https://specy.ai/schemas/generation/1.json",
+  "name": "orders-first-week",
+  "title": "One order through its first week",
+  "description": "A hand-checked story on the orders example: an order placed, paid, confirmed, shipped; a confirmation refused before the payment; one hand edit.",
+  "kind": "story",
+  "synthetic": true,
+  "createdAt": "2026-11-10T09:00:00Z",
+  "createdBy": "specy instances",
+  "model": {
+    "id": "orders",
+    "file": "../../../../../examples/ecommerce/v2/orders.domain",
+    "sha256": "68c57f82641246cf1bbb4bf6aa43ed72224a01d6e97a197dfe8ece73564dcb91",
+    "digest": "3fad8ead44fd46aa",
+    "parser": { "name": "specy-domain", "version": "1.9.0" }
+  },
+  "recipe": {
+    "tool": "specy-synthy",
+    "version": "0.13.0",
+    "seed": "42",
+    "scenario": {
+      "file": "../../../../../examples/ecommerce/v2/orders.synth",
+      "sha256": "39cba72e85b6e2b4bc449a8897e8fe18501ae73411b16900cd0c79b18e9b00e7"
+    },
+    "asOf": "2025-07-01T00:00:00Z",
+    "horizon": { "from": "2025-06-01T00:00:00Z", "to": "2025-07-01T00:00:00Z" }
+  },
+  "parent": { "name": "orders-h1", "step": 0 },
+  "warnings": [
+    { "code": "SYN-W007", "severity": "warning", "message": "deliveryOnTime is an alert: not enforced on the generated rows", "declarations": ["Order.deliveryOnTime"] },
+    { "severity": "info", "message": "Product is referenced and not generated" }
+  ],
+  "individuals": [
+    {
+      "$entity": "Customer",
+      "$id": "7a7cd291-8f4e-4a2b-b6d1-3c5e9f0a7d82",
+      "$label": "Customer 7a7c",
+      "name": "Sample customer",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": { "street": "1 Sample Street", "city": "Sampletown", "zipCode": "00001", "country": "FR" },
+      "createdAt": "2025-05-30T08:15:00Z"
+    },
+    {
+      "$entity": "Order",
+      "$id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15",
+      "$label": "Order 7f3d",
+      "$description": "The order this story follows, from its placing to its shipping; one of its two lines is shown.",
+      "$text": { "totalAmount": "1 500,46 €", "lines[1].total": "1 380,46 €" },
+      "$count": { "lines": 2 },
+      "status": "shipped",
+      "totalAmount": { "amount": 1500.46, "currency": "EUR" },
+      "shippingAddress": { "street": "1 Sample Street", "city": "Sampletown", "zipCode": "00001", "country": "FR" },
+      "estimatedDelivery": "2025-06-12",
+      "placedAt": "2025-06-07T22:56:42Z",
+      "confirmedAt": "2025-06-08T03:12:14Z",
+      "shippedAt": "2025-06-09T10:00:00Z",
+      "deliveredAt": null,
+      "cancelledAt": null,
+      "createdAt": "2025-06-07T22:56:42Z",
+      "customer": { "$ref": "Customer", "id": "7a7cd291-8f4e-4a2b-b6d1-3c5e9f0a7d82" },
+      "lines": [
+        {
+          "productId": "67f14a04-3b2c-4d9e-8f1a-5c6b7d8e9f01",
+          "quantity": 2,
+          "productPrice": { "amount": 690.23, "currency": "EUR" },
+          "total": { "amount": 1380.46, "currency": "EUR" }
+        }
+      ]
+    },
+    {
+      "$entity": "Payment",
+      "$id": "0b8e6c1d-2f3a-4b5c-8d7e-9f0a1b2c3d4e",
+      "amount": { "amount": 1500.46, "currency": "EUR" },
+      "method": "creditCard",
+      "status": "captured",
+      "processedAt": "2025-06-08T03:10:02Z",
+      "failureReason": null,
+      "createdAt": "2025-06-08T03:10:02Z",
+      "order": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" }
+    },
+    {
+      "$entity": "Product",
+      "$id": "67f14a04-3b2c-4d9e-8f1a-5c6b7d8e9f01",
+      "$label": "Sample lamp",
+      "$partial": true
+    }
+  ],
+  "log": [
+    {
+      "step": 1,
+      "at": "2025-06-07T22:56:42Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "operation": "Place a new order",
+      "command": { "id": "cmd-1", "name": "PlaceOrder", "arguments": { "customerId": "7a7cd291-8f4e-4a2b-b6d1-3c5e9f0a7d82" } },
+      "transition": { "machine": "OrderLifecycle", "from": "[*]", "to": "draft" },
+      "created": [{ "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" }],
+      "events": [{ "id": "evt-1", "name": "OrderPlaced", "payload": { "orderId": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" } }]
+    },
+    {
+      "step": 2,
+      "at": "2025-06-08T01:00:00Z",
+      "kind": "command",
+      "outcome": "rejected",
+      "about": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "operation": "Confirm an order after payment",
+      "command": { "name": "ConfirmOrder" },
+      "rejection": {
+        "precondition": "paymentMustBeCaptured",
+        "condition": "Payment.status = captured",
+        "state": "draft",
+        "reason": "An order is only confirmed once its payment has been captured"
+      }
+    },
+    {
+      "step": 3,
+      "at": "2025-06-08T03:10:02Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": { "$ref": "Payment", "id": "0b8e6c1d-2f3a-4b5c-8d7e-9f0a1b2c3d4e" },
+      "operation": "Process payment for an order",
+      "command": { "name": "ProcessPayment" },
+      "created": [{ "$ref": "Payment", "id": "0b8e6c1d-2f3a-4b5c-8d7e-9f0a1b2c3d4e" }],
+      "events": [{ "name": "PaymentProcessed" }]
+    },
+    {
+      "step": 4,
+      "at": "2025-06-08T03:12:14Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "operation": "Confirm an order after payment",
+      "command": { "name": "ConfirmOrder" },
+      "transition": { "machine": "OrderLifecycle", "from": "draft", "to": "confirmed" },
+      "changes": [
+        { "target": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" }, "path": "confirmedAt", "from": null, "to": "2025-06-08T03:12:14Z" }
+      ],
+      "events": [{ "name": "OrderConfirmed" }],
+      "causedBy": { "step": 3, "event": "PaymentProcessed" },
+      "exact": false
+    },
+    {
+      "step": 5,
+      "at": "2025-06-09T00:00:00Z",
+      "kind": "event",
+      "events": [{ "name": "DailyCutoff" }]
+    },
+    {
+      "step": 6,
+      "at": "2025-06-09T00:05:00Z",
+      "kind": "refresh",
+      "projection": { "entity": "ProductListing", "by": "CatalogueFeed", "source": { "entity": "Product" } },
+      "changes": [
+        { "target": { "$ref": "ProductListing", "id": "67f14a04-3b2c-4d9e-8f1a-5c6b7d8e9f01" }, "path": "stock", "from": 12, "to": 10 }
+      ],
+      "causedBy": { "step": 5, "event": "DailyCutoff" }
+    },
+    {
+      "step": 7,
+      "at": "2025-06-09T10:00:00Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "operation": "Ship a confirmed order",
+      "command": { "name": "ShipOrder" },
+      "transition": { "machine": "OrderLifecycle", "from": "confirmed", "to": "shipped" },
+      "changes": [
+        { "target": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" }, "path": "shippedAt", "from": null, "to": "2025-06-09T10:00:00Z" }
+      ],
+      "events": [{ "name": "OrderShipped" }],
+      "stub": "NotificationService.notifyCustomer"
+    },
+    {
+      "step": 8,
+      "at": "2025-06-09T10:00:00Z",
+      "kind": "edit",
+      "about": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "patch": 0,
+      "changes": [
+        { "target": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" }, "path": "estimatedDelivery", "from": "2025-06-14", "to": "2025-06-12" }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "about": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "label": "total = sum of the lines",
+      "holds": true,
+      "detail": "1500.46 = 1380.46 + 120.00",
+      "source": { "kind": "derivation", "name": "PricingCalculator.computeTotal" }
+    },
+    {
+      "about": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "path": "lines[1]",
+      "label": "line total = price × quantity",
+      "holds": true,
+      "detail": "1380.46 = 690.23 × 2",
+      "source": { "kind": "invariant", "name": "lineTotalConsistency" }
+    },
+    {
+      "about": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "label": "at most 10000",
+      "holds": true,
+      "source": { "kind": "invariant", "name": "maxOrderAmount" }
+    }
+  ],
+  "sameValues": [
+    {
+      "from": { "$ref": "Payment", "id": "0b8e6c1d-2f3a-4b5c-8d7e-9f0a1b2c3d4e" },
+      "to": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "pairs": [["amount.amount", "totalAmount.amount"], ["amount.currency", "totalAmount.currency"]],
+      "label": "the payment takes the order's total"
+    }
+  ],
+  "patches": [
+    {
+      "op": "set",
+      "target": { "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" },
+      "path": "estimatedDelivery",
+      "value": "2025-06-12",
+      "by": "a modeller",
+      "at": "2026-11-10T09:30:00Z"
+    }
+  ],
+  "stubs": [
+    { "operation": "NotificationService.notifyCustomer", "file": "stubs/notify-customer.ts", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "author": "agent" }
+  ],
+  "view": {
+    "cursor": 8,
+    "lens": { "roots": [{ "$ref": "Order", "id": "7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15" }], "depth": 1 },
+    "contexts": [{ "context": "Orders", "name": "Orders", "subtitle": "Order and payment lifecycle", "level": 2, "foldedWidth": 240 }],
+    "locale": "fr",
+    "boundaryLayouts": { "Order:7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15": { "direction": "down" } },
+    "explode": { "Order:7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15": ["shippingAddress"] },
+    "hide": { "Order:7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15": ["createdAt", "cancelledAt"] },
+    "positions": { "Order:7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15": { "x": 120, "y": 80 } },
+    "sizes": { "Order:7f3d1ee2-5b0c-4e8a-9f21-6d3c8a7b4e15": { "width": 260, "height": 180 } },
+    "levels": { "ctx:Orders": 2 },
+    "theme": "kept and ignored: unknown properties under view are allowed"
+  }
+}

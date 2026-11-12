@@ -33,6 +33,7 @@ import { parseFrontMatter } from './kit/markdown-reader.js';
 import { parseBlocks } from './kit/markdown-blocks.js';
 import { validateDocument } from './kit/schema.js';
 import { withExtension } from './kit/parse.js';
+import { looksLikeGeneration } from './generation/document.js';
 
 export interface ConvertRequest {
     text: string;
@@ -133,7 +134,13 @@ export async function read(req: Omit<ConvertRequest, 'to'>): Promise<ReadResult>
     const diagnostics: Diagnostic[] = [];
     if (d.error) diagnostics.push(fail(d.error));
     if (!d.language) {
-        diagnostics.push(fail('cannot tell the language: name the file <name>.<domain|prd|sysreq|arch|synth>[.json|.yaml|.md] or pass --language'));
+        diagnostics.push(
+            fail(
+                d.doc && looksLikeGeneration(d.doc)
+                    ? 'a generation document (instances of a domain model), not a model: validate it as a generation (specy validate <name>.generation.json, or validateGeneration)'
+                    : 'cannot tell the language: name the file <name>.<domain|prd|sysreq|arch|synth>[.json|.yaml|.md] or pass --language',
+            ),
+        );
         return { language: 'domain', from: d.from, model: undefined, diagnostics, ok: false, dsl: '' };
     }
     const codec = codecFor(d.language);

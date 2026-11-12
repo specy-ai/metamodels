@@ -16,6 +16,8 @@ The core of Specy's model-driven, spec-driven development: the five languages, t
 
 Every model exists in four encodings, **DSL, JSON, YAML and Markdown**, converted without loss by the `specy` CLI. The JSON and YAML forms are described by the JSON Schemas in `src/schemas/`, served at `https://specy.ai/schemas/<name>/1.json`.
 
+Instances of a domain model live in a sixth document that is not a language: a **generation** (`<name>.generation.json`), the instances with their provenance, their history and how they are shown. `specy instances` writes one from a `.domain` in any encoding, `specy validate` checks one.
+
 ![Specy domain metamodel](./specy-DDD-metamodel.png)
 
 ## What is here
@@ -31,15 +33,16 @@ metamodels/
 │   │   ├── SYNTH-METAMODEL.md
 │   │   ├── DATA-OPERATION-METAMODEL.md
 │   │   ├── ENTERPRISE-ARCHITECTURE-METAMODEL.md   # draft
+│   │   ├── GENERATION-METAMODEL.md                # the generation document: instances of a domain model
 │   │   └── MODEL-FORMATS.md                       # the contract of the four encodings
 │   ├── grammars/           # Canonical EBNF grammars (prd, sysreq, domain, architecture, synth, data-operation)
-│   ├── schemas/            # JSON Schemas of the five documents stored as JSON or YAML
+│   ├── schemas/            # JSON Schemas of the five documents stored as JSON or YAML, and of the generation document
 │   ├── langium/            # Langium parsers, format converters, LSP server and the specy CLI
 │   │   └── specy-domain/
 │   ├── tree-sitters/       # Tree-sitter grammars (syntax highlighting, editor tooling)
 │   └── diagrams/           # Generators of the metamodel diagrams (repo root *.svg)
 ├── examples/               # Complete example projects: the acceptance corpus of the parsers
-├── specy.sh                # Convert / validate any model between DSL, JSON, YAML and Markdown
+├── specy.sh                # Convert / validate any model between DSL, JSON, YAML and Markdown; write generations
 ├── parse-domain.sh         # Render a .domain to JSON / YAML / Markdown
 └── build.sh                # Build orchestrator (langium, tree-sitters, diagrams)
 ```
@@ -53,15 +56,18 @@ metamodels/
 ./specy.sh validate catalogue.synth.yaml                                  # schema + grammar + references into the domain
 ./specy.sh detect notes.md                                                # which language and encoding it is read as
 ./specy.sh formats
+./specy.sh instances examples/ecommerce/v2/orders.domain --seed 42 -o orders.generation.json   # instances, through synthy
+./specy.sh validate orders.generation.json                                # schema + the rules of the document
 ```
 
 The wrapper builds the CLI on first use (node 20+ and npm required) and works from any directory.
 
 | Command | Description |
 |---|---|
-| `convert <file> --to dsl\|json\|yaml\|markdown` | Convert between encodings; `-o [file]` writes `<name>.<language>.<ext>` next to the input, `--pretty` indents JSON, `--strict` writes nothing on an error, `--language` / `--from` override the detection |
-| `validate <file>` | Any encoding: JSON Schema for json/yaml, the Markdown mapping for md, then grammar, semantic rules and references; `--dsl` prints the DSL a document was checked as |
-| `detect <file>` | The language and encoding a file is read as |
+| `convert <file> --to dsl\|json\|yaml\|markdown` | Convert between encodings; `-o [file]` writes `<name>.<language>.<ext>` next to the input, `--pretty` indents JSON, `--strict` writes nothing on an error, `--language` / `--from` override the detection. A generation converts between JSON and YAML only |
+| `validate <file>` | Any encoding: JSON Schema for json/yaml, the Markdown mapping for md, then grammar, semantic rules and references; `--dsl` prints the DSL a document was checked as. A generation: its schema, then the rules of the document |
+| `detect <file>` | The language and encoding a file is read as (`document=generation` for a generation) |
+| `instances <model>` | A generation from a `.domain` in any encoding, written by synthy's `generation` command: `--scenario`, `--seed`, `--name`, `-o/--out`, `--individuals all\|none`, `--count`, `--reference-count`, `--months` (sizing the starter scenario derived when no scenario is given), `--created-at`. synthy is a separate tool, found through `--synthy <cli.js>`, `$SYNTHY_CLI`, the PATH or a sibling checkout `../synthy`; exit codes are synthy's (0 done, 1 infeasible, 2 usage or input, 3 unexpected). See [MODEL-FORMATS.md](./src/metamodels/MODEL-FORMATS.md#generations-instances-of-a-model-one-json-document) |
 
 File names carry the encoding: `<name>.domain`, `<name>.domain.json`, `<name>.domain.yaml`, `<name>.domain.md` (same for `.prd`, `.sysreq`, `.arch`, `.synth`). Reading JSON, YAML or Markdown always ends in the parser, so a document in any encoding is judged by the same grammar and rules as the DSL. Diagnostics are `file:line:col [severity] (stage) message`.
 

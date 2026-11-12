@@ -31,3 +31,10 @@ export const DOMAIN_MODEL_SCHEMA = 'https://specy.ai/schemas/domain-model/1.json
 export const PRD_SCHEMA = 'https://specy.ai/schemas/prd/1.json';
 export const SYSREQ_SCHEMA = 'https://specy.ai/schemas/sysreq/1.json';
 export const ARCHITECTURE_SCHEMA = 'https://specy.ai/schemas/architecture/1.json';
+
+/**
+ * The JSON Schema of a generation: instances of a domain model with their
+ * provenance (`src/schemas/generation.schema.json`, described in
+ * GENERATION-METAMODEL.md). A JSON document, not one of the five languages.
+ */
+export const GENERATION_SCHEMA = 'https://specy.ai/schemas/generation/1.json';

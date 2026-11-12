@@ -33,3 +33,14 @@ export {
 } from './kit/codec.js';
 export { detectFromFileName, detectFormatFromText } from './kit/detect.js';
 export { domainCodec, synthCodec, prdCodec, sysreqCodec, architectureCodec };
+// A generation is a JSON document, not a language: recognised and validated, never converted to DSL or Markdown.
+export {
+    GENERATION_SCHEMA,
+    detectGeneration,
+    isGenerationFileName,
+    looksLikeGeneration,
+    readGeneration,
+    validateGeneration,
+    type GenerationFormat,
+    type GenerationReadResult,
+} from './generation/document.js';

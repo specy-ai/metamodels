@@ -33,8 +33,8 @@ export interface Diagnostic {
     column: number;
     message: string;
     code?: string;
-    /** Which stage raised it. */
-    source?: 'parser' | 'schema' | 'markdown' | 'printer' | 'detect';
+    /** Which stage raised it. `document`: a rule of a generation document the schema cannot express. */
+    source?: 'parser' | 'schema' | 'markdown' | 'printer' | 'detect' | 'document';
 }
 
 /** A companion text a parse needs besides the file itself (a scenario's `.domain`). */
