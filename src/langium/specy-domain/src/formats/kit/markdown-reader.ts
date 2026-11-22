@@ -126,10 +126,10 @@ export function matchHeading(text: string, kinds: KindSpec[], defaultKind?: stri
 // Inline text
 // ---------------------------------------------------------------------------
 
-/** Drop emphasis and code markers, keep their content. Links keep their text. */
+/** Drop emphasis and code markers, keep their content. Links keep their text. An escaped backtick (\`) is a backtick. */
 export function stripInline(s: string): string {
     return s
-        .replace(/`([^`]*)`/g, '$1')
+        .replace(/(?<!\\)`([^`]*?)(?<!\\)`/g, '$1')
         .replace(/\*\*([^*]+)\*\*/g, '$1')
         .replace(/__([^_]+)__/g, '$1')
         .replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s).,;:!?]|$)/g, '$1$2')

@@ -101,7 +101,7 @@ Tolerated:
 
 ### 3. The first paragraph is the description
 
-The first plain paragraph (or blockquote) under a heading, before any labelled line, becomes the element's `:: "description"` (or the field the language calls its description). Further paragraphs are unmapped. Emphasis is stripped: `_An order_` and `An order` are the same description.
+The first plain paragraph (or blockquote) under a heading, before any labelled line, becomes the element's `:: "description"` (or the field the language calls its description). Further paragraphs are unmapped. Emphasis is stripped: `_An order_` and `An order` are the same description. A backtick escaped as `` \` `` is a backtick: the writer escapes those of a model's descriptions, so they come back as written.
 
 ### 4. Labelled lines are the simple clauses
 

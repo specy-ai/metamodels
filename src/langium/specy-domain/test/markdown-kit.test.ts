@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseBlocks } from '../src/formats/kit/markdown-blocks.js';
 import { buildSections, groupKind, matchHeading, parseItemLabel, parseLabels, splitDash, splitList, stripInline, type KindSpec } from '../src/formats/kit/markdown-reader.js';
+import { literal } from '../src/formats/kit/markdown-writer.js';
 import { detectFormatFromText, dslRootKeyword } from '../src/formats/kit/detect.js';
 import { parseMetaPairs, quote } from '../src/formats/kit/dsl.js';
 
@@ -98,6 +99,8 @@ describe('labels', () => {
         expect(splitDash('eur - Euro')).toEqual({ head: 'eur', tail: 'Euro' });
         expect(splitDash('no dash')).toEqual({ head: 'no dash' });
         expect(stripInline('_An **order**_ with `code` and [a link](http://x)')).toBe('An order with code and a link');
+        // what the writer escapes (literal) is read as written: a model's backticks survive the round trip
+        expect(stripInline(literal('`id` is its stable key'))).toBe('`id` is its stable key');
     });
 
     it('reads metadata pairs back into DSL literals', () => {

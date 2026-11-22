@@ -19,7 +19,7 @@
 import type { ConstructModel, ContextModel, DefinitionGroups, DomainModel, FieldModel, ModuleModel, OperationModel, OrganizationModel } from '../../cli/domain-model.js';
 import type { Block } from '../kit/markdown-blocks.js';
 import { metaPairs, parseMetaPairs, quote } from '../kit/dsl.js';
-import { MarkdownWriter, code } from '../kit/markdown-writer.js';
+import { MarkdownWriter, code, literal } from '../kit/markdown-writer.js';
 import {
     DslBuilder,
     cell,
@@ -122,7 +122,7 @@ function writeOrganization(w: MarkdownWriter, org: OrganizationModel, level: num
     w.label('Requirements source', org.requirementsSource);
     w.labelList(
         'Subdomains',
-        org.subdomains?.map(s => `${s.name} ${code(s.classification)}${s.description ? ` — ${s.description}` : ''}${s.metadata && Object.keys(s.metadata).length ? ` · meta: ${metaPairs(s.metadata)}` : ''}`),
+        org.subdomains?.map(s => `${s.name} ${code(s.classification)}${s.description ? ` — ${literal(s.description)}` : ''}${s.metadata && Object.keys(s.metadata).length ? ` · meta: ${metaPairs(s.metadata)}` : ''}`),
     );
     for (const ctx of org.contexts ?? []) writeContext(w, ctx, level + 1);
 }
@@ -173,7 +173,7 @@ function writeFields(w: MarkdownWriter, fields: FieldModel[] | undefined): void 
     w.table(
         header,
         fields.map(f => {
-            const row = [f.name, code(`${f.type}${f.optional ? '?' : ''}`), (f.constraints ?? []).map(printConstraint).join(' '), f.description ?? ''];
+            const row = [f.name, code(`${f.type}${f.optional ? '?' : ''}`), (f.constraints ?? []).map(printConstraint).join(' '), literal(f.description ?? '')];
             return withSatisfies ? [...row, (f.satisfies ?? []).join(', ')] : row;
         }),
     );
@@ -187,7 +187,7 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
     const islands: (string | undefined)[] = [];
     switch (c.kind) {
         case 'enum':
-            w.list(((r.values as Rec[]) ?? []).map(v => `${v.name}${v.value !== undefined ? ` = ${literalText(v.value)}` : ''}${v.description ? ` — ${v.description}` : ''}`));
+            w.list(((r.values as Rec[]) ?? []).map(v => `${v.name}${v.value !== undefined ? ` = ${literalText(v.value)}` : ''}${v.description ? ` — ${literal(String(v.description))}` : ''}`));
             break;
         case 'value':
             writeFields(w, c.fields);
@@ -282,7 +282,7 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
 function writeReferences(w: MarkdownWriter, refs: Rec[] | undefined): void {
     w.labelList(
         'References',
-        refs?.map(r => `${code(`${r.name} : ${r.target} ${r.cardinality}`)}${r.description ? ` — ${r.description}` : ''}`),
+        refs?.map(r => `${code(`${r.name} : ${r.target} ${r.cardinality}`)}${r.description ? ` — ${literal(String(r.description))}` : ''}`),
     );
 }
 

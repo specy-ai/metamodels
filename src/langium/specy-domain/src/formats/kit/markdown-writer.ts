@@ -31,7 +31,7 @@ export class MarkdownWriter {
 
     para(text: string | undefined): this {
         if (!text) return this;
-        this.lines.push(escapeText(text));
+        this.lines.push(escapeText(literal(text)));
         return this.blank();
     }
 
@@ -123,6 +123,14 @@ function cellText(v: string | number | boolean | undefined): string {
     if (v === true) return 'yes';
     if (v === false) return '';
     return String(v).replace(/\|/g, '\\|').replace(/\n+/g, ' ');
+}
+
+/**
+ * A model's text, to be read back as written: its backticks are escaped, so the
+ * reader (stripInline) keeps them instead of unwrapping a code span.
+ */
+export function literal(s: string): string {
+    return s.replace(/`/g, '\\`');
 }
 
 /** Escape what Markdown would otherwise read as structure at line start or as emphasis. */
