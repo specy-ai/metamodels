@@ -407,7 +407,8 @@ module.exports = grammar({
     //
     // An aggregate IS its root entity: it carries the identity, fields, operations,
     // states and invariants directly. There is no `root` clause. `entities { }`
-    // lists the NON-ROOT children of the cluster.
+    // lists the NON-ROOT children of the cluster, 0..n: an aggregate without the
+    // block is the cluster of its root alone.
     // =========================================================================
 
     aggregate_def: $ => seq(
@@ -420,7 +421,7 @@ module.exports = grammar({
       $.identity_decl,
       optional($.duplicate_detection),
       $.fields_block,
-      $.aggregate_entities_decl,
+      optional($.aggregate_entities_decl),
       optional($.references_block),
       optional($.operations_block),
       optional($.states_block),

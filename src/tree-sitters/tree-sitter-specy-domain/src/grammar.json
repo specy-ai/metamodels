@@ -2170,8 +2170,16 @@
           "name": "fields_block"
         },
         {
-          "type": "SYMBOL",
-          "name": "aggregate_entities_decl"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "aggregate_entities_decl"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         },
         {
           "type": "CHOICE",

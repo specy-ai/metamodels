@@ -189,7 +189,8 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
                 printIdentity(w, r.identity);
                 printDuplicateDetection(w, r.duplicateDetection);
                 printFields(w, c.fields);
-                w.line(`entities { ${((r.entities as string[]) ?? []).join(' ')} }`);
+                // 0..n children: an aggregate without any is the cluster of its root alone, and has no block
+                if ((r.entities as string[] | undefined)?.length) w.line(`entities { ${(r.entities as string[]).join(' ')} }`);
                 printReferences(w, r.references as Rec[] | undefined);
                 printOperations(w, r.operations as OperationModel[] | undefined, 'entity');
                 printStates(w, r.stateMachines as Rec[] | undefined, r.operations as OperationModel[] | undefined);

@@ -339,7 +339,8 @@ SafeForeachClause:
 //
 // An aggregate IS its root entity: it carries the identity, fields, operations,
 // states and invariants directly. There is no `root` clause. `entities { }` lists
-// the NON-ROOT children of the cluster.
+// the NON-ROOT children of the cluster, 0..n: an aggregate without the block is
+// the cluster of its root alone.
 // -----------------------------------------------------------------------------
 
 AggregateDef:
@@ -351,7 +352,7 @@ AggregateDef:
         identity=IdentityDecl
         duplicateDetection=DuplicateDetection?
         fields=FieldsBlock
-        entities=AggregateEntitiesDecl
+        entities=AggregateEntitiesDecl?
         references=ReferencesBlock?
         operations=OperationsBlock?
         states=StatesBlock?

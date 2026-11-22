@@ -197,7 +197,7 @@ Group headings: `Enums`, `Value Types`/`Values`, `Entities`, `Aggregates`, `Comm
 | module | `Exposes`; `Requires`; `Depends on` (`Dependencies`) | `exposes { … }`; `requires { … }`; `depends on { … }` |
 | enum | `Of` (`Value type`), or in the heading; values as a bare list `name = value — description` | `enum X of VT { name = value :: "…" }` |
 | entity, aggregate, command | `Identity` (`Id`, `Identifier`, `Key`) as `` `name : type` ``; `Duplicate detection` as an expression | `identity name : type`; `duplicate detection { … }` |
-| aggregate | `Entities` (`Children`) | `entities { … }` |
+| aggregate | `Entities` (`Children`); absent for an aggregate without non-root children | `entities { … }`; no block when absent |
 | read-only entity | `Sourced from` (`Source`, `Owner`); `Synced via`; `Projected by` | `sourced-from …`; `synced-via …`; `projected-by …` |
 | entity-like | `References` + list `` `name : Target 1..N` — description `` | `references { name : Target 1..N :: "…" }` |
 | query | `Reads from` (`Repository`); `Returns` | `reads-from …`; `returns …` |

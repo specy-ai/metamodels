@@ -594,7 +594,9 @@ class DomainReader {
                 this.fields(parts, line, true);
                 if (k === 'aggregate') {
                     const ents = this.take(parts, 'entities', 'children', 'child entities');
-                    this.b.line(`entities { ${this.listOf(ents).join(' ')} }`, ents?.line ?? line);
+                    const children = this.listOf(ents);
+                    // 0..n children: none written, no block (an empty `entities { }` does not parse)
+                    if (children.length) this.b.line(`entities { ${children.join(' ')} }`, ents?.line ?? line);
                 }
                 this.references(parts);
                 this.islands(parts, ['operations', 'states', 'invariants']);

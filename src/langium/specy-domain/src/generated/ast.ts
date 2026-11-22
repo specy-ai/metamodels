@@ -1339,7 +1339,7 @@ export interface AggregateDef extends langium.AstNode {
     readonly $type: 'AggregateDef';
     description?: Description;
     duplicateDetection?: DuplicateDetection;
-    entities: AggregateEntitiesDecl;
+    entities?: AggregateEntitiesDecl;
     fields: FieldsBlock;
     identity: IdentityDecl;
     invariants?: InvariantsBlock;
