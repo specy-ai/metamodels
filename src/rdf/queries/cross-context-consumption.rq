@@ -1,0 +1,15 @@
+# Reactions consuming an event of another bounded context that is not declared
+# as an external event of their own context — the SPARQL twin of the shape
+# specysh:ReactionShape. The reference lets an event of another context reach a
+# reaction only as an `external event` the reacting context declares.
+PREFIX specy: <https://specy.ai/ns/domain#>
+
+SELECT ?reaction ?reactionContext ?event ?eventKind ?eventContext WHERE {
+    ?reaction a specy:Reaction ; specy:triggeredBy ?event .
+    ?event a ?eventKind .
+    FILTER (?eventKind IN (specy:InternalEvent, specy:ErrorEvent, specy:TemporalEvent,
+                           specy:RelativeTemporalEvent, specy:AbsoluteTemporalEvent, specy:RecurringTemporalEvent))
+    ?reaction specy:belongsTo+ ?reactionContext . ?reactionContext a specy:BoundedContext .
+    ?event specy:belongsTo+ ?eventContext . ?eventContext a specy:BoundedContext .
+    FILTER (?reactionContext != ?eventContext)
+}

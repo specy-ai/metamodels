@@ -1,0 +1,12 @@
+# The operations that raise each internal or error event — the reference's
+# "raised by" relation, read backwards from `emits`. An event no operation
+# emits, or emits twice, breaks "1..1 raised by".
+PREFIX specy: <https://specy.ai/ns/domain#>
+
+SELECT ?event ?kind (COUNT(?operation) AS ?producers) (GROUP_CONCAT(STR(?operation); separator=" ") AS ?operations) WHERE {
+    VALUES ?kind { specy:InternalEvent specy:ErrorEvent }
+    ?event a ?kind .
+    OPTIONAL { ?operation specy:emits ?event }
+}
+GROUP BY ?event ?kind
+ORDER BY ?producers ?event

@@ -1,0 +1,17 @@
+# Causal cascade — the commands a command eventually triggers.
+#
+# One hop is: the operation that handles the command, an event it emits, a
+# reaction that event triggers, the command that reaction effects:
+#     ^handles / emits / ^triggeredBy / effects
+# `+` follows any number of hops. Nothing here is stored for the purpose: the
+# path walks the edges the .domain declares.
+#
+# Expected on examples/trainings: CompleteSession → IssueAttestation.
+PREFIX specy: <https://specy.ai/ns/domain#>
+
+SELECT DISTINCT ?start ?triggered WHERE {
+    VALUES ?startName { "CompleteSession" }
+    ?start a specy:Command ; specy:name ?startName .
+    ?start (^specy:handles/specy:emits/^specy:triggeredBy/specy:effects)+ ?triggered .
+}
+ORDER BY ?triggered

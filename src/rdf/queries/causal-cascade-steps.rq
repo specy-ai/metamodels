@@ -1,0 +1,12 @@
+# Causal cascade, hop by hop — which operation, event and reaction lead from
+# each command of the cascade to the next one.
+PREFIX specy: <https://specy.ai/ns/domain#>
+
+SELECT ?command ?operation ?event ?reaction ?next WHERE {
+    VALUES ?startName { "CompleteSession" }
+    ?start a specy:Command ; specy:name ?startName .
+    ?start (^specy:handles/specy:emits/^specy:triggeredBy/specy:effects)* ?command .
+    ?operation specy:handles ?command ; specy:emits ?event .
+    ?reaction specy:triggeredBy ?event ; specy:effects ?next .
+}
+ORDER BY ?command ?event

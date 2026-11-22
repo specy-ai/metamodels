@@ -1,0 +1,1853 @@
+// =============================================================================
+// Defsquare — Trainings Domain Model
+// Internal admin & operations app for the Defsquare training business.
+// Captured via the /domain skill from interactive sessions.
+// Migrated to the v3 syntax: each change is marked `NOTE: migration:` where it
+// was made. An aggregate without non-root children omits `entities { }`
+// (Aggregate: 0..n contains). The corrections made afterwards to what the
+// model says, checked against the application's code, are marked `NOTE: fix:`.
+// =============================================================================
+
+organization Defsquare ::
+  "Defsquare training operations — catalog, scheduling, delivery, compliance, accounting"
+{
+
+  // ===========================================================================
+  // TRAINING — the one bounded context of the business. Programs, people,
+  // sessions, compliance documents and payments are its modules: one language,
+  // no event and no rule across a context boundary.
+  // ===========================================================================
+  context Training (training) ::
+    "Program catalog and external content, clients, trainers, learners and admins, sessions with their enrollments, attendance and async progress, compliance documents, and what each client paid per session"
+  {
+
+    // -------------------------------------------------------------------------
+    // PROGRAMS — what we sell (reusable program templates + external content links)
+    // -------------------------------------------------------------------------
+    module Programs ::
+      "Programs are descriptive templates; sessions reference them by slug."
+    {
+
+      enum ContentLinkKind {
+        slides
+        video
+        repo
+        doc
+        exercise
+      }
+
+      value ContentLink ::
+        "An external URL pointing to learning material. Immutable; equality by url+kind."
+      {
+        fields {
+          url   : string required pattern("^https?://.+")
+          label : string required maxLength(200)
+          kind  : ContentLinkKind required
+        }
+      }
+
+      // ---- Needs questionnaire (defined here, answered in ComplianceDocuments) ----
+      enum QuestionKind {
+        text              // short free text
+        long_text         // paragraph
+        single_choice     // one of `options`
+        multiple_choice   // several of `options`
+        scale             // each of `items` rated on one of `levels`
+      }
+
+      value Question ::
+        "One question of a questionnaire. `id` is its stable key within the
+         questionnaire (the answer key, the form field name). Choice kinds carry
+         `options`; a scale carries `items` (rows) and `levels` (columns)."
+      {
+        fields {
+          // NOTE: migration: field `required` moved from 4th to 1st place. The Langium
+          // parser reads a field named `required` that follows another field's trailing
+          // constraints as one more constraint (known limitation, FieldDecl in
+          // specy-domain.langium). Original order: id, label, kind, required, options, items, levels.
+          required : boolean required   // default true
+          id       : string required pattern("^[a-z0-9]+(?:[-_][a-z0-9]+)*$") maxLength(60)
+          label    : string required maxLength(300)
+          kind     : QuestionKind required
+          options  : list<string> optional  // single_choice / multiple_choice: at least 2, distinct
+          items    : list<string> optional  // scale: at least 1, distinct
+          levels   : list<string> optional  // scale: at least 2, distinct
+        }
+      }
+
+      value QuestionnaireSection :: "A titled, ordered group of at least one question." {
+        fields {
+          title     : string required maxLength(200)
+          questions : list<Question> required
+        }
+      }
+
+      value Questionnaire ::
+        "An ordered set of sections, each an ordered set of questions, and the
+         rules for accepting answers to it (every required question answered,
+         choices among the offered options, one offered level per scale item).
+         Question ids are unique across the questionnaire. Immutable; equality
+         by value. Programs defines one per Program, ComplianceDocuments
+         snapshots it with the learner's answers
+         (ReponsesBesoins) so the document re-renders as it was asked."
+      {
+        fields {
+          sections : list<QuestionnaireSection> required   // at least one
+        }
+      }
+
+      value Answer ::
+        "The answer to one Question, keyed by the question's id: one value for a
+         text or a single choice, several for a multiple choice, one level per
+         item for a scale (in item order). Immutable; equality by value."
+      {
+        fields {
+          questionId : string required
+          values     : list<string> required
+        }
+      }
+
+      // Program is its own (single-entity) aggregate root.
+      // No lifecycle states — programs are always usable once created, and
+      // removable as long as none of their sessions must be kept.
+      aggregate Program ::
+        "A reusable training program template. Sessions instantiate programs.
+         Only slug and title are mandatory; the descriptive fields (including
+         durationHours, now an optional hint) can be fleshed out later."
+      {
+        identity slug : string
+
+        fields {
+          slug                : string required immutable pattern("^[a-z0-9-]+$") maxLength(80)
+          title               : string required maxLength(200)
+          shortDescription    : string optional maxLength(500)
+          longDescription     : string optional
+          durationHours       : decimal optional min(0)
+            // Optional catalog hint only. The authoritative training duration
+            // lives on the Session (SessionSchedule.durationHours) and is what
+            // the convention / attestation documents use.
+          learningObjectives  : list<string> optional
+          targetAudience      : string optional
+          prerequisites       : string optional
+          evaluationMethod    : string optional
+          contentLinks        : list<ContentLink>
+          needsQuestionnaire  : Questionnaire optional
+            // The questions every learner answers before a session of this
+            // program (the "Évaluation des besoins individuels", Qualiopi doc 01).
+            // Drives the learner's form and the filled PDF. Absent until defined:
+            // the needs assessment cannot be sent (NEEDS_QUESTIONNAIRE_UNDEFINED).
+          managerSlug         : string optional
+            // The Manager in charge of the program: signs the conventions de
+            // formation of its sessions, unless a session names its own manager.
+        }
+
+        operations {
+          "Create a program" on CreateProgram {
+            precondition slugIsFresh { Program.slug is not defined } rejects "Slug already exists"
+            emits ProgramCreated {
+              slug = command.slug
+            }
+          }
+
+          "Update program details" on UpdateProgramDetails {
+            emits ProgramDetailsUpdated { slug = Program.slug }
+          }
+
+          "Add a content link" on AddContentLink {
+            emits ContentLinkAdded { slug = Program.slug }
+          }
+
+          "Remove a content link" on RemoveContentLink {
+            emits ContentLinkRemoved { slug = Program.slug }
+          }
+
+          "Reorder content links" on ReorderContentLinks {
+            emits ContentLinksReordered { slug = Program.slug }
+          }
+
+          "Define (or replace) the needs questionnaire" on DefineNeedsQuestionnaire {
+            // Evaluations already submitted keep the questionnaire as it was asked.
+            emits NeedsQuestionnaireDefined { slug = Program.slug }
+          }
+
+          "Remove the needs questionnaire" on RemoveNeedsQuestionnaire {
+            emits NeedsQuestionnaireRemoved { slug = Program.slug }
+          }
+
+          "Assign the program's manager" on AssignProgramManager {
+            // NOTE: migration: predicate rewritten from: Manager with command.managerSlug is defined
+            precondition managerExists { exists m in Manager where m.slug = command.managerSlug } rejects "No such manager (MANAGER_NOT_FOUND)"
+            emits ProgramManagerAssigned { slug = Program.slug }
+          }
+
+          "Unassign the program's manager" on UnassignProgramManager {
+            emits ProgramManagerUnassigned { slug = Program.slug }
+          }
+
+          "Remove a program" on RemoveProgram {
+            // The removal cascades to the program's sessions (policy
+            // CascadeRemovalToSessions): they go with it — never the clients,
+            // learners or trainers they reference. Refused as soon as one of
+            // its sessions must stay; then nothing at all is removed.
+            // NOTE: migration: predicate rewritten from:
+            //   every Session of Program {
+            //     Session.state = "planned"
+            //     and ConventionDeFormation for Session is not defined
+            //     and PaymentRecord for Session is not defined
+            //   }
+            precondition everySessionRemovable {
+              every Session in Session {
+                if Session.programSlug = Program.slug {
+                  Session.state = "planned"
+                  and (not exists c in ConventionDeFormation where c.sessionId = Session.id)
+                  and (not exists p in PaymentRecord where p.sessionId = Session.id)
+                }
+              }
+            } rejects "A session of this program must be kept (SESSION_ALREADY_COMPLETED, CONVENTION_ALREADY_ISSUED or PAYMENT_ALREADY_RECORDED)"
+            emits ProgramRemoved { slug = Program.slug }
+          }
+        }
+      }
+
+      // ---- Commands ----------------------------------------------------------
+      command CreateProgram {
+        identity id : uuid
+        fields {
+          id                  : uuid required
+          slug                : string required
+          title               : string required
+          shortDescription    : string optional
+          longDescription     : string optional
+          durationHours       : decimal optional
+          learningObjectives  : list<string> optional
+          targetAudience      : string optional
+          prerequisites       : string optional
+          evaluationMethod    : string optional
+        }
+      }
+
+      command UpdateProgramDetails {
+        identity id : uuid
+        fields {
+          id                  : uuid required
+          slug                : string required
+          title               : string optional
+          shortDescription    : string optional
+          longDescription     : string optional
+          durationHours       : decimal optional
+          learningObjectives  : list<string> optional
+          targetAudience      : string optional
+          prerequisites       : string optional
+          evaluationMethod    : string optional
+        }
+      }
+
+      command AddContentLink {
+        identity id : uuid
+        fields {
+          id    : uuid required
+          slug  : string required
+          link  : ContentLink required
+        }
+      }
+
+      command RemoveContentLink {
+        identity id : uuid
+        fields {
+          id   : uuid required
+          slug : string required
+          url  : string required
+        }
+      }
+
+      command ReorderContentLinks {
+        identity id : uuid
+        fields {
+          id           : uuid required
+          slug         : string required
+          orderedUrls  : list<string> required
+        }
+      }
+
+      command DefineNeedsQuestionnaire {
+        identity id : uuid
+        fields {
+          id            : uuid required
+          slug          : string required
+          questionnaire : Questionnaire required
+        }
+      }
+
+      command RemoveNeedsQuestionnaire {
+        identity id : uuid
+        fields {
+          id   : uuid required
+          slug : string required
+        }
+      }
+
+      command RemoveProgram {
+        identity id : uuid
+        fields {
+          id   : uuid required
+          slug : string required
+        }
+      }
+
+      command AssignProgramManager {
+        identity id : uuid
+        fields {
+          id          : uuid required
+          slug        : string required
+          managerSlug : string required
+        }
+      }
+
+      command UnassignProgramManager {
+        identity id : uuid
+        fields {
+          id   : uuid required
+          slug : string required
+        }
+      }
+
+      // ---- Internal Events ---------------------------------------------------
+      event ProgramCreated            { fields { slug : string required } }
+      event ProgramDetailsUpdated     { fields { slug : string required } }
+      event ContentLinkAdded          { fields { slug : string required } }
+      event ContentLinkRemoved        { fields { slug : string required } }
+      event ContentLinksReordered     { fields { slug : string required } }
+      event NeedsQuestionnaireDefined { fields { slug : string required } }
+      event NeedsQuestionnaireRemoved { fields { slug : string required } }
+      event ProgramRemoved            { fields { slug : string required } }
+      event ProgramManagerAssigned    { fields { slug : string required  managerSlug : string required } }
+      event ProgramManagerUnassigned  { fields { slug : string required } }
+    }
+
+
+    // -------------------------------------------------------------------------
+    // ACTORS — the three actor types plus the internal Admin
+    // -------------------------------------------------------------------------
+    module Actors ::
+      "Clients, Trainers, Learners, and Admins. Identity-only aggregates. Stateless (no lifecycle). Cross-referenced by Sessions."
+    {
+
+      // ---- Client ------------------------------------------------------------
+      // NOTE: migration: enum values SIRET, SIREN renamed siret, siren; the original
+      // spelling is kept as each value's literal. The Langium parser takes camelCase
+      // enum values only (domain.ebnf, IMPLEMENTATION NOTE on `identifier`).
+      enum RegistrationKind {
+        siret = "SIRET"   // one establishment: the SIREN + a 5-digit NIC (14 digits)
+        siren = "SIREN"   // the legal unit itself (9 digits)
+      }
+
+      value RegistrationNumber ::
+        "The client company's number in the French SIRENE register — the SIRET of
+         the establishment that buys, or the SIREN of the legal unit. The kind is
+         read from the length (14 or 9 digits). Immutable; equality by digits."
+      {
+        fields {
+          kind  : RegistrationKind required   // derived from the length of value
+          value : string required pattern("^[0-9]{9}([0-9]{5})?$")
+        }
+      }
+
+      aggregate Client :: "B2B company contracting trainings for its employees" {
+        identity id : uuid
+
+        fields {
+          id                   : uuid   required immutable
+          legalName            : string required maxLength(200)
+          registrationNumber   : RegistrationNumber required immutable unique
+            // SIRET or SIREN; the convention de formation names it by its kind.
+          billingAddress       : string required
+          contactFirstName     : string required
+          contactLastName      : string required
+          contactEmail         : string required pattern("^[^@]+@[^@]+$")
+          contactPhone         : string optional
+          contactTitle         : string optional
+            // Contact's role/title; printed as the signatory's qualité on the convention.
+        }
+
+        operations {
+          "Register a client" on RegisterClient {
+            precondition registrationNumberIsUnique { Client.registrationNumber is not defined } rejects "Registration number already registered"
+            emits ClientRegistered { id = command.id }
+          }
+          "Update client details" on UpdateClientDetails {
+            emits ClientDetailsUpdated { id = Client.id }
+          }
+        }
+      }
+
+      command RegisterClient {
+        identity id : uuid
+        fields {
+          id                  : uuid required
+          legalName           : string required
+          registrationNumber  : string required   // SIRET (14 digits) or SIREN (9 digits)
+          billingAddress      : string required
+          contactFirstName    : string required
+          contactLastName     : string required
+          contactEmail        : string required
+          contactPhone        : string optional
+          contactTitle        : string optional
+        }
+      }
+      command UpdateClientDetails {
+        identity id : uuid
+        fields {
+          id                  : uuid required
+          legalName           : string optional
+          billingAddress      : string optional
+          contactFirstName    : string optional
+          contactLastName     : string optional
+          contactEmail        : string optional
+          contactPhone        : string optional
+          contactTitle        : string optional
+        }
+      }
+      event ClientRegistered      { fields { id : uuid required } }
+      event ClientDetailsUpdated  { fields { id : uuid required } }
+
+
+      // ---- Trainer -----------------------------------------------------------
+      aggregate Trainer :: "Person delivering training sessions" {
+        identity slug : string
+
+        fields {
+          slug       : string required immutable pattern("^[a-z0-9-]+$")
+          firstName  : string required
+          lastName   : string required
+          email      : string required pattern("^[^@]+@[^@]+$") unique
+        }
+
+        operations {
+          "Register a trainer" on RegisterTrainer {
+            precondition slugIsFresh { Trainer.slug is not defined } rejects "Slug already exists"
+            emits TrainerRegistered { slug = command.slug }
+          }
+          "Update trainer identity" on UpdateTrainerIdentity {
+            emits TrainerIdentityUpdated { slug = Trainer.slug }
+          }
+        }
+      }
+
+      command RegisterTrainer {
+        identity id : uuid
+        fields {
+          id        : uuid required
+          slug      : string required
+          firstName : string required
+          lastName  : string required
+          email     : string required
+        }
+      }
+      command UpdateTrainerIdentity {
+        identity id : uuid
+        fields {
+          id        : uuid required
+          slug      : string required
+          firstName : string optional
+          lastName  : string optional
+          email     : string optional
+        }
+      }
+      event TrainerRegistered       { fields { slug : string required } }
+      event TrainerIdentityUpdated  { fields { slug : string required } }
+
+
+      // ---- Manager -----------------------------------------------------------
+      value StoredSignature ::
+        "The hand-drawn signature a person stores once and for all, reproduced on
+         every document they sign (a Manager's on the conventions de formation,
+         a Trainer's on the feuilles, convocations, certificats and évaluations
+         des acquis). Immutable; equality by image and date."
+      {
+        fields {
+          image    : SignatureImage required
+          storedAt : datetime       required
+        }
+      }
+
+      aggregate Manager ::
+        "A founder of the organisation (Defsquare), entitled to sign the
+         conventions de formation for it: the organisme box of a convention names
+         a manager with their title and prints their stored signature. Managers
+         have no login — the admin registers them and stores their signature.
+         One person, one identity: someone may be a Learner, a Manager and a
+         Trainer at once, under the same slug and email in every role."
+      {
+        identity slug : string
+
+        fields {
+          slug       : string required immutable pattern("^[a-z0-9-]+$")
+          firstName  : string required
+          lastName   : string required
+          email      : string required pattern("^[^@]+@[^@]+$") unique
+          title      : string required maxLength(100)
+            // The qualité printed after the name on the convention: "Gérant", "Présidente"…
+          signature  : StoredSignature optional
+        }
+
+        operations {
+          "Register a manager" on RegisterManager {
+            precondition slugIsFresh { Manager.slug is not defined } rejects "Slug already exists (MANAGER_SLUG_TAKEN)"
+            precondition emailIsFresh { Manager.email is not defined } rejects "Email already registered (MANAGER_EMAIL_TAKEN)"
+            // NOTE: migration: predicate rewritten from:
+            //   every Trainer, Learner with command.email { slug = command.slug }
+            //   and every Trainer, Learner with command.slug { email = command.email }
+            precondition identityConsistentAcrossRoles {
+              // A Trainer or Learner with this email has this slug, and one with this slug has this email.
+              (every t in Trainer { if t.email = command.email { t.slug = command.slug } })
+              and (every l in Learner { if l.email = command.email { l.slug = command.slug } })
+              and (every t in Trainer { if t.slug = command.slug { t.email = command.email } })
+              and (every l in Learner { if l.slug = command.slug { l.email = command.email } })
+            } rejects "The same person keeps the same slug and email in every role (PERSON_IDENTITY_CONFLICT)"
+            emits ManagerRegistered { slug = command.slug }
+          }
+          "Correct a manager's identity or title" on UpdateManagerIdentity {
+            // NOTE: migration: predicate rewritten from:
+            //   every Trainer, Learner with command.email { slug = Manager.slug }
+            precondition identityConsistentAcrossRoles {
+              (every t in Trainer { if t.email = command.email { t.slug = Manager.slug } })
+              and (every l in Learner { if l.email = command.email { l.slug = Manager.slug } })
+            } rejects "The same person keeps the same slug and email in every role (PERSON_IDENTITY_CONFLICT)"
+            emits ManagerIdentityUpdated { slug = Manager.slug }
+          }
+          "Store the manager's signature" on StoreManagerSignature {
+            // Drawn by the admin on the manager's page; replaces any previous one.
+            emits ManagerSignatureStored { slug = Manager.slug }
+          }
+          "Remove the manager's signature" on RemoveManagerSignature {
+            precondition hasSignature { Manager.signature is defined } rejects "No stored signature to remove (NO_MANAGER_SIGNATURE)"
+            emits ManagerSignatureRemoved { slug = Manager.slug }
+          }
+        }
+      }
+
+      command RegisterManager {
+        identity id : uuid
+        fields {
+          id        : uuid required
+          slug      : string required
+          firstName : string required
+          lastName  : string required
+          email     : string required
+          title     : string required
+        }
+      }
+      command UpdateManagerIdentity {
+        identity id : uuid
+        fields {
+          id        : uuid required
+          slug      : string required
+          firstName : string optional
+          lastName  : string optional
+          email     : string optional
+          title     : string optional
+        }
+      }
+      command StoreManagerSignature {
+        identity id : uuid
+        fields {
+          id        : uuid           required
+          slug      : string         required
+          signature : SignatureImage required
+          storedAt  : datetime       required
+        }
+      }
+      command RemoveManagerSignature {
+        identity id : uuid
+        fields {
+          id   : uuid required
+          slug : string required
+        }
+      }
+      event ManagerRegistered        { fields { slug : string required } }
+      event ManagerIdentityUpdated   { fields { slug : string required } }
+      event ManagerSignatureStored   { fields { slug : string required } }
+      event ManagerSignatureRemoved  { fields { slug : string required } }
+
+
+      // ---- Learner -----------------------------------------------------------
+      aggregate Learner :: "Individual attendee enrolled by their employer (Client)" {
+        identity slug : string
+
+        fields {
+          slug       : string required immutable pattern("^[a-z0-9-]+$")
+          firstName  : string required
+          lastName   : string required
+          email      : string required pattern("^[^@]+@[^@]+$")
+          clientId   : uuid   required
+          matricule  : string required maxLength(50)
+            // Employee ID at the Client. Combined with clientId, identifies the
+            // person within their employer's HR system. Used on attestations.
+        }
+
+        references {
+          employer : Client 1..1
+        }
+
+        operations {
+          "Register a learner" on RegisterLearner {
+            precondition slugIsFresh { Learner.slug is not defined } rejects "Slug already exists"
+            emits LearnerRegistered { slug = command.slug }
+          }
+          "Update learner identity" on UpdateLearnerIdentity {
+            emits LearnerIdentityUpdated { slug = Learner.slug }
+          }
+        }
+      }
+
+      command RegisterLearner {
+        identity id : uuid
+        fields {
+          id        : uuid required
+          slug      : string required
+          firstName : string required
+          lastName  : string required
+          email     : string required
+          clientId  : uuid required
+          matricule : string required
+        }
+      }
+      command UpdateLearnerIdentity {
+        identity id : uuid
+        fields {
+          id        : uuid required
+          slug      : string required
+          firstName : string optional
+          lastName  : string optional
+          email     : string optional
+          clientId  : uuid optional
+          matricule : string optional
+        }
+      }
+      event LearnerRegistered       { fields { slug : string required } }
+      event LearnerIdentityUpdated  { fields { slug : string required } }
+
+
+      // ---- Admin -------------------------------------------------------------
+      aggregate Admin :: "Internal staff persona with full back-office capability" {
+        identity username : string
+
+        fields {
+          username      : string required immutable maxLength(50)
+          passwordHash  : string required
+        }
+
+        operations {
+          "Rotate admin password" on RotateAdminPassword {
+            emits AdminPasswordRotated { username = Admin.username }
+          }
+        }
+      }
+
+      command RotateAdminPassword {
+        identity id : uuid
+        fields {
+          id            : uuid required
+          username      : string required
+          newPasswordHash : string required
+        }
+      }
+      event AdminPasswordRotated { fields { username : string required } }
+    }
+
+
+    // -------------------------------------------------------------------------
+    // SESSIONS — Session is the central operational aggregate.
+    // Includes formerly-separate "Delivery" and "Compliance" concerns.
+    // -------------------------------------------------------------------------
+    module Sessions ::
+      "Session aggregate root and its parts (Enrollment, AttendanceRecord, ProgressRecord)"
+    {
+
+      // ---- Shared value types ------------------------------------------------
+      enum Modality {
+        in_person
+        remote
+        hybrid
+      }
+
+      enum HalfDay {
+        morning
+        afternoon
+      }
+
+      enum SignatureMethod {
+        token_click      // learner confirmed through their personal session link, no drawing
+        trainer_marked   // trainer (or admin) marked the learner present
+        signature_image  // learner drew their signature; the SignatureImage is kept on the record
+      }
+
+      // NOTE: fix: the legacy `binary` primitive does not exist in v3; the bytes of a
+      // drawn signature and of a rendered PDF are this value type.
+      value Binary ::
+        "Bytes the domain carries without reading them: a drawn signature's PNG, a
+         rendered PDF. The language has no byte primitive, so they are held
+         base64-encoded. Immutable; equality by content."
+      {
+        fields {
+          base64 : string required   // RFC 4648 base64 of the bytes
+        }
+      }
+
+      value SignatureImage ::
+        "Hand-drawn signature captured when a learner émarge a half-day (mouse or finger
+         on a canvas). PNG bytes, at most 256 KiB, white background so the Feuille
+         d'émargement prints it faithfully. Immutable; equality by content. A blank
+         drawing is refused at capture — the value itself only guarantees format and size."
+      {
+        fields {
+          // NOTE: legacy: png : binary required. v3 has no `binary` primitive (a parse
+          // error); the bytes are the value type Binary.
+          png : Binary required   // PNG magic bytes verified; ≤ 262144 bytes
+        }
+      }
+
+      // NOTE: migration: enum values EUR, USD renamed eur, usd; the original spelling is
+      // kept as each value's literal (camelCase enum values only in the Langium parser).
+      enum Currency {
+        eur = "EUR"
+        usd = "USD"
+      }
+
+      value Money :: "Amount + currency" {
+        fields {
+          amount   : decimal required min(0)
+          currency : Currency required
+        }
+      }
+
+      value SessionSchedule ::
+        "When a session runs: a contiguous date span with one shared daily time
+         window and an explicit total duration. The session's days are the
+         calendar dates in [startDate, endDate] (replaces the former per-day list)."
+      {
+        fields {
+          startDate     : date    required
+          endDate       : date    required  // on or after startDate
+          startTime     : time    required  // applied to every day
+          endTime       : time    required  // applied to every day
+          durationHours : decimal required min(0)  // total taught hours, entered (not derived)
+        }
+        operations {
+          overlapsWith(other : SessionSchedule) : boolean ::
+            "The two date spans share a day and the two daily windows intersect; a
+             window that ends when the other starts does not overlap it."
+        }
+      }
+
+      value TrainerAssignment ::
+        "A trainer on the session and when they were assigned (the scheduling
+         for the initial trainers). assignedAt is unknown for sessions dated
+         before the lifecycle events were timestamped."
+      {
+        fields {
+          trainerSlug : string   required
+          assignedAt  : datetime optional
+        }
+      }
+
+      // ---- Inner entities of the Session aggregate ---------------------------
+      entity Enrollment ::
+        "A learner enrolled in a session. Belongs to Session aggregate."
+      {
+        identity learnerSlug : string
+        fields {
+          learnerSlug : string   required immutable
+          enrolledAt  : datetime required pastOrPresent
+        }
+        references {
+          learner : Learner 1..1
+        }
+      }
+
+      entity AttendanceRecord ::
+        "Signed presence (émargement) of one learner at one half-day of a session.
+         Absence = no record. Belongs to Session aggregate. The record is the single
+         source of truth for presence: the Feuille d'émargement is derived from it
+         and the attestation's hours are counted from it."
+      {
+        identity id : uuid
+        fields {
+          id              : uuid            required immutable
+          learnerSlug     : string          required
+          dayDate         : date            required
+          halfDay         : HalfDay         required
+          signatureAt     : datetime        required pastOrPresent
+          signatureMethod : SignatureMethod required
+          signature       : SignatureImage  optional
+            // The hand-drawn signature. Present if and only if the presence was
+            // signed by hand (signatureMethod = signature_image).
+        }
+
+        invariants {
+          handSignatureCarriesImage ::
+            "A presence signed by hand carries its drawn signature, and only such a presence does."
+          {
+            (AttendanceRecord.signatureMethod = "signature_image") = (AttendanceRecord.signature is defined)
+            enforcement rejection
+          }
+        }
+      }
+
+      entity ProgressRecord ::
+        "Per (learner, contentLink) completion marker. Belongs to Session aggregate."
+      {
+        identity id : uuid
+        fields {
+          id              : uuid     required immutable
+          learnerSlug     : string   required
+          contentLinkUrl  : string   required
+          completedAt     : datetime optional
+        }
+      }
+
+      // ---- The Session aggregate root ----------------------------------------
+      // NOTE: fix: the description promised at least one enrolled learner; the application
+      // schedules and completes a session with none.
+      aggregate Session ::
+        "A scheduled instance of a Program, sold to a Client, led by Trainers (at least one when scheduled, completed and ever after) with the learners enrolled in it, up to maxSeats"
+      {
+        identity id : uuid
+
+        fields {
+          id           : uuid             required immutable
+          programSlug  : string           required
+          clientId     : uuid             required
+          // NOTE: fix: was `trainers`, the name of the reference below as well (one
+          // IRI for two elements); named as in the application.
+          trainerAssignments : list<TrainerAssignment> required   // who teaches, and since when
+          schedule     : SessionSchedule  required   // date span + daily times + duration
+          modality     : Modality         required
+          location     : string           optional   // for in-person/hybrid
+          meetingUrl   : string           optional   // for remote/hybrid
+          managerSlug  : string           optional
+            // The Manager who signs this session's convention de formation,
+            // when not the program's manager.
+          price        : Money            required
+          maxSeats     : int              required min(1)
+          cohort       : list<Enrollment>
+          attendances  : list<AttendanceRecord>
+          progress     : list<ProgressRecord>
+          completedAt  : datetime optional   // when CompleteSession happened; null while planned
+            // Every lifecycle event is dated: trainers by their assignment,
+            // learners by their enrollment, presences by their signature,
+            // documents by their sending (registre), the convention by its
+            // issuance and signatures, the session by its completion.
+        }
+        entities { Enrollment AttendanceRecord ProgressRecord }
+
+        references {
+          program : Program 1..1
+          client  : Client  1..1
+          // NOTE: fix: was 1..N; a planned session may lose its last trainer.
+          trainers : Trainer 0..N
+        }
+
+        // NOTE: fix: a trainer never teaches two sessions at once. This was an agreement
+        // reconciled afterwards (detect, then UnassignTrainer); the application refuses
+        // the change instead, in the three operations that can cause an overlap, after
+        // reading the trainer's other sessions. No transaction spans them: two changes
+        // made at the same moment may both pass, and nothing detects it afterwards.
+        operations {
+          "Schedule a session" on ScheduleSession {
+            precondition validSchedule   { command.schedule is defined } rejects "Session must have a valid date span"
+            precondition seatsPositive   { command.maxSeats > 0 }    rejects "maxSeats must be positive (SEATS_POSITIVE)"
+            precondition trainerRequired {
+              isNotEmpty(command.trainerSlugs)
+            } rejects "Session must have at least one trainer (TRAINER_REQUIRED)"
+            // NOTE: fix: the two refusals below, and those of the operations that follow
+            // carrying a code, were in the application and missing from the model.
+            precondition locationRequired {
+              if command.modality = "in_person" { command.location is defined }
+            } rejects "An in-person session needs a location (LOCATION_REQUIRED)"
+            precondition meetingUrlRequired {
+              if command.modality = "remote" { command.meetingUrl is defined }
+            } rejects "A remote session needs a meeting URL (MEETING_URL_REQUIRED)"
+            precondition noTrainerOverlap {
+              not exists other in Session where other.schedule.overlapsWith(command.schedule)
+                and (exists a in other.trainerAssignments where command.trainerSlugs contains a.trainerSlug)
+            } rejects "A trainer already has a session on overlapping days and hours (TRAINER_SCHEDULE_CONFLICT)"
+            emits SessionPlanned { id = command.id }
+          }
+
+          "Update session dates" on UpdateSessionDates {
+            precondition noTrainerOverlap {
+              not exists other in Session where other.id != Session.id
+                and other.schedule.overlapsWith(command.schedule)
+                and (exists a in other.trainerAssignments
+                       where (exists b in Session.trainerAssignments where b.trainerSlug = a.trainerSlug))
+            } rejects "A trainer of this session already has another session on overlapping days and hours (TRAINER_SCHEDULE_CONFLICT)"
+            emits SessionDatesUpdated { id = Session.id }
+          }
+
+          "Update session location" on UpdateSessionLocation {
+            precondition locationRequired {
+              if command.modality = "in_person" { command.location is defined }
+            } rejects "An in-person session needs a location (LOCATION_REQUIRED)"
+            precondition meetingUrlRequired {
+              if command.modality = "remote" { command.meetingUrl is defined }
+            } rejects "A remote session needs a meeting URL (MEETING_URL_REQUIRED)"
+            emits SessionLocationUpdated { id = Session.id }
+          }
+
+          "Assign a trainer" on AssignTrainer {
+            precondition notYetAssigned {
+              not exists a in Session.trainerAssignments where a.trainerSlug = command.trainerSlug
+            } rejects "The trainer is already assigned to this session (TRAINER_ALREADY_ASSIGNED)"
+            precondition noTrainerOverlap {
+              not exists other in Session where other.schedule.overlapsWith(Session.schedule)
+                and (exists a in other.trainerAssignments where a.trainerSlug = command.trainerSlug)
+            } rejects "The trainer already has a session on overlapping days and hours (TRAINER_SCHEDULE_CONFLICT)"
+            emits TrainerAssigned { id = Session.id }
+            emits TrainerScheduleConflict { id = Session.id  trainerSlug = command.trainerSlug }
+          }
+
+          "Unassign a trainer" on UnassignTrainer {
+            precondition keepAtLeastOne {
+              // NOTE: fix: read `Session.trainerSlugs is defined`, which no unassignment can falsify.
+              if Session.state = "done" {
+                exists a in Session.trainerAssignments where a.trainerSlug != command.trainerSlug
+              }
+            } rejects "Cannot leave a completed session with no trainer (CANNOT_REMOVE_LAST_TRAINER_FROM_DONE_SESSION)"
+            emits TrainerUnassigned { id = Session.id }
+          }
+
+          "Enroll a learner" on EnrollLearner {
+            precondition sessionPlanned {
+              Session.state = "planned"
+            } rejects "A learner can only be enrolled while the session is planned (SESSION_NOT_PLANNED)"
+            precondition capacityNotExceeded {
+              // NOTE: fix: read `Session.cohort is defined`, which no enrollment can falsify.
+              count(Session.cohort) < Session.maxSeats
+            } rejects "Session capacity reached (SESSION_CAPACITY_EXCEEDED)"
+            precondition notYetEnrolled {
+              not exists e in Session.cohort where e.learnerSlug = command.learnerSlug
+            } rejects "The learner is already enrolled in this session (LEARNER_ALREADY_ENROLLED)"
+            emits LearnerEnrolled { id = Session.id }
+            emits SessionCapacityExceeded { id = Session.id  learnerSlug = command.learnerSlug  maxSeats = Session.maxSeats }
+          }
+
+          "Unenroll a learner" on UnenrollLearner {
+            precondition sessionPlanned {
+              Session.state = "planned"
+            } rejects "A learner can only be unenrolled while the session is planned (SESSION_NOT_PLANNED)"
+            precondition learnerEnrolled {
+              exists e in Session.cohort where e.learnerSlug = command.learnerSlug
+            } rejects "Learner is not enrolled in this session (LEARNER_NOT_ENROLLED)"
+            emits LearnerUnenrolled { id = Session.id }
+          }
+
+          "Record attendance" on RecordAttendance {
+            // Presence noted by the trainer / admin (trainer_marked) or confirmed by
+            // the learner through their personal session link (token_click). No drawing.
+            precondition sessionPlanned {
+              Session.state = "planned"
+            } rejects "Attendance can only be recorded while the session is planned (SESSION_NOT_PLANNED)"
+            precondition learnerEnrolled {
+              // NOTE: migration: predicate rewritten from: command.learnerSlug in Session.cohort
+              Session.cohort contains command.learnerSlug
+            } rejects "Learner is not enrolled in this session (LEARNER_NOT_ENROLLED)"
+            precondition dayWithinSession {
+              // NOTE: migration: predicate rewritten from: command.dayDate in Session.schedule
+              Session.schedule contains command.dayDate
+            } rejects "Day is not within the session's dates (DAY_NOT_IN_SESSION)"
+            precondition halfDayNotYetSigned {
+              // NOTE: migration: predicate rewritten from:
+              //   Session.attendances has no record for (command.learnerSlug, command.dayDate, command.halfDay)
+              not exists a in Session.attendances
+                where a.learnerSlug = command.learnerSlug and a.dayDate = command.dayDate and a.halfDay = command.halfDay
+            } rejects "Attendance already recorded for this learner, day and half-day (ATTENDANCE_ALREADY_RECORDED)"
+            emits AttendanceRecorded { id = Session.id }
+            emits LearnerNotEnrolled { id = Session.id  learnerSlug = command.learnerSlug }
+            emits AttendanceAlreadyRecorded { id = Session.id  learnerSlug = command.learnerSlug  dayDate = command.dayDate }
+          }
+
+          "Sign attendance by hand" on SignAttendance {
+            // The learner émarge: draws their signature for one half-day, either from
+            // the personal signing link received by email or from the half-day signing
+            // link displayed in the room (after identifying with their email). Same
+            // rules as RecordAttendance; the drawn SignatureImage is kept on the record
+            // (signatureMethod = signature_image).
+            precondition sessionPlanned {
+              Session.state = "planned"
+            } rejects "Attendance can only be recorded while the session is planned (SESSION_NOT_PLANNED)"
+            precondition learnerEnrolled {
+              // NOTE: migration: predicate rewritten from: command.learnerSlug in Session.cohort
+              Session.cohort contains command.learnerSlug
+            } rejects "Learner is not enrolled in this session (LEARNER_NOT_ENROLLED)"
+            precondition dayWithinSession {
+              // NOTE: migration: predicate rewritten from: command.dayDate in Session.schedule
+              Session.schedule contains command.dayDate
+            } rejects "Day is not within the session's dates (DAY_NOT_IN_SESSION)"
+            precondition halfDayNotYetSigned {
+              // NOTE: migration: predicate rewritten from:
+              //   Session.attendances has no record for (command.learnerSlug, command.dayDate, command.halfDay)
+              not exists a in Session.attendances
+                where a.learnerSlug = command.learnerSlug and a.dayDate = command.dayDate and a.halfDay = command.halfDay
+            } rejects "Attendance already recorded for this learner, day and half-day (ATTENDANCE_ALREADY_RECORDED)"
+            // NOTE: fix: emitted AttendanceRecorded, also emitted by "Record attendance"
+            // (Internal Event: 1..1 raised by an operation); the application now emits
+            // AttendanceSigned here too.
+            emits AttendanceSigned { id = Session.id }
+          }
+
+          "Assign the session's manager" on AssignSessionManager {
+            // NOTE: migration: predicate rewritten from: Manager with command.managerSlug is defined
+            precondition managerExists { exists m in Manager where m.slug = command.managerSlug } rejects "No such manager (MANAGER_NOT_FOUND)"
+            emits SessionManagerAssigned { id = Session.id }
+          }
+
+          "Unassign the session's manager" on UnassignSessionManager {
+            // Back to the program's manager.
+            emits SessionManagerUnassigned { id = Session.id }
+          }
+
+          "Record async content progress" on RecordProgress {
+            precondition learnerEnrolled {
+              exists e in Session.cohort where e.learnerSlug = command.learnerSlug
+            } rejects "Learner is not enrolled in this session (LEARNER_NOT_ENROLLED)"
+            emits ProgressRecorded { id = Session.id }
+          }
+
+          "Complete a session" on CompleteSession {
+            precondition notYetCompleted {
+              Session.state = "planned"
+            } rejects "Session is already completed (SESSION_ALREADY_COMPLETED)"
+            precondition trainerAssigned {
+              isNotEmpty(Session.trainerAssignments)
+            } rejects "Cannot complete a session with no trainer (NO_TRAINER_ASSIGNED)"
+            emits SessionCompleted { id = Session.id }
+          }
+
+          "Remove a session" on RemoveSession {
+            // The session goes with everything that hangs on it (enrollments,
+            // attendance, progress, access links). The Client, Learners and
+            // Trainers it references are never removed. Records to keep block it.
+            precondition notCompleted {
+              Session.state = "planned"
+            } rejects "A completed session is a Qualiopi record and cannot be removed (SESSION_ALREADY_COMPLETED)"
+            precondition noConventionIssued {
+              // NOTE: migration: predicate rewritten from: ConventionDeFormation for Session is not defined
+              not exists c in ConventionDeFormation where c.sessionId = Session.id
+            } rejects "A convention de formation has been issued for this session (CONVENTION_ALREADY_ISSUED)"
+            precondition noPaymentRecorded {
+              // NOTE: migration: predicate rewritten from: PaymentRecord for Session is not defined
+              not exists p in PaymentRecord where p.sessionId = Session.id
+            } rejects "A payment has been recorded for this session (PAYMENT_ALREADY_RECORDED)"
+            emits SessionRemoved { id = Session.id }
+            emits SessionAlreadyCompleted { id = Session.id }
+          }
+        }
+
+        states {
+          machine Lifecycle ::
+            "Session lifecycle — simple two-state flow per CLAUDE.md section 1."
+          {
+            // NOTE: migration: capacityRespected and cohortFrozen declared no enforcement
+            // strategy; v3 requires one. `enforcement rejection` was added (the strategy of
+            // every invariant of this model that declares one), as the application does.
+            state planned :: "Scheduled but not yet finished" {
+              invariants {
+                capacityRespected {
+                  // NOTE: fix: read `Session.cohort is defined`, true of any cohort.
+                  count(Session.cohort) <= Session.maxSeats
+                  enforcement rejection
+                }
+              }
+            }
+
+            final done :: "Session has been delivered; attestations issued for cohort." {
+              invariants {
+                // NOTE: fix: was an invariant of `planned`, which the application does not
+                // keep: a planned session may lose its last trainer. A session is scheduled
+                // with one (trainerRequired), completed with one (trainerAssigned), and
+                // keeps one once delivered (keepAtLeastOne).
+                hasAtLeastOneTrainer :: "A delivered session keeps at least one trainer." {
+                  isNotEmpty(Session.trainerAssignments)
+                  enforcement rejection
+                }
+                cohortFrozen {
+                  Session.cohort is defined
+                  enforcement rejection
+                }
+              }
+            }
+
+            // NOTE: migration: transition operations rewritten from the command-name
+            // form to the operation labels: `on scheduleSession` -> "Schedule a session",
+            // `on completeSession` -> "Complete a session".
+            [*]      --> planned on "Schedule a session"
+            planned  --> done    on "Complete a session"
+          }
+        }
+
+        // NOTE: migration: the two invariants below declared no enforcement strategy;
+        // v3 requires one. `enforcement rejection` was added. Not in the original.
+        invariants {
+          validSchedule :: "A session must have a schedule (endDate ≥ startDate, endTime > startTime)." {
+            Session.schedule is defined
+            enforcement rejection
+          }
+          enrollmentWithinCapacity :: "Cohort size must not exceed maxSeats." {
+            // NOTE: fix: read `Session.cohort is defined`, true of any cohort.
+            count(Session.cohort) <= Session.maxSeats
+            enforcement rejection
+          }
+        }
+      }
+
+      // ---- Session aggregate commands ----------------------------------------
+      command ScheduleSession {
+        identity id : uuid
+        fields {
+          id           : uuid required
+          programSlug  : string required
+          clientId     : uuid required
+          trainerSlugs : list<string> required
+          schedule     : SessionSchedule required
+          modality     : Modality required
+          location     : string optional
+          meetingUrl   : string optional
+          price        : Money required
+          maxSeats     : int required
+        }
+      }
+
+      command UpdateSessionDates {
+        identity id : uuid
+        fields {
+          id       : uuid required
+          schedule : SessionSchedule required
+        }
+      }
+
+      command UpdateSessionLocation {
+        identity id : uuid
+        fields {
+          id         : uuid required
+          modality   : Modality required
+          location   : string optional
+          meetingUrl : string optional
+        }
+      }
+
+      command AssignTrainer {
+        identity id : uuid
+        fields {
+          id          : uuid required
+          trainerSlug : string required
+        }
+      }
+
+      command UnassignTrainer {
+        identity id : uuid
+        fields {
+          id          : uuid required
+          trainerSlug : string required
+        }
+      }
+
+      command EnrollLearner {
+        identity id : uuid
+        fields {
+          id          : uuid required
+          learnerSlug : string required
+        }
+      }
+
+      command UnenrollLearner {
+        identity id : uuid
+        fields {
+          id          : uuid required
+          learnerSlug : string required
+        }
+      }
+
+      command RecordAttendance {
+        identity id : uuid
+        fields {
+          id              : uuid     required
+          learnerSlug     : string   required
+          dayDate         : date     required
+          halfDay         : HalfDay  required
+          signatureMethod : SignatureMethod required   // token_click | trainer_marked
+        }
+      }
+
+      command SignAttendance {
+        identity id : uuid
+        fields {
+          id          : uuid           required
+          learnerSlug : string         required
+          dayDate     : date           required
+          halfDay     : HalfDay        required
+          signature   : SignatureImage required
+        }
+      }
+
+      command AssignSessionManager {
+        identity id : uuid
+        fields {
+          id          : uuid required
+          managerSlug : string required
+        }
+      }
+
+      command UnassignSessionManager {
+        identity id : uuid
+        fields {
+          id : uuid required
+        }
+      }
+
+      command RecordProgress {
+        identity id : uuid
+        fields {
+          id             : uuid required
+          learnerSlug    : string required
+          contentLinkUrl : string required
+        }
+      }
+
+      command CompleteSession {
+        identity id : uuid
+        fields {
+          id : uuid required
+        }
+      }
+
+      command RemoveSession {
+        identity id : uuid
+        fields {
+          id : uuid required
+        }
+      }
+
+      // ---- Session aggregate events (internal) -------------------------------
+      event SessionPlanned          { fields { id : uuid required } }
+      event SessionDatesUpdated     { fields { id : uuid required } }
+      event SessionLocationUpdated  { fields { id : uuid required } }
+      event TrainerAssigned         { fields { id : uuid required } }
+      event TrainerUnassigned       { fields { id : uuid required } }
+      event LearnerEnrolled         { fields { id : uuid required } }
+      event LearnerUnenrolled       { fields { id : uuid required } }
+      event AttendanceRecorded {
+        fields {
+          id              : uuid            required   // Session id
+          attendanceId    : uuid            required
+          learnerSlug     : string          required
+          dayDate         : date            required
+          halfDay         : HalfDay         required
+          signatureAt     : datetime        required
+          signatureMethod : SignatureMethod required   // token_click | trainer_marked
+        }
+      }
+      event AttendanceSigned ::
+        "A learner signed a half-day by hand; the record keeps the drawn signature
+         (signatureMethod = signature_image)."
+      {
+        fields {
+          id           : uuid     required   // Session id
+          attendanceId : uuid     required
+          learnerSlug  : string   required
+          dayDate      : date     required
+          halfDay      : HalfDay  required
+          signatureAt  : datetime required
+        }
+      }
+      event ProgressRecorded       { fields { id : uuid required } }
+      event SessionManagerAssigned  { fields { id : uuid required  managerSlug : string required } }
+      event SessionManagerUnassigned { fields { id : uuid required } }
+      event SessionCompleted        { fields { id : uuid required } }
+      event SessionRemoved          { fields { id : uuid required  programSlug : string required } }
+
+      // ---- Error events ------------------------------------------------------
+      // NOTE: fix: none of the five was raised by an operation. Each is now emitted by
+      // the one operation whose refusal it reports (Error Event: 1..1 raised by an
+      // operation), the one that refuses with that code in the application:
+      // capacity by enrolment, completed by removal, conflict by trainer assignment,
+      // not enrolled and already recorded by "Record attendance".
+      error event SessionCapacityExceeded   { fields { id : uuid required  learnerSlug : string required  maxSeats : int required } }
+      error event SessionAlreadyCompleted   { fields { id : uuid required } }
+      error event TrainerScheduleConflict   { fields { id : uuid required  trainerSlug : string required  conflictingSessionId : uuid required } }
+      error event LearnerNotEnrolled        { fields { id : uuid required  learnerSlug : string required } }
+      error event AttendanceAlreadyRecorded { fields { id : uuid required  learnerSlug : string required  dayDate : date required } }
+
+      // ---- Reaction: a program removal takes its sessions with it ------------
+      reaction CascadeRemovalToSessions ::
+        "When a program is removed, each of its sessions is removed with it
+         (RemoveSession, under the same rules — the program's precondition
+         checked them all beforehand, so the cascade never stops halfway).
+         Clients, learners and trainers are only referenced by sessions and are
+         never removed by this cascade."
+      {
+        triggered-by ProgramRemoved
+        effects RemoveSession
+      }
+
+      // The trainer calendar rule (no two sessions at once) is the precondition
+      // noTrainerOverlap of "Schedule a session", "Update session dates" and
+      // "Assign a trainer" (see the NOTE above Session's operations).
+    }
+
+    // -------------------------------------------------------------------------
+    // Compliance documents — kept in the same context (no boundary, per the
+    // explicit user decision). Each document is its own aggregate, scoped by
+    // (sessionId) or (sessionId, learnerSlug).
+    // The Feuille d'émargement is NOT an entity here — it is derived, per training
+    // day, from the Session's AttendanceRecords (which carry the learners' drawn
+    // signatures). See the FeuilleEmargement domain service below.
+    // -------------------------------------------------------------------------
+    module ComplianceDocuments :: "Qualiopi-traceability documents" {
+
+      value ProgramSnapshot ::
+        "Frozen program data captured at issuance time. Immutable.
+         durationHours is sourced from the Session's schedule (the authoritative
+         duration), not the program's optional hint."
+      {
+        fields {
+          slug               : string required
+          title              : string required
+          durationHours      : decimal required
+          learningObjectives : list<string> required
+        }
+      }
+
+      value Rating ::
+        "1-5 rating on a named criterion. Used in satisfaction surveys."
+      {
+        fields {
+          criterion : string required
+          score     : int    required min(1) max(5)
+        }
+      }
+
+      value SkillScore ::
+        "Per-objective trainer assessment."
+      {
+        fields {
+          objective : string required
+          score     : int    required min(0) max(5)
+        }
+      }
+
+      // ---- Who signs which document for the organisation ---------------------
+      // The convention de formation is signed, for the organisme, by a Manager
+      // (a founder): name, title and stored signature. The convocation, the
+      // certificat and the évaluation des acquis are signed by the Trainer as
+      // "Prénom Nom, formateur, pour Defsquare", with their stored signature.
+      // The Feuille d'émargement carries every trainer's signature.
+
+      // ---- Convention de formation ------------------------------------------
+      aggregate ConventionDeFormation ::
+        "Tripartite training agreement (org / client / session). One per (Client, Session).
+         Signed for the organisme by the Manager it names (signatoryManagerSlug)."
+      {
+        identity id : uuid
+
+        fields {
+          id                : uuid    required immutable
+          sessionId         : uuid    required
+          clientId          : uuid    required
+          programSnapshot   : ProgramSnapshot required
+          pricing           : Money   required
+          issuedAt          : datetime required   // when IssueConvention happened
+          signatoryManagerSlug : string optional
+            // The Manager who signs for the organisme. Absent only for a
+            // convention issued before any manager was registered: the
+            // organisation's fixed representative then signs.
+          orgSignedAt       : datetime optional
+          clientSignedAt    : datetime optional
+          pdfKey            : string  optional
+            // Capability token for the rendered convention PDF; set when the
+            // document is generated (null until then). The PDF is rendered from
+            // the convention + client + cohort; consultable at the stored token.
+        }
+
+        operations {
+          "Issue convention" on IssueConvention {
+            // On issuance the convention PDF is rendered (best-effort) and its
+            // capability token recorded on pdfKey.
+            precondition signatoryKnown {
+              // NOTE: migration: predicate rewritten from:
+              //   command.signatoryManagerSlug is not defined or Manager with command.signatoryManagerSlug is defined
+              command.signatoryManagerSlug is not defined
+                or (exists m in Manager where m.slug = command.signatoryManagerSlug)
+            } rejects "No such manager (MANAGER_NOT_FOUND)"
+            precondition signatoryChosenAmongSeveral {
+              // Order: the chosen manager, else the Session's, else the Program's,
+              // else the only manager registered; with none, the fixed representative.
+              // NOTE: migration: `count of Manager <= 1` rewritten as `count(Manager) <= 1`.
+              command.signatoryManagerSlug is defined
+                or Session.managerSlug is defined or Program.managerSlug is defined
+                or count(Manager) <= 1
+            } rejects "Several managers may sign: choose who signs this convention (CONVENTION_SIGNATORY_REQUIRED)"
+            emits ConventionIssued { id = command.id }
+          }
+          "Mark org-side signature" on SignConventionAsOrg {
+            emits ConventionOrgSigned { id = ConventionDeFormation.id }
+          }
+          "Mark client-side signature" on SignConventionAsClient {
+            emits ConventionClientSigned { id = ConventionDeFormation.id }
+          }
+        }
+
+        states {
+          machine SignatureFlow {
+            state draft       :: "Issued, no signatures yet."
+            state orgSigned   :: "Org has signed; awaiting client."
+            state clientSigned :: "Client has signed; awaiting org."
+            final fullySigned :: "Both parties signed."
+
+            // NOTE: migration: transition operations rewritten from the command-name
+            // form to the operation labels: issueConvention -> "Issue convention",
+            // signConventionAsOrg -> "Mark org-side signature",
+            // signConventionAsClient -> "Mark client-side signature".
+            [*]          --> draft        on "Issue convention"
+            draft        --> orgSigned    on "Mark org-side signature"
+            draft        --> clientSigned on "Mark client-side signature"
+            orgSigned    --> fullySigned  on "Mark client-side signature"
+            clientSigned --> fullySigned  on "Mark org-side signature"
+          }
+        }
+      }
+
+      command IssueConvention {
+        identity id : uuid
+        fields {
+          id                   : uuid required
+          sessionId            : uuid required
+          clientId             : uuid required
+          programSnapshot      : ProgramSnapshot required
+          pricing              : Money required
+          signatoryManagerSlug : string optional   // the Manager signing for the organisme (else Session's, else Program's)
+        }
+      }
+      command SignConventionAsOrg { identity id : uuid fields { id : uuid required  signedAt : datetime required } }
+      command SignConventionAsClient { identity id : uuid fields { id : uuid required  signedAt : datetime required } }
+
+      event ConventionIssued       { fields { id : uuid required } }
+      event ConventionOrgSigned    { fields { id : uuid required } }
+      event ConventionClientSigned { fields { id : uuid required } }
+
+
+      // ---- Attestation de formation -----------------------------------------
+      aggregate AttestationDeFormation ::
+        "Proof-of-training certificate. Auto-issued per learner on CompleteSession,
+         regardless of attendance (per explicit modeling choice — challenge-flagged)."
+      {
+        identity id : uuid
+
+        fields {
+          id                  : uuid    required immutable
+          sessionId           : uuid    required
+          learnerSlug         : string  required
+          programSnapshot     : ProgramSnapshot required
+          totalHoursAttended  : decimal required min(0)
+          issuedAt            : datetime required pastOrPresent
+        }
+
+        operations {
+          "Issue attestation" on IssueAttestation {
+            emits AttestationIssued {
+              id = command.id
+            }
+          }
+        }
+      }
+
+      command IssueAttestation {
+        identity id : uuid
+        fields {
+          id                 : uuid required
+          sessionId          : uuid required
+          learnerSlug        : string required
+          programSnapshot    : ProgramSnapshot required
+          totalHoursAttended : decimal required
+        }
+      }
+      event AttestationIssued { fields { id : uuid required  learnerSlug : string required } }
+
+
+      // ---- Satisfaction Survey ----------------------------------------------
+      aggregate SatisfactionSurvey ::
+        "Learner-filled survey, one per (Learner, Session). Filled after CompleteSession."
+      {
+        identity id : uuid
+
+        fields {
+          id           : uuid required immutable
+          sessionId    : uuid required
+          learnerSlug  : string required
+          ratings      : list<Rating>
+          freeComment  : string optional
+          submittedAt  : datetime optional
+        }
+
+        operations {
+          // NOTE: fix: the machine started `on createSurvey`, which named no operation;
+          // the creation, its command and its event are those of the application.
+          "Create the satisfaction survey" on CreateSurvey {
+            // One per enrolled learner of the session; the learner gets the survey link by email.
+            emits SurveyCreated { id = command.id }
+          }
+
+          "Submit satisfaction survey" on SubmitSurvey {
+            precondition notAlreadySubmitted {
+              SatisfactionSurvey.submittedAt is not defined
+            } rejects "Survey already submitted"
+            emits SurveySubmitted { id = SatisfactionSurvey.id }
+          }
+        }
+
+        states {
+          machine SurveyState {
+            state pending   :: "Awaiting learner response."
+            final submitted :: "Filled and returned."
+
+            // NOTE: migration: `on submitSurvey` rewritten as the operation label
+            // "Submit satisfaction survey", `on createSurvey` as "Create the satisfaction survey".
+            [*]     --> pending   on "Create the satisfaction survey"
+            pending --> submitted on "Submit satisfaction survey"
+              // NOTE: legacy: when { SatisfactionSurvey.submittedAt is not defined }
+              // An unnamed transition guard with no violation reason: v3 transition
+              // conditions are named preconditions with a `rejects` reason. The same
+              // predicate is the operation's precondition notAlreadySubmitted.
+          }
+        }
+      }
+
+      command CreateSurvey {
+        identity id : uuid
+        fields {
+          id          : uuid   required
+          sessionId   : uuid   required
+          learnerSlug : string required
+        }
+      }
+      command SubmitSurvey {
+        identity id : uuid
+        fields {
+          id           : uuid required
+          ratings      : list<Rating> required
+          freeComment  : string optional
+          submittedAt  : datetime required
+        }
+      }
+      event SurveyCreated   { fields { id : uuid required } }
+      event SurveySubmitted { fields { id : uuid required } }
+
+
+      // ---- Learner Evaluation (by trainer) ----------------------------------
+      aggregate LearnerEvaluation ::
+        "Trainer-filled assessment of one learner in one session."
+      {
+        identity id : uuid
+
+        fields {
+          id                      : uuid required immutable
+          sessionId               : uuid required
+          learnerSlug             : string required
+          evaluatedByTrainerSlug  : string required
+          skillScores             : list<SkillScore> required
+          writtenAssessment       : string required
+          evaluatedAt             : datetime required pastOrPresent
+        }
+
+        operations {
+          "Evaluate a learner" on EvaluateLearner {
+            emits LearnerEvaluated {
+              id = command.id
+            }
+          }
+        }
+      }
+
+      command EvaluateLearner {
+        identity id : uuid
+        fields {
+          id                     : uuid required
+          sessionId              : uuid required
+          learnerSlug            : string required
+          evaluatedByTrainerSlug : string required
+          skillScores            : list<SkillScore> required
+          writtenAssessment      : string required
+          evaluatedAt            : datetime required
+        }
+      }
+      event LearnerEvaluated { fields { id : uuid required  learnerSlug : string required } }
+
+
+      // ---- Évaluation des besoins individuels (Qualiopi document 01) ---------
+      value ReponsesBesoins ::
+        "A learner's answers to the needs questionnaire, kept WITH the
+         Questionnaire as it was asked — a snapshot of the Program's
+         needsQuestionnaire at submission — so the document re-renders faithfully
+         after the Program's questionnaire changes. Built by accepting raw
+         answers against the questionnaire (every required question answered,
+         choices among the offered options, one offered level per scale item;
+         refused as ANSWER_REQUIRED / ANSWER_INVALID). Immutable."
+      {
+        fields {
+          questionnaire : Questionnaire required
+          answers       : list<Answer>  required
+        }
+      }
+
+      aggregate EvaluationDesBesoins ::
+        "Évaluation des besoins individuels — learner-filled, one per (Learner,
+         Session), completed BEFORE the session. One is created for every
+         enrolled learner when the needs assessment is sent; the Program must
+         define its needsQuestionnaire for that to be possible."
+      {
+        identity id : uuid
+
+        fields {
+          id          : uuid            required immutable
+          sessionId   : uuid            required
+          learnerSlug : string          required
+          reponses    : ReponsesBesoins optional   // present if and only if submitted
+          submittedAt : datetime        optional pastOrPresent
+        }
+
+        operations {
+          "Create the needs evaluations of a session" on CreateEvaluationsBesoinsForSession {
+            // Reads the Session's cohort and its Program (module Programs).
+            precondition needsQuestionnaireDefined {
+              Program.needsQuestionnaire is defined
+            } rejects "The program defines no needs questionnaire (NEEDS_QUESTIONNAIRE_UNDEFINED)"
+            emits BesoinsEvaluationCreated { id = command.id }
+          }
+
+          "Submit the needs evaluation" on SubmitEvaluationBesoins {
+            precondition notAlreadySubmitted {
+              EvaluationDesBesoins.submittedAt is not defined
+            } rejects "Needs evaluation already submitted (BESOINS_ALREADY_SUBMITTED)"
+            precondition answersGiven {
+              command.reponses is defined
+            } rejects "The answers are required (MISSING_BESOINS_ANSWERS)"
+            emits BesoinsEvaluationSubmitted { id = EvaluationDesBesoins.id }
+          }
+        }
+
+        states {
+          machine EtatEvaluationBesoins {
+            state pending   :: "Sent to the learner, awaiting their answers."
+            final submitted :: "Answered; the filled document is rendered from the snapshot."
+
+            [*]     --> pending   on "Create the needs evaluations of a session"
+            pending --> submitted on "Submit the needs evaluation"
+          }
+        }
+
+        invariants {
+          submittedCarriesAnswers ::
+            "A submitted evaluation carries its answers, and only a submitted one does."
+          {
+            (EvaluationDesBesoins.submittedAt is defined) = (EvaluationDesBesoins.reponses is defined)
+            enforcement rejection
+          }
+        }
+      }
+
+      command CreateEvaluationsBesoinsForSession {
+        identity id : uuid
+        fields {
+          id        : uuid required
+          sessionId : uuid required   // one evaluation per enrolled learner
+        }
+      }
+      command SubmitEvaluationBesoins {
+        identity id : uuid
+        fields {
+          id          : uuid            required   // the evaluation
+          reponses    : ReponsesBesoins required
+          submittedAt : datetime        required
+        }
+      }
+      event BesoinsEvaluationCreated   { fields { id : uuid required } }
+      event BesoinsEvaluationSubmitted { fields { id : uuid required } }
+
+
+      // ---- Reactions: auto-issue attestations on SessionCompleted -----------
+      reaction AutoIssueAttestationsOnCompletion ::
+        "When a session is completed, one Attestation is issued per enrolled learner."
+      {
+        triggered-by SessionCompleted
+        effects IssueAttestation
+      }
+
+
+      // ---- Domain service: Feuille d'émargement (derived document, not an entity)
+      //
+      // The Qualiopi proof of attendance. One sheet per session day: one row per
+      // enrolled learner, one column per half-day (morning / afternoon). Each cell
+      // shows the learner's drawn signature when the presence was signed by hand,
+      // otherwise how the presence was recorded (trainer / link), or stays blank
+      // for an absence. The trainer signs the sheet. Both the trainer and the admin
+      // download it per day.
+      //
+      // Two ways for a learner to émarger a half-day, both ending in SignAttendance
+      // on the Session:
+      //   1. a personal signing link, emailed to each enrolled learner on the
+      //      trainer's request (InviteLearnersToSign) — scoped to (learner, session);
+      //   2. the half-day signing link the trainer opens and displays in the room
+      //      (OpenEmargement) — scoped to (session, day, half-day); the learner
+      //      identifies with the email of their enrollment before signing.
+      // The links themselves are access tokens (stored hashed, expiring), an
+      // infrastructure concern like the session links — not domain state.
+      domain service FeuilleEmargement ::
+        "Half-day attendance signing and the per-day Feuille d'émargement derived from
+         the Session's AttendanceRecords."
+      {
+        operations {
+          "Open half-day signing" on OpenEmargement {
+            // Opens the room signing link for one half-day; any previous link for
+            // the same half-day is superseded. The link stays valid until the end of
+            // that day (plus a grace period), never beyond.
+            precondition sessionPlanned {
+              Session.state = "planned"
+            } rejects "Signing can only be opened while the session is planned"
+            precondition dayWithinSession {
+              // NOTE: migration: predicate rewritten from: command.dayDate in Session.schedule
+              Session.schedule contains command.dayDate
+            } rejects "Day is not within the session's dates"
+            emits EmargementOpened { sessionId = command.sessionId }
+          }
+
+          "Invite learners to sign a half-day" on InviteLearnersToSign {
+            // Emails a personal signing link to every enrolled learner who has not
+            // yet signed that half-day. Learners already present are not re-invited.
+            precondition sessionPlanned {
+              Session.state = "planned"
+            } rejects "Invitations can only be sent while the session is planned"
+            precondition dayWithinSession {
+              // NOTE: migration: predicate rewritten from: command.dayDate in Session.schedule
+              Session.schedule contains command.dayDate
+            } rejects "Day is not within the session's dates"
+            precondition someoneLeftToSign {
+              // NOTE: migration: predicate rewritten from:
+              //   Session.cohort has a learner without attendance for (command.dayDate, command.halfDay)
+              exists e in Session.cohort where (not exists a in Session.attendances
+                where a.learnerSlug = e.learnerSlug and a.dayDate = command.dayDate and a.halfDay = command.halfDay)
+            } rejects "Every enrolled learner has already signed this half-day"
+            emits SigningInvitationsSent { sessionId = command.sessionId }
+          }
+
+          // NOTE: legacy: renderForDay(sessionId : uuid, dayDate : date) : binary. v3 has no
+          // `binary` primitive (a parse error); the bytes are the value type Binary.
+          renderForDay(sessionId : uuid, dayDate : date) : Binary {
+            // The Feuille d'émargement PDF for one training day. Reads the Session
+            // (schedule, cohort, attendances with their SignatureImages), the
+            // Program (intitulé), the Client and the Trainer (signatory). Safe,
+            // idempotent: the same attendances always produce the same sheet.
+          }
+        }
+      }
+
+      command OpenEmargement {
+        identity id : uuid
+        fields {
+          id        : uuid    required
+          sessionId : uuid    required
+          dayDate   : date    required
+          halfDay   : HalfDay required
+        }
+      }
+
+      command InviteLearnersToSign {
+        identity id : uuid
+        fields {
+          id        : uuid    required
+          sessionId : uuid    required
+          dayDate   : date    required
+          halfDay   : HalfDay required
+        }
+      }
+
+      event EmargementOpened {
+        fields {
+          sessionId  : uuid     required
+          dayDate    : date     required
+          halfDay    : HalfDay  required
+          validUntil : datetime required
+        }
+      }
+
+      event SigningInvitationsSent {
+        fields {
+          sessionId    : uuid         required
+          dayDate      : date         required
+          halfDay      : HalfDay      required
+          learnerSlugs : list<string> required   // the learners actually invited
+        }
+      }
+    }
+
+
+    // -------------------------------------------------------------------------
+    // PAYMENTS — paid-amount tracking with future Pennylane reconciliation
+    // -------------------------------------------------------------------------
+    module Payments :: "Track what each client paid per session" {
+
+      aggregate PaymentRecord ::
+        "Manually-entered record of a payment received for a session.
+         One per (Session, Client). Pennylane reference filled when reconciled (future)."
+      {
+        identity id : uuid
+
+        fields {
+          id                       : uuid required immutable
+          sessionId                : uuid required
+          clientId                 : uuid required
+          amount                   : Money required
+          recordedAt               : datetime required pastOrPresent
+          recordedByAdminUsername  : string required
+          pennylaneRef             : string optional
+          notes                    : string optional
+        }
+
+        operations {
+          "Record a payment" on RecordPayment {
+            emits PaymentRecorded { id = command.id }
+          }
+          "Link to Pennylane" on LinkPaymentToPennylane {
+            precondition notYetLinked {
+              PaymentRecord.pennylaneRef is not defined
+            } rejects "Payment already linked"
+            emits PaymentLinkedToPennylane { id = PaymentRecord.id }
+          }
+        }
+      }
+
+      command RecordPayment {
+        identity id : uuid
+        fields {
+          id                       : uuid required
+          sessionId                : uuid required
+          clientId                 : uuid required
+          amount                   : Money required
+          recordedAt               : datetime required
+          recordedByAdminUsername  : string required
+          notes                    : string optional
+        }
+      }
+
+      command LinkPaymentToPennylane {
+        identity id : uuid
+        fields {
+          id           : uuid required
+          pennylaneRef : string required
+        }
+      }
+
+      event PaymentRecorded            { fields { id : uuid required } }
+      event PaymentLinkedToPennylane   { fields { id : uuid required } }
+    }
+  }
+}

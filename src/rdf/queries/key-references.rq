@@ -1,0 +1,9 @@
+# References by key made links: primitive fields that hold another entity's
+# identity (`managerSlug : string` → Manager), with the field kept as declared.
+PREFIX specy: <https://specy.ai/ns/domain#>
+
+SELECT ?owner ?field ?type ?entity WHERE {
+    ?owner specy:hasField ?field .
+    ?field specy:refersTo ?entity ; specy:typeExpression ?type .
+}
+ORDER BY ?entity ?owner

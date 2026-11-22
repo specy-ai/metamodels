@@ -1,0 +1,15 @@
+# Impact analysis — every predicate (precondition, postcondition, invariant,
+# agreement, guard) that reads a given element, or one of its fields. Built on
+# specy:reads, the links the projector draws from the paths an expression names;
+# the expression itself stays as written (specy:expression).
+PREFIX specy: <https://specy.ai/ns/domain#>
+
+SELECT DISTINCT ?element ?reader ?readerKind ?expression WHERE {
+    VALUES ?name { "PaymentRecord" }
+    ?type specy:name ?name ; a ?typeKind .
+    FILTER (?typeKind IN (specy:Entity, specy:Aggregate, specy:ReadOnlyEntity, specy:ValueType, specy:Command, specy:Enum))
+    # the type itself (zero steps) or one of its fields (one step)
+    ?type (specy:hasField|specy:identity)? ?element .
+    ?reader specy:reads ?element ; a ?readerKind ; specy:expression ?expression .
+}
+ORDER BY ?reader

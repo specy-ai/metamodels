@@ -12,3 +12,6 @@
 # (which the root build.sh calls, and which specy.sh / parse-domain.sh trigger on first use).
 src/langium/specy-domain/node_modules/
 src/langium/specy-domain/out/
+
+# Python venv of the RDF acceptance checks (src/rdf/check.sh)
+.venv-rdf/

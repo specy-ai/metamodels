@@ -1,0 +1,975 @@
+# =============================================================================
+# Specy domain metamodel — shapes (SHACL Core + SHACL-SPARQL)
+#
+# The cardinalities and rules of src/metamodels/DOMAIN-METAMODEL.md, checked in
+# a closed world against a domain model projected by `specy rdf`.
+#
+# Validate the projection merged with the vocabulary (the shapes rely on the
+# rdfs:subClassOf triples of specy.ttl for targets and sh:class):
+#
+#   pyshacl -s specy.shacl.ttl -e specy.ttl --allow-warnings model.ttl
+#
+# Severity follows the reference's wording:
+#   sh:Violation  a "must", a 1..1 / 1..n cardinality, a rule the grammar keeps
+#   sh:Warning    a rule the grammar deliberately relaxes (an elided container, an
+#                 optional clause the reference calls 1..1), or one the reference
+#                 says "is reported" / treats as a signal
+# =============================================================================
+
+@prefix specy:   <https://specy.ai/ns/domain#> .
+@prefix specysh: <https://specy.ai/ns/domain/shapes#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<https://specy.ai/ns/domain/shapes>
+    a owl:Ontology ;
+    owl:versionIRI <https://specy.ai/ns/domain/shapes/1> ;
+    dcterms:title "Specy domain metamodel — shapes"@en ;
+    rdfs:seeAlso <https://specy.ai/ns/domain> ;
+    sh:declare
+        [ sh:prefix "specy" ; sh:namespace "https://specy.ai/ns/domain#"^^xsd:anyURI ] ,
+        [ sh:prefix "rdf"   ; sh:namespace "http://www.w3.org/1999/02/22-rdf-syntax-ns#"^^xsd:anyURI ] ,
+        [ sh:prefix "rdfs"  ; sh:namespace "http://www.w3.org/2000/01/rdf-schema#"^^xsd:anyURI ] .
+
+# =============================================================================
+# Reusable node shapes
+# =============================================================================
+
+specysh:ApiInterface a sh:NodeShape ;
+    sh:class specy:Interface ;
+    sh:property [ sh:path specy:role ; sh:hasValue specy:API ] .
+
+specysh:SpiInterface a sh:NodeShape ;
+    sh:class specy:Interface ;
+    sh:property [ sh:path specy:role ; sh:hasValue specy:SPI ] .
+
+specysh:DomainType a sh:NodeShape ;
+    rdfs:comment "What a field, parameter or return type may name."@en ;
+    sh:message "Not a declared type: a field, parameter or return type names a primitive type, a value type, an entity or an enum of the model."@en ;
+    sh:or (
+        [ sh:class specy:PrimitiveType ]
+        [ sh:class specy:ValueType ]
+        [ sh:class specy:Entity ]
+        [ sh:class specy:Enum ]
+    ) .
+
+# =============================================================================
+# Convention — every element
+# =============================================================================
+
+specysh:ElementShape a sh:NodeShape ;
+    sh:targetClass specy:Element ;
+    sh:property [
+        sh:path specy:name ; sh:maxCount 1 ; sh:datatype xsd:string ;
+        sh:message "An element has at most one name."@en ] ;
+    sh:property [
+        sh:path specy:description ; sh:maxCount 1 ; sh:datatype xsd:string ;
+        sh:message "An element has at most one description."@en ] ;
+    sh:property [
+        sh:path specy:satisfies ; sh:datatype xsd:string ;
+        sh:pattern "^REQ-[A-Z][A-Z0-9]*(-[A-Z][A-Z0-9]*)*-[0-9]{3}$" ;
+        sh:message "A satisfies entry is a system requirement identifier such as REQ-ORD-001 (Requirement Traceability)."@en ] ;
+    sh:property [
+        sh:path specy:metadata ; sh:class specy:MetadataEntry ] .
+
+specysh:NamedElementShape a sh:NodeShape ;
+    rdfs:comment "Every concept of the reference carries a name; transitions, escalation chains and operations named by their label are the exceptions."@en ;
+    sh:targetClass specy:Organization, specy:Subdomain, specy:BoundedContext, specy:Module,
+        specy:Interface, specy:Command, specy:Query, specy:Reaction, specy:Event, specy:Entity,
+        specy:ValueType, specy:Enum, specy:StateMachine, specy:State, specy:DomainService,
+        specy:ApplicationService, specy:InfrastructureService, specy:DomainProperty,
+        specy:Reconciliation, specy:EscalationStep ;
+    sh:property [
+        sh:path specy:name ; sh:minCount 1 ;
+        sh:message "This element has no name (Convention: every concept carries a name)."@en ] .
+
+specysh:MetadataEntryShape a sh:NodeShape ;
+    sh:targetClass specy:MetadataEntry ;
+    sh:property [ sh:path specy:key ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path specy:value ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ] .
+
+specysh:PredicateShape a sh:NodeShape ;
+    sh:targetClass specy:Predicate, specy:DomainProperty ;
+    sh:property [
+        sh:path specy:expression ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+        sh:message "A predicate or property carries exactly one expression in the Specy language."@en ] .
+
+specysh:DefinitionContainerShape a sh:NodeShape ;
+    rdfs:comment "Definitions belong to a module (1..1); the grammar also lets them sit directly in a context."@en ;
+    sh:targetClass specy:Interface, specy:Command, specy:Query, specy:Reaction, specy:Event,
+        specy:Entity, specy:ValueType, specy:Enum, specy:DomainService,
+        specy:ApplicationService, specy:InfrastructureService, specy:Agreement ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:maxCount 1 ;
+        sh:or ( [ sh:class specy:Module ] [ sh:class specy:BoundedContext ] ) ;
+        sh:message "A definition belongs to exactly one module (or, when the grammar elides it, one bounded context)."@en ] ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:minCount 1 ;
+        sh:severity sh:Warning ;
+        sh:message "This definition has no enclosing module or context in the projected files (outer containers elided)."@en ] .
+
+# =============================================================================
+# Organization, subdomain, bounded context, context map
+# =============================================================================
+
+specysh:OrganizationShape a sh:NodeShape ;
+    sh:targetClass specy:Organization ;
+    sh:property [
+        sh:path [ sh:inversePath specy:belongsTo ] ;
+        sh:qualifiedValueShape [ sh:class specy:BoundedContext ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "An organization has at least one bounded context (Organization: 1..n has bounded contexts)."@en ] ;
+    sh:property [ sh:path specy:requirementsSource ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:maxCount 0 ;
+        sh:message "An organization is the top-level container: it belongs to nothing."@en ] .
+
+specysh:SubdomainShape a sh:NodeShape ;
+    sh:targetClass specy:Subdomain ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Organization ;
+        sh:message "A subdomain belongs to exactly one organization (Subdomain: 1..1 belongs to)."@en ] ;
+    sh:property [
+        sh:path specy:classification ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( specy:Core specy:Supporting specy:Generic ) ;
+        sh:message "A subdomain is classified core, supporting or generic."@en ] ;
+    sh:property [
+        sh:path specy:satisfies ; sh:maxCount 0 ;
+        sh:message "A subdomain has no satisfies list: requirements are satisfied by the solution-space elements that model it."@en ] .
+
+specysh:BoundedContextShape a sh:NodeShape ;
+    sh:targetClass specy:BoundedContext ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:maxCount 1 ; sh:class specy:Organization ;
+        sh:message "A bounded context belongs to exactly one organization (Bounded Context: 1..1 belongs to)."@en ] ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "This bounded context has no organization in the projected files (organization elided)."@en ] ;
+    sh:property [
+        sh:path specy:shortname ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [
+        sh:path specy:shortname ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "A bounded context has a shortname; without one its namespace falls back on its lowercased name, which a rename breaks."@en ] ;
+    sh:property [
+        sh:path specy:models ; sh:class specy:Subdomain ;
+        sh:message "A bounded context models subdomains."@en ] ;
+    sh:property [ sh:path specy:requirementsSource ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Context {$this} models {?sub}, which is not a subdomain declared by its own organization."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?sub WHERE {
+                $this specy:models ?sub ; specy:belongsTo ?org .
+                FILTER NOT EXISTS { ?sub specy:belongsTo ?org }
+            }""" ] .
+
+# sh:severity belongs to a shape, not to a SPARQL constraint: a warning-level
+# SPARQL rule is a shape of its own.
+specysh:ContextModelsSubdomainShape a sh:NodeShape ;
+    sh:targetClass specy:BoundedContext ;
+    sh:severity sh:Warning ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Context {$this} states no subdomain it models, although its organization declares subdomains (Bounded Context: \"a context that states none is reported\")."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this WHERE {
+                $this specy:belongsTo ?org .
+                FILTER EXISTS { ?s a specy:Subdomain ; specy:belongsTo ?org }
+                FILTER NOT EXISTS { $this specy:models ?any }
+            }""" ] .
+
+specysh:ContextRelationShape a sh:NodeShape ;
+    sh:targetClass specy:ContextRelation ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:BoundedContext ;
+        sh:message "A context map entry is written by exactly one bounded context."@en ] ;
+    sh:property [
+        sh:path specy:counterpart ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:BoundedContext ;
+        sh:message "A context map entry names exactly one declared bounded context as its counterpart."@en ] ;
+    sh:property [ sh:path specy:contextPosition ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:ContextPosition ] ;
+    sh:property [ sh:path specy:pattern ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:ContextMapPattern ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Pattern {?pattern} is not a pattern of the {?position} position (upstream: OHS; downstream: CS, Conformist, ACL; symmetric: SharedKernel, PublishedLanguage, Partnership, SeparateWays)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?position ?pattern WHERE {
+                $this specy:contextPosition ?position ; specy:pattern ?pattern .
+                FILTER NOT EXISTS {
+                    VALUES (?position ?pattern) {
+                        (specy:Upstream   specy:OpenHostService)
+                        (specy:Downstream specy:CustomerSupplier)
+                        (specy:Downstream specy:Conformist)
+                        (specy:Downstream specy:AntiCorruptionLayer)
+                        (specy:Symmetric  specy:SharedKernel)
+                        (specy:Symmetric  specy:PublishedLanguage)
+                        (specy:Symmetric  specy:Partnership)
+                        (specy:Symmetric  specy:SeparateWays)
+                    }
+                }
+            }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "A context map entry of {?ctx} names {?ctx} itself as its counterpart."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?ctx WHERE { $this specy:belongsTo ?ctx ; specy:counterpart ?ctx . }""" ] .
+
+# =============================================================================
+# Module, interface
+# =============================================================================
+
+specysh:ModuleShape a sh:NodeShape ;
+    sh:targetClass specy:Module ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:maxCount 1 ; sh:class specy:BoundedContext ;
+        sh:message "A module belongs to exactly one bounded context (Module: 1..1 belongs to)."@en ] ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "This module has no bounded context in the projected files (context elided)."@en ] ;
+    sh:property [
+        sh:path specy:exposes ; sh:node specysh:ApiInterface ;
+        sh:message "A module exposes API interfaces only; an SPI is something it depends on (`requires`)."@en ] ;
+    sh:property [
+        sh:path specy:dependsOn ;
+        sh:or ( [ sh:class specy:Module ] [ sh:node specysh:SpiInterface ] ) ;
+        sh:message "A module depends on SPI interfaces (`requires`) and on other modules (`depends on`)."@en ] .
+
+specysh:InterfaceShape a sh:NodeShape ;
+    sh:targetClass specy:Interface ;
+    sh:property [
+        sh:path specy:role ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( specy:API specy:SPI ) ;
+        sh:message "Every interface declares its role: api or spi (Interface: 1..1 plays)."@en ] ;
+    sh:property [
+        sh:path specy:exposes ; sh:class specy:Operation ;
+        sh:message "An interface exposes operations."@en ] ;
+    sh:property [
+        sh:path specy:describes ; sh:maxCount 1 ; sh:class specy:InfrastructureService ;
+        sh:message "An SPI describes exactly one infrastructure service or repository (Interface: 1..1 describes)."@en ] ;
+    sh:property [
+        sh:path specy:exposesFrom ;
+        sh:or ( [ sh:class specy:Entity ] [ sh:class specy:DomainService ] [ sh:class specy:ApplicationService ] ) ;
+        sh:message "An API exposes operations from entities, aggregates, domain services or application services."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Interface {$this} exposes no operation (Interface: 1..n exposes operations)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this WHERE {
+                FILTER NOT EXISTS { $this specy:exposes ?op }
+                FILTER NOT EXISTS { $this specy:exposesFrom ?artefact }
+            }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "SPI {$this} describes no infrastructure service or repository (Interface: SPI 1..1 describes)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this WHERE {
+                $this specy:role specy:SPI .
+                FILTER NOT EXISTS { $this specy:describes ?provider }
+            }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "{$this} is an API but {?clause}: `describes` belongs to an SPI, operation signatures to an SPI or an infrastructure service."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?clause WHERE {
+                $this specy:role specy:API .
+                { $this specy:describes ?p . BIND("describes a provider" AS ?clause) }
+                UNION
+                { ?sig specy:declaredBy $this . BIND("declares operation signatures" AS ?clause) }
+            }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "{$this} is an SPI but exposes {?op}, an operation of {?owner}: an SPI defines its own signatures, it does not select existing operations."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?op ?owner WHERE {
+                $this specy:role specy:SPI ; specy:exposes ?op .
+                ?op specy:ownedBy ?owner .
+            }""" ] .
+
+# =============================================================================
+# Behaviour — operation, command, query, reaction
+# =============================================================================
+
+specysh:OperationShape a sh:NodeShape ;
+    sh:targetClass specy:Operation ;
+    sh:property [
+        sh:path specy:ownedBy ; sh:maxCount 1 ;
+        sh:or ( [ sh:class specy:Entity ] [ sh:class specy:ValueType ] [ sh:class specy:DomainService ]
+                [ sh:class specy:ApplicationService ] [ sh:class specy:InfrastructureService ] ) ;
+        sh:message "An operation is owned by exactly one entity, aggregate, value type, domain, application or infrastructure service, or repository (Operation: 1..1 owned by)."@en ] ;
+    sh:property [ sh:path specy:declaredBy ; sh:maxCount 1 ; sh:class specy:Interface ] ;
+    sh:property [
+        sh:path specy:handles ; sh:maxCount 1 ; sh:class specy:Command ;
+        sh:message "An operation handles at most one command, and what it handles is a command (Operation: 0..1 handles)."@en ] ;
+    sh:property [
+        sh:path specy:emits ; sh:class specy:Event ;
+        sh:message "What an operation emits is a declared event."@en ] ;
+    sh:property [ sh:path specy:hasPrecondition ; sh:class specy:Precondition ] ;
+    sh:property [ sh:path specy:hasPostcondition ; sh:class specy:Postcondition ] ;
+    sh:property [ sh:path specy:hasParameter ; sh:class specy:Parameter ] ;
+    sh:property [ sh:path specy:safety ; sh:maxCount 1 ; sh:in ( specy:Safe specy:Unsafe ) ] ;
+    sh:property [ sh:path specy:idempotent ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path specy:label ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [
+        sh:path specy:returns ; sh:maxCount 1 ; sh:node specysh:DomainType ;
+        sh:message "An operation returns one declared type."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Operation {$this} has no owner (Operation: 1..1 owned by; only an interface's own signatures are declared rather than owned)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this WHERE {
+                FILTER NOT EXISTS { $this specy:ownedBy ?o }
+                FILTER NOT EXISTS { $this specy:declaredBy ?i }
+            }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Operation {$this} of the read-only entity {?entity} {?what}: a read-only entity admits safe operations only."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?entity ?what WHERE {
+                $this specy:ownedBy ?entity . ?entity a specy:ReadOnlyEntity .
+                { $this specy:safety specy:Unsafe . BIND("is declared unsafe" AS ?what) }
+                UNION { $this specy:handles ?c . BIND("handles a command" AS ?what) }
+                UNION { $this specy:emits ?e . BIND("emits an event" AS ?what) }
+            }""" ] .
+
+specysh:ParameterShape a sh:NodeShape ;
+    sh:targetClass specy:Parameter ;
+    sh:property [ sh:path specy:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path specy:position ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path specy:typeExpression ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [
+        sh:path specy:fieldType ; sh:maxCount 1 ; sh:node specysh:DomainType ;
+        sh:message "A parameter's type is a primitive type, a value type, an entity or an enum declared in the model."@en ] .
+
+specysh:CommandShape a sh:NodeShape ;
+    sh:targetClass specy:Command ;
+    sh:property [
+        sh:path [ sh:inversePath specy:handles ] ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A command is handled by exactly one operation (Command: 1..1 triggers; the target is the owner of that operation)."@en ] ;
+    sh:property [
+        sh:path specy:identity ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Field ;
+        sh:message "A command always includes an identifier field: the correlation id of its causality chain."@en ] ;
+    sh:property [ sh:path specy:hasField ; sh:class specy:Field ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Command {$this} is declared in {?declared} but handled by {?op}, an operation of {?owner} in {?expected} (Command: 1..1 belongs to the module of the operation that handles it)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?declared ?op ?owner ?expected WHERE {
+                $this specy:belongsTo ?declared .
+                ?op specy:handles $this ; specy:ownedBy ?owner .
+                ?owner specy:belongsTo ?expected .
+                FILTER (?declared != ?expected)
+            }""" ] .
+
+specysh:QueryShape a sh:NodeShape ;
+    sh:targetClass specy:Query ;
+    sh:property [
+        sh:path specy:readsFrom ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Repository ;
+        sh:message "A query reads from exactly one declared repository (Query: 1..1 reads from)."@en ] ;
+    sh:property [
+        sh:path specy:returns ; sh:minCount 1 ; sh:maxCount 1 ; sh:node specysh:DomainType ;
+        sh:message "A query returns one declared type."@en ] ;
+    sh:property [ sh:path specy:hasField ; sh:class specy:Field ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Query {$this} is declared in {?declared} but reads from {?repo} in {?expected} (Query: 1..1 belongs to the module of the repository it reads from)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?declared ?repo ?expected WHERE {
+                $this specy:belongsTo ?declared ; specy:readsFrom ?repo .
+                ?repo specy:belongsTo ?expected .
+                FILTER (?declared != ?expected)
+            }""" ] .
+
+specysh:ReactionShape a sh:NodeShape ;
+    sh:targetClass specy:Reaction ;
+    sh:property [
+        sh:path specy:triggeredBy ; sh:minCount 1 ; sh:class specy:Event ;
+        sh:message "A reaction is triggered by one or more declared events (Reaction: 1..n triggered by)."@en ] ;
+    sh:property [
+        sh:path specy:effects ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Command ;
+        sh:message "A reaction effects exactly one declared command (Reaction: 1..1 effects)."@en ] ;
+    sh:property [
+        sh:path specy:reactionGuard ; sh:maxCount 1 ; sh:class specy:Predicate ;
+        sh:message "A reaction has at most one guard (Reaction: 0..1 guarded by)."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Reaction {$this} of context {?reactionContext} is triggered by {?event}, an event of context {?eventContext}. An event of another bounded context reaches a reaction only as an external event that the reacting context declares (`external event … from {?eventContext}`), with a context map entry (DOMAIN-METAMODEL.md: External Event, Reaction)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?event ?reactionContext ?eventContext WHERE {
+                $this specy:triggeredBy ?event .
+                FILTER NOT EXISTS { ?event a specy:ExternalEvent }
+                $this specy:belongsTo+ ?reactionContext . ?reactionContext a specy:BoundedContext .
+                ?event specy:belongsTo+ ?eventContext . ?eventContext a specy:BoundedContext .
+                FILTER (?reactionContext != ?eventContext)
+            }""" ] .
+
+# =============================================================================
+# Events
+# =============================================================================
+
+specysh:EventShape a sh:NodeShape ;
+    sh:targetClass specy:Event ;
+    sh:property [
+        sh:path specy:about ; sh:maxCount 1 ; sh:class specy:Entity ;
+        sh:message "An event is about at most one declared entity."@en ] ;
+    sh:property [
+        sh:path specy:causedBy ; sh:maxCount 1 ;
+        sh:or ( [ sh:class specy:Command ] [ sh:class specy:Query ] ) ;
+        sh:message "An event is caused by at most one command or query (Event: 0..1 caused by)."@en ] ;
+    sh:property [ sh:path specy:hasField ; sh:class specy:Field ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Event {$this} is about {?entity} but carries no field referencing its identifier `{?idName}` (Event: an event related to an entity must always include a field that references the entity identifier)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?entity ?idName WHERE {
+                $this specy:about ?entity .
+                ?entity specy:identity/specy:name ?idName .
+                FILTER NOT EXISTS { $this specy:hasField/specy:name ?idName }
+                FILTER NOT EXISTS { $this specy:hasField/specy:refersTo ?entity }
+            }""" ] .
+
+specysh:InternalEventShape a sh:NodeShape ;
+    sh:targetClass specy:InternalEvent ;
+    sh:property [
+        sh:path [ sh:inversePath specy:emits ] ;
+        sh:minCount 1 ;
+        sh:message "No operation emits this internal event (Internal Event: 1..1 raised by an operation)."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:emits ] ;
+        sh:maxCount 1 ;
+        sh:message "This internal event is emitted by more than one operation (Internal Event: 1..1 raised by an operation)."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Internal event {$this} of context {?eventContext} is emitted by {?op}, an operation of context {?opContext}: an internal event is raised within its own bounded context."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?op ?eventContext ?opContext WHERE {
+                ?op specy:emits $this ; specy:ownedBy ?owner .
+                ?owner specy:belongsTo+ ?opContext . ?opContext a specy:BoundedContext .
+                $this specy:belongsTo+ ?eventContext . ?eventContext a specy:BoundedContext .
+                FILTER (?opContext != ?eventContext)
+            }""" ] .
+
+specysh:ErrorEventShape a sh:NodeShape ;
+    sh:targetClass specy:ErrorEvent ;
+    sh:property [
+        sh:path [ sh:inversePath specy:emits ] ;
+        sh:minCount 1 ;
+        sh:message "No operation emits this error event (Error Event: 1..1 raised by an operation)."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:emits ] ;
+        sh:maxCount 1 ;
+        sh:message "This error event is emitted by more than one operation (Error Event: 1..1 raised by an operation)."@en ] .
+
+specysh:ExternalEventShape a sh:NodeShape ;
+    sh:targetClass specy:ExternalEvent ;
+    sh:property [
+        sh:path specy:sourcedFrom ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:or ( [ sh:class specy:BoundedContext ] [ sh:datatype xsd:string ] ) ;
+        sh:message "An external event is sourced from exactly one upstream bounded context or external system (External Event: 1..1 sourced from)."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:emits ] ;
+        sh:maxCount 0 ;
+        sh:message "An external event originates upstream: no operation of this model emits it."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:triggeredBy ] ;
+        sh:minCount 1 ;
+        sh:message "An external event is declared only when this context reacts to it: no reaction is triggered by it. An upstream event consumed only to refresh a read model belongs to the projection adapter (External Event, Read-only Entity)."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "External event {$this} is sourced from {?ctx}, its own bounded context."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?ctx WHERE {
+                $this specy:sourcedFrom ?ctx ; specy:belongsTo+ ?ctx .
+            }""" ] .
+
+specysh:TemporalEventShape a sh:NodeShape ;
+    sh:targetClass specy:TemporalEvent ;
+    sh:property [
+        sh:path [ sh:inversePath specy:emits ] ;
+        sh:maxCount 0 ;
+        sh:message "A temporal event fires when its time condition is met: no operation emits it."@en ] ;
+    sh:property [
+        sh:path specy:firingGuard ; sh:maxCount 1 ; sh:class specy:Predicate ;
+        sh:message "A temporal event has at most one firing guard (Temporal Event: 0..1 guarded by)."@en ] .
+
+specysh:RelativeTemporalEventShape a sh:NodeShape ;
+    sh:targetClass specy:RelativeTemporalEvent ;
+    sh:property [
+        sh:path specy:references ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Event ;
+        sh:message "A relative temporal event references exactly one declared event: the one that starts the countdown."@en ] ;
+    sh:property [
+        sh:path specy:offsetBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+        sh:message "A relative temporal event has exactly one offset (Temporal Event: offset by, relative only)."@en ] ;
+    sh:property [ sh:path specy:schedule ; sh:maxCount 0 ] .
+
+specysh:AbsoluteTemporalEventShape a sh:NodeShape ;
+    sh:targetClass specy:AbsoluteTemporalEvent ;
+    sh:property [
+        sh:path specy:references ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Field ;
+        sh:message "An absolute temporal event references exactly one entity field holding the instant; this instant path resolves to no declared field."@en ] ;
+    sh:property [
+        sh:path ( specy:references specy:fieldType ) ; sh:in ( specy:DateTimeType ) ;
+        sh:severity sh:Warning ;
+        sh:message "The instant field of an absolute temporal event is of type datetime."@en ] ;
+    sh:property [ sh:path specy:offsetBy ; sh:maxCount 0 ] ;
+    sh:property [ sh:path specy:schedule ; sh:maxCount 0 ] .
+
+specysh:RecurringTemporalEventShape a sh:NodeShape ;
+    sh:targetClass specy:RecurringTemporalEvent ;
+    sh:property [
+        sh:path specy:schedule ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+        sh:message "A recurring temporal event has exactly one schedule expression."@en ] ;
+    sh:property [ sh:path specy:references ; sh:maxCount 0 ] ;
+    sh:property [ sh:path specy:offsetBy ; sh:maxCount 0 ] .
+
+# =============================================================================
+# Structure — entity, aggregate, read-only entity, repository, value, enum, field
+# =============================================================================
+
+specysh:EntityShape a sh:NodeShape ;
+    sh:targetClass specy:Entity ;
+    sh:property [
+        sh:path specy:identity ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Field ;
+        sh:message "An entity has exactly one identity."@en ] ;
+    sh:property [ sh:path specy:hasField ; sh:class specy:Field ] ;
+    sh:property [ sh:path specy:hasReference ; sh:class specy:EntityReference ] ;
+    sh:property [
+        sh:path specy:duplicateDetection ; sh:maxCount 1 ; sh:class specy:Predicate ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:derivedFrom ] ; sh:maxCount 1 ;
+        sh:message "An entity derives at most one repository (Entity: 0..1 derives)."@en ] .
+
+specysh:AggregateShape a sh:NodeShape ;
+    sh:targetClass specy:Aggregate ;
+    sh:property [
+        sh:path specy:contains ; sh:class specy:Entity ;
+        sh:message "An aggregate contains declared entities."@en ] ;
+    # Aggregate: 0..n contains. No lower bound: an aggregate without children is the cluster of its root alone.
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Aggregate {$this} lists itself among the entities it contains: an aggregate is its own root, and `entities { }` names the non-root children (an aggregate without any omits it)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this WHERE { $this specy:contains $this . }""" ] .
+
+specysh:ReadOnlyEntityShape a sh:NodeShape ;
+    sh:targetClass specy:ReadOnlyEntity ;
+    sh:property [
+        sh:path specy:sourcedFrom ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:or ( [ sh:class specy:BoundedContext ] [ sh:datatype xsd:string ] ) ;
+        sh:message "A read-only entity is sourced from exactly one upstream bounded context or external system (Read-only Entity: 1..1 sourced from)."@en ] ;
+    sh:property [
+        sh:path specy:syncedVia ; sh:maxCount 1 ;
+        sh:in ( specy:SynchronousQuery specy:AsynchronousProjection ) ] ;
+    sh:property [
+        sh:path specy:projectedBy ; sh:maxCount 1 ; sh:class specy:InfrastructureService ;
+        sh:message "A read-only entity is projected by at most one infrastructure service."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Read-only entity {$this} is projected by {?adapter} but is not synced via asynchronous-projection (Read-only Entity: projected by, asynchronous projection only)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?adapter WHERE {
+                $this specy:projectedBy ?adapter .
+                FILTER NOT EXISTS { $this specy:syncedVia specy:AsynchronousProjection }
+            }""" ] .
+
+specysh:RepositoryShape a sh:NodeShape ;
+    sh:targetClass specy:Repository ;
+    sh:property [
+        sh:path specy:derivedFrom ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Entity ;
+        sh:message "A repository is derived from exactly one declared entity or aggregate root (Repository: 1..1 derived from)."@en ] ;
+    sh:property [ sh:path specy:readOnly ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Repository {$this} is derived from {?child}, a non-root entity of aggregate {?aggregate}: only the aggregate root derives a repository."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?child ?aggregate WHERE {
+                $this specy:derivedFrom ?child .
+                ?aggregate specy:contains ?child . FILTER (?aggregate != ?child)
+            }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Repository {$this} is derived from the read-only entity {?entity} but is not declared read-only."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?entity WHERE {
+                $this specy:derivedFrom ?entity . ?entity a specy:ReadOnlyEntity .
+                FILTER NOT EXISTS { $this specy:readOnly true }
+            }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Read-only repository {$this} provides `{?opName}`: a read-only repository exposes getById, findByField and search, never store or remove."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?opName WHERE {
+                $this specy:readOnly true .
+                ?op specy:ownedBy $this ; specy:name ?opName .
+                FILTER (?opName IN ("store", "remove", "delete", "update", "save"))
+            }""" ] .
+
+specysh:ValueTypeShape a sh:NodeShape ;
+    sh:targetClass specy:ValueType ;
+    sh:property [ sh:path specy:hasField ; sh:class specy:Field ] .
+
+specysh:EnumShape a sh:NodeShape ;
+    sh:targetClass specy:Enum ;
+    sh:property [
+        sh:path [ sh:inversePath specy:belongsTo ] ;
+        sh:qualifiedValueShape [ sh:class specy:EnumValue ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "An enum holds at least one value (Enum: 1..n holds)."@en ] ;
+    sh:property [
+        sh:path specy:references ; sh:maxCount 1 ; sh:class specy:ValueType ;
+        sh:message "An enum references at most one declared value type (Enum: 0..1 references)."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Enum {$this} holds instances of {?vt}, which declares no `code` field (Enums: the value type must declare a code field)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?vt WHERE {
+                $this specy:references ?vt .
+                FILTER NOT EXISTS { ?vt specy:hasField/specy:code true }
+            }""" ] .
+
+specysh:EnumValueShape a sh:NodeShape ;
+    sh:targetClass specy:EnumValue ;
+    sh:property [ sh:path specy:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path specy:position ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path specy:value ; sh:maxCount 1 ; sh:nodeKind sh:Literal ] ;
+    sh:property [ sh:path specy:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Enum ] .
+
+specysh:FieldShape a sh:NodeShape ;
+    sh:targetClass specy:Field ;
+    sh:property [ sh:path specy:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path specy:typeExpression ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path specy:position ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [
+        sh:path specy:fieldType ; sh:maxCount 1 ; sh:node specysh:DomainType ;
+        sh:message "A field's type is a primitive type, a value type, an entity or an enum declared in the model."@en ] ;
+    sh:property [
+        sh:path specy:elementType ; sh:maxCount 1 ; sh:node specysh:DomainType ;
+        sh:message "A collection's element type is a primitive type, a value type, an entity or an enum declared in the model."@en ] ;
+    sh:property [
+        sh:path specy:valueType ; sh:maxCount 1 ; sh:node specysh:DomainType ;
+        sh:message "A map's value type is a primitive type, a value type, an entity or an enum declared in the model."@en ] ;
+    sh:property [ sh:path specy:collectionKind ; sh:maxCount 1 ; sh:class specy:CollectionKind ] ;
+    sh:property [ sh:path specy:required ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path specy:unique ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path specy:immutable ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path specy:ordered ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path specy:code ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path specy:min ; sh:maxCount 1 ; sh:datatype xsd:decimal ] ;
+    sh:property [ sh:path specy:max ; sh:maxCount 1 ; sh:datatype xsd:decimal ] ;
+    sh:property [ sh:path specy:minLength ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path specy:maxLength ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path specy:regex ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path specy:temporalConstraint ; sh:maxCount 1 ; sh:class specy:TemporalConstraint ] ;
+    sh:property [
+        sh:path specy:refersTo ; sh:maxCount 1 ; sh:class specy:Entity ;
+        sh:message "A field refers by key to at most one entity."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Field {$this}: min {?min} is greater than max {?max}."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?min ?max WHERE {
+                $this specy:min ?min ; specy:max ?max . FILTER (?min > ?max)
+            }""" ] .
+
+specysh:EntityReferenceShape a sh:NodeShape ;
+    sh:targetClass specy:EntityReference ;
+    sh:property [ sh:path specy:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [
+        sh:path specy:target ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Entity ;
+        sh:message "An entity reference points to exactly one declared entity (Entity: relates to)."@en ] ;
+    sh:property [ sh:path specy:cardinality ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path specy:minCardinality ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path specy:maxCardinality ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
+
+# =============================================================================
+# State machine, state, transition
+# =============================================================================
+
+specysh:StateMachineShape a sh:NodeShape ;
+    sh:targetClass specy:StateMachine ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Entity ;
+        sh:message "A state machine belongs to exactly one entity (State machine: 1..1 belongs to)."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:belongsTo ] ;
+        sh:qualifiedValueShape [ sh:class specy:State ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "A state machine has at least one state (State machine: 1..n has states)."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "State machine {$this} has no start transition (`[*] --> state`): one start state is required."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this WHERE {
+                FILTER NOT EXISTS {
+                    ?t a specy:Transition ; specy:belongsTo $this ; specy:to ?s .
+                    FILTER NOT EXISTS { ?t specy:from ?any }
+                }
+            }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "State machine {$this} has {?count} start states ({?states}): exactly one start state is allowed."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this (COUNT(DISTINCT ?s) AS ?count) (GROUP_CONCAT(DISTINCT STR(?name); separator=", ") AS ?states) WHERE {
+                ?t a specy:Transition ; specy:belongsTo $this ; specy:to ?s .
+                FILTER NOT EXISTS { ?t specy:from ?any }
+                OPTIONAL { ?s specy:name ?name }
+            }
+            GROUP BY $this
+            HAVING (COUNT(DISTINCT ?s) > 1)""" ] .
+
+specysh:StateShape a sh:NodeShape ;
+    sh:targetClass specy:State ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:StateMachine ;
+        sh:message "A state belongs to exactly one state machine."@en ] .
+
+specysh:TransitionShape a sh:NodeShape ;
+    sh:targetClass specy:Transition ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:StateMachine ;
+        sh:message "A transition belongs to exactly one state machine."@en ] ;
+    sh:property [
+        sh:path specy:from ; sh:maxCount 1 ; sh:class specy:State ;
+        sh:message "A transition leaves at most one declared state (none for the start transition)."@en ] ;
+    sh:property [
+        sh:path specy:to ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:State ;
+        sh:message "A transition enters exactly one declared state."@en ] ;
+    sh:property [
+        sh:path specy:triggeredBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Operation ;
+        sh:message "A transition is triggered by exactly one declared operation (State machine: each transition 1..1 triggered by an entity operation)."@en ] ;
+    sh:property [ sh:path specy:hasPrecondition ; sh:class specy:Precondition ] ;
+    sh:property [ sh:path specy:hasPostcondition ; sh:class specy:Postcondition ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Transition {$this} links state {?state}, which belongs to another state machine."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?state WHERE {
+                $this specy:belongsTo ?machine .
+                { $this specy:from ?state } UNION { $this specy:to ?state }
+                ?state specy:belongsTo ?other . FILTER (?other != ?machine)
+            }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Transition {$this} of {?entity} is triggered by {?op}, an operation of {?owner}: a transition is triggered by an operation of the machine's own entity."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?entity ?op ?owner WHERE {
+                $this specy:belongsTo/specy:belongsTo ?entity ; specy:triggeredBy ?op .
+                ?op specy:ownedBy ?owner . FILTER (?owner != ?entity)
+            }""" ] .
+
+# =============================================================================
+# Properties — invariant, precondition, postcondition, agreement
+# =============================================================================
+
+specysh:InvariantShape a sh:NodeShape ;
+    sh:targetClass specy:Invariant ;
+    sh:property [
+        sh:path specy:scopedTo ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:or ( [ sh:class specy:Entity ] [ sh:class specy:ValueType ] [ sh:class specy:State ] ) ;
+        sh:message "An invariant is scoped to exactly one entity, aggregate, value type or state (Invariant: 1..1 scoped to)."@en ] ;
+    sh:property [
+        sh:path specy:enforcement ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( specy:Rejection specy:Compensation specy:Alert ) ;
+        sh:message "Each invariant declares its enforcement strategy: rejection, compensation or alert."@en ] ;
+    sh:property [ sh:path specy:compensationCommand ; sh:maxCount 1 ; sh:class specy:Command ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Invariant {$this} is enforced by compensation but names no corrective command."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this WHERE {
+                $this specy:enforcement specy:Compensation .
+                FILTER NOT EXISTS { $this specy:compensationCommand ?c }
+            }""" ] .
+
+specysh:PreconditionShape a sh:NodeShape ;
+    sh:targetClass specy:Precondition ;
+    sh:property [
+        sh:path specy:violationReason ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+        sh:message "A precondition declares exactly one violation reason (Precondition: 1..1 declares)."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:hasPrecondition ] ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:or ( [ sh:class specy:Operation ] [ sh:class specy:Transition ] ) ;
+        sh:message "A precondition is scoped to exactly one operation or transition (Precondition: 1..1 scoped to)."@en ] .
+
+specysh:PostconditionShape a sh:NodeShape ;
+    sh:targetClass specy:Postcondition ;
+    sh:property [
+        sh:path specy:violationReason ; sh:maxCount 0 ;
+        sh:message "A postcondition has no violation reason: its failure is a defect, not a domain outcome."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:hasPostcondition ] ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:or ( [ sh:class specy:Operation ] [ sh:class specy:Transition ] ) ;
+        sh:message "A postcondition is scoped to exactly one operation or transition (Postcondition: 1..1 scoped to)."@en ] .
+
+specysh:CrossContextReadShape a sh:NodeShape ;
+    rdfs:comment "specy:reads is best effort (paths the projector could resolve), hence a warning."@en ;
+    sh:targetClass specy:Condition, specy:Invariant ;
+    sh:severity sh:Warning ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "{$this} (context {?own}) reads {?read}, which belongs to context {?other}. A condition is a predicate over its behaviour's arguments and its owner's state, an invariant over its boundary's state, and transactions never span two bounded contexts (Bounded Context; Condition; Invariant)."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT DISTINCT $this ?read ?own ?other WHERE {
+                $this (^specy:hasPrecondition|^specy:hasPostcondition|specy:scopedTo)/(specy:ownedBy|specy:belongsTo)+ ?own .
+                ?own a specy:BoundedContext .
+                $this specy:reads ?read .
+                ?read (^specy:hasField|^specy:identity|^specy:hasReference)?/specy:belongsTo+ ?other .
+                ?other a specy:BoundedContext .
+                FILTER (?own != ?other)
+            }""" ] .
+
+specysh:AgreementShape a sh:NodeShape ;
+    sh:targetClass specy:Agreement ;
+    sh:property [
+        sh:path specy:involves ; sh:minCount 2 ; sh:class specy:Aggregate ;
+        sh:message "An agreement involves two or more distinct declared aggregates (Agreement: 2..n involves)."@en ] ;
+    sh:property [
+        sh:path specy:maintainedBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Reconciliation ;
+        sh:message "An agreement is maintained by exactly one reconciliation (Agreement: 1..1 maintained by)."@en ] .
+
+# =============================================================================
+# Reconciliation, escalation
+# =============================================================================
+
+specysh:ReconciliationShape a sh:NodeShape ;
+    sh:targetClass specy:Reconciliation ;
+    sh:property [
+        sh:path [ sh:inversePath specy:maintainedBy ] ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A reconciliation maintains exactly one agreement (Reconciliation: 1..1 maintains)."@en ] ;
+    sh:property [
+        sh:path specy:listensTo ; sh:class specy:Event ;
+        sh:message "A reconciliation listens to declared events; this trigger is not an event."@en ] ;
+    sh:property [
+        sh:path specy:detection ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( specy:QueryDetection specy:EventSourcedDetection ) ] ;
+    sh:property [
+        sh:path specy:issues ; sh:minCount 1 ; sh:class specy:Command ;
+        sh:message "A reconciliation issues one or more declared compensating commands (Reconciliation: 1..n issues)."@en ] ;
+    sh:property [
+        sh:path specy:coordination ; sh:maxCount 1 ;
+        sh:in ( specy:Choreography specy:Orchestration ) ] ;
+    sh:xone (
+        [ sh:path specy:listensTo ; sh:minCount 1 ]
+        [ sh:path specy:schedule ; sh:minCount 1 ; sh:maxCount 1 ]
+    ) ;
+    sh:message "A reconciliation is triggered either by events or by one schedule, not both."@en .
+
+specysh:EscalationChainShape a sh:NodeShape ;
+    sh:targetClass specy:EscalationChain ;
+    sh:property [
+        sh:path specy:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Reconciliation ;
+        sh:message "An escalation chain belongs to exactly one reconciliation."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:belongsTo ] ;
+        sh:qualifiedValueShape [ sh:class specy:EscalationStep ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "An escalation chain has at least one step (1..n has escalation steps)."@en ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Escalation chain {$this} ends with step {?step}, whose action is not terminal: the final step is alert, suspend or manual intervention, never retry or alternative compensation."@en ;
+        sh:prefixes <https://specy.ai/ns/domain/shapes> ;
+        sh:select """
+            SELECT $this ?step WHERE {
+                ?step specy:belongsTo $this ; specy:position ?last ; specy:action ?action .
+                FILTER NOT EXISTS {
+                    ?other specy:belongsTo $this ; specy:position ?p . FILTER (?p > ?last)
+                }
+                FILTER NOT EXISTS { ?action a specy:AlertAction }
+                FILTER NOT EXISTS { ?action a specy:SuspendAction }
+                FILTER NOT EXISTS { ?action a specy:ManualInterventionAction }
+            }""" ] .
+
+specysh:EscalationStepShape a sh:NodeShape ;
+    sh:targetClass specy:EscalationStep ;
+    sh:property [ sh:path specy:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:EscalationChain ] ;
+    sh:property [ sh:path specy:position ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [
+        sh:path specy:when ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Predicate ;
+        sh:message "An escalation step has exactly one trigger condition."@en ] ;
+    sh:property [
+        sh:path specy:action ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:EscalationAction ;
+        sh:message "An escalation step has exactly one action."@en ] .
+
+specysh:RetryActionShape a sh:NodeShape ;
+    sh:targetClass specy:RetryAction ;
+    sh:property [
+        sh:path specy:maxAttempts ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ;
+        sh:message "A retry action states its maximum number of attempts (at least 1)."@en ] .
+
+specysh:AlternativeCompensationActionShape a sh:NodeShape ;
+    sh:targetClass specy:AlternativeCompensationAction ;
+    sh:property [
+        sh:path specy:issues ; sh:minCount 1 ; sh:class specy:Command ;
+        sh:message "An alternative compensation issues one or more declared commands."@en ] .
+
+specysh:MessageActionShape a sh:NodeShape ;
+    sh:targetClass specy:AlertAction, specy:ManualInterventionAction ;
+    sh:property [ sh:path specy:message ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+
+# =============================================================================
+# Services
+# =============================================================================
+
+specysh:DomainServiceShape a sh:NodeShape ;
+    sh:targetClass specy:DomainService ;
+    sh:property [
+        sh:path [ sh:inversePath specy:ownedBy ] ; sh:minCount 1 ;
+        sh:message "A domain service owns at least one operation (Domain Service: 1..n owns)."@en ] ;
+    sh:property [
+        sh:path specy:calls ; sh:class specy:InfrastructureService ;
+        sh:message "A domain service calls declared infrastructure services."@en ] .
+
+specysh:ApplicationServiceShape a sh:NodeShape ;
+    sh:targetClass specy:ApplicationService ;
+    sh:property [
+        sh:path [ sh:inversePath specy:ownedBy ] ; sh:minCount 1 ;
+        sh:message "An application service owns at least one operation (Application Service: 1..n owns)."@en ] ;
+    sh:property [
+        sh:path specy:exposedBy ; sh:maxCount 1 ; sh:node specysh:ApiInterface ;
+        sh:message "An application service is exposed by exactly one API interface (Application Service: 1..1 exposed by)."@en ] ;
+    sh:property [
+        sh:path specy:exposedBy ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "This application service names no API interface (`exposed-by`); the reference requires one (1..1), the grammar lets it be omitted."@en ] .
+
+specysh:InfrastructureServiceShape a sh:NodeShape ;
+    sh:targetClass specy:InfrastructureService ;
+    sh:property [
+        sh:path [ sh:inversePath specy:ownedBy ] ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "This infrastructure service or repository provides no operation (1..n owns / provides)."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:describes ] ; sh:maxCount 1 ;
+        sh:message "An infrastructure service or repository is described by exactly one SPI interface (1..1 described by)."@en ] ;
+    sh:property [
+        sh:path [ sh:inversePath specy:describes ] ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "No SPI interface describes this infrastructure service or repository; the reference requires one (1..1 described by), the grammar lets it be omitted."@en ] .

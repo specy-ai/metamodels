@@ -1,0 +1,95 @@
+// =============================================================================
+// A deliberately invalid domain model. It parses; each marked line breaks one
+// rule of DOMAIN-METAMODEL.md that only the SHACL shapes check, and
+// src/rdf/check.sh expects the explicit message of each one. Fictional company.
+// =============================================================================
+
+organization Brokenco :: "A fictional company whose model breaks the metamodel on purpose" {
+
+    context Sales (sales) {
+        module Orders {
+
+            command PlaceOrder {
+                identity commandId : uuid
+                fields { customerId : uuid }
+            }
+
+            // BREAKS Command: 1..1 triggers — no operation handles it.
+            command ArchiveOrder {
+                identity commandId : uuid
+                fields { orderId : uuid }
+            }
+
+            aggregate Order {
+                identity id : uuid
+                fields {
+                    status : string
+                    // BREAKS Field: Amount is declared nowhere.
+                    total : Amount
+                }
+                entities { OrderLine }
+                operations {
+                    "Place an order" on PlaceOrder {
+                        emits OrderPlaced { id = command.commandId }
+                    }
+                    // BREAKS Command: 1..1 triggers — a second handler of PlaceOrder,
+                    // and Internal Event: 1..1 raised by — a second emitter of OrderPlaced.
+                    "Place an order again" on PlaceOrder {
+                        emits OrderPlaced { id = command.commandId }
+                    }
+                }
+                states {
+                    machine Lifecycle {
+                        state draft
+                        state placed
+                        [*] --> draft on "Place an order"
+                        // BREAKS State machine: one start state.
+                        [*] --> placed on "Place an order again"
+                    }
+                }
+            }
+
+            entity OrderLine {
+                identity lineId : uuid
+                fields { sku : string }
+            }
+
+            event OrderPlaced { fields { id : uuid } }
+        }
+    }
+
+    context Shipping (ship) {
+        module Parcels {
+
+            command PrepareParcel {
+                identity commandId : uuid
+                fields { orderId : uuid }
+            }
+
+            aggregate Parcel {
+                identity id : uuid
+                fields { orderId : uuid }
+                entities { ParcelItem }
+                operations {
+                    "Prepare a parcel" on PrepareParcel {
+                        emits ParcelPrepared { id = command.commandId }
+                    }
+                }
+            }
+
+            entity ParcelItem {
+                identity itemId : uuid
+                fields { sku : string }
+            }
+
+            event ParcelPrepared { fields { id : uuid } }
+
+            // BREAKS External Event / Reaction: OrderPlaced is an internal event of
+            // Sales; Shipping declares no external event for it.
+            reaction PrepareOnOrderPlaced {
+                triggered-by OrderPlaced
+                effects PrepareParcel
+            }
+        }
+    }
+}

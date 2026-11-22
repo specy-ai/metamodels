@@ -1,0 +1,11 @@
+# The target of every command — derived, never stored (DOMAIN-METAMODEL.md,
+# Command: "the command's target is derived, not declared: it is the owner of
+# the operation that handles the command").
+PREFIX specy: <https://specy.ai/ns/domain#>
+
+SELECT ?command ?operation ?target ?kind WHERE {
+    ?operation specy:handles ?command ; specy:ownedBy ?target .
+    ?target a ?kind .
+    FILTER (STRSTARTS(STR(?kind), STR(specy:)))
+}
+ORDER BY ?command

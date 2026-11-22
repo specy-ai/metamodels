@@ -25,6 +25,7 @@ import * as path from 'node:path';
 import { PARSER_VERSION } from './version.js';
 import { FORMATS, LANGUAGES, codecFor, convert, detect, detectGeneration, formatDiagnostics, normalizeFormat, read, readGeneration, type Format, type Language } from '../formats/index.js';
 import { EXIT, runInstances } from './instances.js';
+import { runRdf } from './rdf.js';
 import { stringify as yamlStringify } from 'yaml';
 
 const program = new Command();
@@ -202,6 +203,23 @@ program
             console.error(`specy instances: ${(e as Error).stack ?? String(e)}`);
             process.exitCode = EXIT.unexpected;
         }
+    });
+
+program
+    .command('rdf')
+    .description('Project .domain files onto the Specy RDF vocabulary (src/rdf/specy.ttl): Turtle, TriG or JSON-LD, to validate with src/rdf/specy.shacl.ttl')
+    .argument('<files...>', 'One or more .domain files (DSL), projected as one model: names resolve across them')
+    .addOption(new Option('--format <format>', 'Output format (default: from the -o extension, else turtle)').choices(['turtle', 'trig', 'jsonld']))
+    .option('-o, --out <file>', 'Write to a file (.ttl, .trig, .jsonld) instead of stdout')
+    .option('--base <iri>', 'Base of the model IRIs (default https://specy.ai/m/)')
+    .option('--org <slug>', 'Organization segment for files that start below the organization')
+    .option('--context <key>', 'Context segment for files that start below a context')
+    .option('--inline-context', 'JSON-LD: embed the context instead of referencing https://specy.ai/ns/domain/context.jsonld')
+    .option('--coverage', 'List what of the AST reached no triple (exit 1 if anything), and what is kept as text only')
+    .option('--strict', 'Exit 1 on any projection warning (an unresolved name, an undeclared state)')
+    .addHelpText('after', '\nExit codes: 0 done, 1 a syntax error (nothing projected), an IRI collision, or --coverage / --strict findings, 2 usage.')
+    .action(async (files: string[], options: { format?: string; out?: string; base?: string; org?: string; context?: string; inlineContext?: boolean; coverage?: boolean; strict?: boolean }) => {
+        process.exitCode = await runRdf(files, options);
     });
 
 /** A generation between JSON and YAML; it has no DSL or Markdown form. */

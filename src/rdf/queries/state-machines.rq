@@ -1,0 +1,14 @@
+# State machines: the derived start state (the target of the from-less `[*]`
+# transitions) and every transition with the operation that triggers it.
+PREFIX specy: <https://specy.ai/ns/domain#>
+
+SELECT ?entity ?machine ?from ?to ?operation ?label ?preconditions WHERE {
+    ?machine a specy:StateMachine ; specy:belongsTo ?entity .
+    ?t a specy:Transition ; specy:belongsTo ?machine ; specy:to ?toState ; specy:triggeredBy ?operation .
+    ?toState specy:name ?to .
+    OPTIONAL { ?t specy:from/specy:name ?fromName }
+    BIND (COALESCE(?fromName, "[*] (start)") AS ?from)
+    OPTIONAL { ?operation specy:label ?label }
+    { SELECT ?t (COUNT(?pre) AS ?preconditions) WHERE { ?t a specy:Transition . OPTIONAL { ?t specy:hasPrecondition ?pre } } GROUP BY ?t }
+}
+ORDER BY ?entity ?machine ?from ?to

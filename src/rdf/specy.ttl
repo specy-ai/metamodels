@@ -1,0 +1,958 @@
+# =============================================================================
+# Specy domain metamodel — vocabulary (M2)
+#
+# One class per concept of src/metamodels/DOMAIN-METAMODEL.md, one property per
+# relation, named after the reference's own terms. Written by hand, once.
+#
+# A domain model (M1) is a set of INSTANCES of these classes, generated from the
+# `.domain` files by `specy rdf`; the `.domain` files stay the source of truth.
+#
+# Rules of this file (see DESIGN.md):
+#   - RDFS + a little OWL 2 (classes, property kinds, closed enumerations).
+#   - No rdfs:domain / rdfs:range on shared properties: constraints live in
+#     specy.shacl.ttl, validated in a closed world.
+#   - One stored direction per relation. The reference's name for the other
+#     direction is recorded as specy:inverseReferenceTerm, never asserted.
+#   - Ordered members carry specy:position; no rdf:List in instance data.
+# =============================================================================
+
+@prefix specy:   <https://specy.ai/ns/domain#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<https://specy.ai/ns/domain>
+    a owl:Ontology ;
+    owl:versionIRI <https://specy.ai/ns/domain/1> ;
+    owl:versionInfo "1.0.0" ;
+    dcterms:title "Specy domain metamodel"@en ;
+    dcterms:description "The Specy Domain-Driven Design metamodel as an RDF vocabulary. Domain models are projected onto it as instances; behaviour (commands, operations, events, reactions, state machines, transitions, conditions, invariants, agreements, reconciliations) is made of typed, linked nodes."@en ;
+    dcterms:source <https://specy.ai/reference/domain/metamodel/> ;
+    dcterms:license <https://opensource.org/licenses/MIT> ;
+    rdfs:seeAlso <https://specy.ai/ns/domain/shapes> .
+
+# -----------------------------------------------------------------------------
+# Annotation properties of this vocabulary
+# -----------------------------------------------------------------------------
+
+specy:referenceTerm a owl:AnnotationProperty ;
+    rdfs:label "reference term"@en ;
+    rdfs:comment "The wording DOMAIN-METAMODEL.md uses for this relation, in the stored direction."@en .
+
+specy:inverseReferenceTerm a owl:AnnotationProperty ;
+    rdfs:label "inverse reference term"@en ;
+    rdfs:comment "The wording DOMAIN-METAMODEL.md uses for the opposite direction of this relation. That direction is derived (SHACL sh:inversePath, SPARQL ^path) and never asserted."@en .
+
+# =============================================================================
+# CLASSES
+# =============================================================================
+
+# ---- Convention --------------------------------------------------------------
+
+specy:Element a owl:Class ;
+    rdfs:label "Element"@en ;
+    rdfs:comment "Any concept of a domain model. Every element carries a name, a description, a metadata map and a satisfies list (Convention)."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#convention> .
+
+specy:MetadataEntry a owl:Class ;
+    rdfs:label "Metadata entry"@en ;
+    rdfs:comment "One key/value pair of an element's metadata map (`meta { key = value }`)."@en .
+
+specy:Predicate a owl:Class ;
+    rdfs:label "Predicate"@en ;
+    rdfs:comment "A predicate expression in the Specy expression language, kept as text (specy:expression) and linked to what it reads (specy:reads). Used for the guards, duplicate detection and escalation conditions, which the reference treats as expressions rather than named properties."@en .
+
+# ---- Organization, subdomain, bounded context ---------------------------------
+
+specy:Organization a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Organization"@en ;
+    rdfs:comment "Top-level container: groups bounded contexts and declares the subdomains they model."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#organization> .
+
+specy:Subdomain a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Subdomain"@en ;
+    rdfs:comment "A part of the business (problem space), classified core, supporting or generic. Has no satisfies list."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#subdomain> .
+
+specy:BoundedContext a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Bounded Context"@en ;
+    rdfs:comment "A boundary within which a model and its language are consistent. Transactions never span two bounded contexts."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#bounded-context> .
+
+specy:ContextRelation a owl:Class ;
+    rdfs:label "Context relation"@en ;
+    rdfs:comment "One entry of a context map, written by a context about itself: its own position (upstream, downstream, symmetric) and its own pattern towards a counterpart context."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#context-map-patterns> .
+
+# ---- Module, interface ----------------------------------------------------------
+
+specy:Module a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Module"@en ;
+    rdfs:comment "A unit of decomposition inside a bounded context; exposes API interfaces, depends on SPI interfaces and other modules."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#module> .
+
+specy:Interface a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Interface"@en ;
+    rdfs:comment "A port: a named contract of operation signatures. Plays the API role (selects existing operations) or the SPI role (defines what the domain needs)."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#interface> .
+
+# ---- Behaviour ------------------------------------------------------------------
+
+specy:Operation a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Operation"@en ;
+    rdfs:comment "A named unit of behaviour with typed arguments and one typed output; owned by exactly one artefact; may handle one command, emit events and carry preconditions and postconditions."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#operation> .
+
+specy:Parameter a owl:Class ;
+    rdfs:label "Parameter"@en ;
+    rdfs:comment "A typed input argument of an operation or of a parameterised invariant; ordered by specy:position."@en .
+
+specy:Command a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Command"@en ;
+    rdfs:comment "An inbound message expressing an intention to change domain state; carries an identifier; handled by exactly one operation. Its target is derived (the owner of that operation), never stored."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#command> .
+
+specy:Query a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Query"@en ;
+    rdfs:comment "An inbound message requesting current state; safe and idempotent; reads from a repository."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#query> .
+
+specy:Reaction a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Reaction"@en ;
+    rdfs:comment "The only way an event causes a command: triggered by one or more events, optionally guarded, effects exactly one command."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#reaction> .
+
+# ---- Events -----------------------------------------------------------------
+
+specy:Event a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Event"@en ;
+    rdfs:comment "A recorded, append-only fact. What raises it depends on its subtype."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#event> .
+
+specy:InternalEvent a owl:Class ;
+    rdfs:subClassOf specy:Event ;
+    rdfs:label "Internal Event"@en ;
+    rdfs:comment "An event raised within the bounded context by an operation (`event`)."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#internal-event> .
+
+specy:ExternalEvent a owl:Class ;
+    rdfs:subClassOf specy:Event ;
+    rdfs:label "External Event"@en ;
+    rdfs:comment "An event originating from an upstream bounded context or external system, declared by the context that reacts to it with domain behaviour (`external event`)."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#external-event> .
+
+specy:ErrorEvent a owl:Class ;
+    rdfs:subClassOf specy:Event ;
+    rdfs:label "Error Event"@en ;
+    rdfs:comment "An error raised by an operation (`error event`)."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#error-event> .
+
+specy:TemporalEvent a owl:Class ;
+    rdfs:subClassOf specy:Event ;
+    rdfs:label "Temporal Event"@en ;
+    rdfs:comment "A domain fact caused by the passage of time, anchored to a domain reference; a firing guard can suppress it."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#temporal-event> .
+
+specy:RelativeTemporalEvent a owl:Class ;
+    rdfs:subClassOf specy:TemporalEvent ;
+    rdfs:label "Relative temporal event"@en ;
+    rdfs:comment "Fires after an offset elapses from a reference event."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#relative-temporal-event> .
+
+specy:AbsoluteTemporalEvent a owl:Class ;
+    rdfs:subClassOf specy:TemporalEvent ;
+    rdfs:label "Absolute temporal event"@en ;
+    rdfs:comment "Fires at the instant held by an entity field."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#absolute-temporal-event> .
+
+specy:RecurringTemporalEvent a owl:Class ;
+    rdfs:subClassOf specy:TemporalEvent ;
+    rdfs:label "Recurring temporal event"@en ;
+    rdfs:comment "Fires on each occurrence of a schedule expression."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#recurring-temporal-event> .
+
+# ---- Structure -----------------------------------------------------------------
+
+specy:Entity a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Entity"@en ;
+    rdfs:comment "A domain concept with a fixed identity and a lifecycle; holds fields, owns operations, may have state machines."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#entity> .
+
+specy:ReadOnlyEntity a owl:Class ;
+    rdfs:subClassOf specy:Entity ;
+    rdfs:label "Read-only Entity"@en ;
+    rdfs:comment "Master data: an entity whose state is owned by another bounded context or an external system; only safe operations."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#read-only-entity-master-data> .
+
+specy:Aggregate a owl:Class ;
+    rdfs:subClassOf specy:Entity ;
+    rdfs:label "Aggregate"@en ;
+    rdfs:comment "A cluster of entities whose root is the aggregate itself; all entity rules apply to it."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#aggregate> .
+
+specy:Field a owl:Class ;
+    rdfs:label "Field"@en ;
+    rdfs:comment "A typed field of an entity, value type, command, query or event, with its constraints as data. The identity of an entity or command is a field too, linked by specy:identity."@en .
+
+specy:EntityReference a owl:Class ;
+    rdfs:label "Entity reference"@en ;
+    rdfs:comment "A named, cardinality-bearing reference from an entity to another entity (`references { name : Target 1..n }`): the reference's \"relates to\" relation, reified to keep its name and cardinality."@en .
+
+specy:ValueType a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Value Type"@en ;
+    rdfs:comment "An immutable concept defined by its attributes; may compose other values and own operations returning new values."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#value-type> .
+
+specy:Enum a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Enum"@en ;
+    rdfs:comment "A closed, named set of values, primitive or instances of a value type."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#enums-referential> .
+
+specy:EnumValue a owl:Class ;
+    rdfs:label "Enum value"@en ;
+    rdfs:comment "One member of an enum; ordered by specy:position."@en .
+
+specy:PrimitiveType a owl:Class ;
+    rdfs:label "Primitive type"@en ;
+    rdfs:comment "A built-in field type of the Specy DSL; one individual per keyword."@en .
+
+# ---- State machine ------------------------------------------------------------
+
+specy:StateMachine a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "State machine"@en ;
+    rdfs:comment "Structures the lifecycle of an entity through states and transitions; one start state, zero or more final states."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#state-machine> .
+
+specy:State a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "State"@en ;
+    rdfs:comment "A state of a state machine; carries its own invariants."@en .
+
+specy:FinalState a owl:Class ;
+    rdfs:subClassOf specy:State ;
+    rdfs:label "Final state"@en ;
+    rdfs:comment "A state declared `final`."@en .
+
+specy:Transition a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Transition"@en ;
+    rdfs:comment "A transition of a state machine, a node of its own: from a state (absent for the start transition `[*]`), to a state, triggered by an operation of the machine's entity, with its own preconditions and postconditions."@en .
+
+# ---- Services, repository --------------------------------------------------------
+
+specy:DomainService a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Domain Service"@en ;
+    rdfs:comment "Operations spanning several entities or aggregates, where single ownership would be arbitrary."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#domain-service> .
+
+specy:ApplicationService a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Application Service"@en ;
+    rdfs:comment "An orchestrator of use cases, exposed through an API interface; no domain logic."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#application-service> .
+
+specy:InfrastructureService a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Infrastructure Service"@en ;
+    rdfs:comment "An adapter exposing an external capability in the domain's language, described by an SPI interface."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#infrastructure-service> .
+
+specy:Repository a owl:Class ;
+    rdfs:subClassOf specy:InfrastructureService ;
+    rdfs:label "Repository"@en ;
+    rdfs:comment "The collection-like persistence port derived from an entity or aggregate root; a kind of infrastructure service."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#repository> .
+
+# ---- Properties: invariant, condition, agreement ----------------------------------
+# Named DomainProperty, not Property, so that it is never read as rdf:Property.
+
+specy:DomainProperty a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Property"@en ;
+    rdfs:comment "A named predicate in the ubiquitous language that constrains behaviour, separated from its enforcement: invariant, condition or agreement."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#property---invariant-condition--agreement> .
+
+specy:Invariant a owl:Class ;
+    rdfs:subClassOf specy:DomainProperty ;
+    rdfs:label "Invariant"@en ;
+    rdfs:comment "A safety property P(state) scoped to an entity, aggregate, value type or state, with a declared enforcement strategy."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#invariant> .
+
+specy:Condition a owl:Class ;
+    rdfs:subClassOf specy:DomainProperty ;
+    rdfs:label "Condition"@en ;
+    rdfs:comment "A property scoped to a behaviour: an operation or a state machine transition."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#condition-precondition-and-postcondition> .
+
+specy:Precondition a owl:Class ;
+    rdfs:subClassOf specy:Condition ;
+    rdfs:label "Precondition"@en ;
+    rdfs:comment "P(state_before, arguments); enforcement is always rejection, with a declared violation reason."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#precondition> .
+
+specy:Postcondition a owl:Class ;
+    rdfs:subClassOf specy:Condition ;
+    rdfs:label "Postcondition"@en ;
+    rdfs:comment "P(state_before, state_after, arguments); no violation reason, no enforcement: a failure is a defect."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#postcondition> .
+
+specy:Agreement a owl:Class ;
+    rdfs:subClassOf specy:DomainProperty ;
+    rdfs:label "Agreement"@en ;
+    rdfs:comment "A property spanning two or more aggregates, maintained by a reconciliation rather than enforced atomically."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#agreement> .
+
+specy:Reconciliation a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Reconciliation"@en ;
+    rdfs:comment "Detects violations of one agreement and issues compensating commands; event- or schedule-triggered."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#reconciliation> .
+
+specy:EscalationChain a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Escalation chain"@en ;
+    rdfs:comment "An ordered sequence of steps a reconciliation follows when compensation fails; must terminate."@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#escalation-chain> .
+
+specy:EscalationStep a owl:Class ;
+    rdfs:subClassOf specy:Element ;
+    rdfs:label "Escalation step"@en ;
+    rdfs:comment "A step of an escalation chain: a trigger condition and an action; ordered by specy:position."@en .
+
+specy:EscalationAction a owl:Class ;
+    rdfs:label "Escalation action"@en ;
+    rdfs:comment "What an escalation step does."@en .
+
+specy:RetryAction a owl:Class ;
+    rdfs:subClassOf specy:EscalationAction ;
+    rdfs:label "Retry"@en ;
+    rdfs:comment "Re-execute the original compensation, up to specy:maxAttempts."@en .
+
+specy:AlternativeCompensationAction a owl:Class ;
+    rdfs:subClassOf specy:EscalationAction ;
+    rdfs:label "Alternative compensation"@en ;
+    rdfs:comment "Issue a different set of commands (`compensate { … }`)."@en .
+
+specy:AlertAction a owl:Class ;
+    rdfs:subClassOf specy:EscalationAction ;
+    rdfs:label "Alert"@en ;
+    rdfs:comment "Notify a role or monitoring system without halting. Terminal."@en .
+
+specy:SuspendAction a owl:Class ;
+    rdfs:subClassOf specy:EscalationAction ;
+    rdfs:label "Suspend"@en ;
+    rdfs:comment "Freeze state changes on the agreement's participants until resolved. Terminal."@en .
+
+specy:ManualInterventionAction a owl:Class ;
+    rdfs:subClassOf specy:EscalationAction ;
+    rdfs:label "Manual intervention"@en ;
+    rdfs:comment "Create a structured work item for human resolution. Terminal."@en .
+
+# =============================================================================
+# CLOSED ENUMERATIONS
+# =============================================================================
+
+specy:SubdomainClassification a owl:Class ;
+    rdfs:label "Subdomain classification"@en ;
+    owl:oneOf ( specy:Core specy:Supporting specy:Generic ) .
+specy:Core       a owl:NamedIndividual, specy:SubdomainClassification ; rdfs:label "core"@en .
+specy:Supporting a owl:NamedIndividual, specy:SubdomainClassification ; rdfs:label "supporting"@en .
+specy:Generic    a owl:NamedIndividual, specy:SubdomainClassification ; rdfs:label "generic"@en .
+
+specy:ContextPosition a owl:Class ;
+    rdfs:label "Context position"@en ;
+    owl:oneOf ( specy:Upstream specy:Downstream specy:Symmetric ) .
+specy:Upstream   a owl:NamedIndividual, specy:ContextPosition ; rdfs:label "upstream"@en .
+specy:Downstream a owl:NamedIndividual, specy:ContextPosition ; rdfs:label "downstream"@en .
+specy:Symmetric  a owl:NamedIndividual, specy:ContextPosition ; rdfs:label "symmetric"@en .
+
+specy:ContextMapPattern a owl:Class ;
+    rdfs:label "Context map pattern"@en ;
+    owl:oneOf ( specy:OpenHostService specy:CustomerSupplier specy:Conformist specy:AntiCorruptionLayer
+                specy:SharedKernel specy:PublishedLanguage specy:Partnership specy:SeparateWays ) .
+specy:OpenHostService     a owl:NamedIndividual, specy:ContextMapPattern ; rdfs:label "OHS"@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#open-host-service-ohs> .
+specy:CustomerSupplier    a owl:NamedIndividual, specy:ContextMapPattern ; rdfs:label "CS"@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#customer--supplier-cs> .
+specy:Conformist          a owl:NamedIndividual, specy:ContextMapPattern ; rdfs:label "Conformist"@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#conformist-conf> .
+specy:AntiCorruptionLayer a owl:NamedIndividual, specy:ContextMapPattern ; rdfs:label "ACL"@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#anti-corruption-layer-acl> .
+specy:SharedKernel        a owl:NamedIndividual, specy:ContextMapPattern ; rdfs:label "SharedKernel"@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#shared-kernel-sk> .
+specy:PublishedLanguage   a owl:NamedIndividual, specy:ContextMapPattern ; rdfs:label "PublishedLanguage"@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#published-language-pl> .
+specy:Partnership         a owl:NamedIndividual, specy:ContextMapPattern ; rdfs:label "Partnership"@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#partnership-p> .
+specy:SeparateWays        a owl:NamedIndividual, specy:ContextMapPattern ; rdfs:label "SeparateWays"@en ;
+    rdfs:seeAlso <https://specy.ai/reference/domain/metamodel/#separate-ways> .
+
+specy:InterfaceRole a owl:Class ;
+    rdfs:label "Interface role"@en ;
+    owl:oneOf ( specy:API specy:SPI ) .
+specy:API a owl:NamedIndividual, specy:InterfaceRole ; rdfs:label "api"@en ;
+    rdfs:comment "Driving port (inbound): selects operations already owned by artefacts of the module."@en .
+specy:SPI a owl:NamedIndividual, specy:InterfaceRole ; rdfs:label "spi"@en ;
+    rdfs:comment "Driven port (outbound): defines what the domain needs; fulfilled by an infrastructure service or repository."@en .
+
+specy:Safety a owl:Class ;
+    rdfs:label "Safety"@en ;
+    owl:oneOf ( specy:Safe specy:Unsafe ) .
+specy:Safe   a owl:NamedIndividual, specy:Safety ; rdfs:label "safe"@en ; rdfs:comment "No mutation, read-only."@en .
+specy:Unsafe a owl:NamedIndividual, specy:Safety ; rdfs:label "unsafe"@en ; rdfs:comment "Mutates domain state."@en .
+
+specy:SyncPattern a owl:Class ;
+    rdfs:label "Sync pattern"@en ;
+    owl:oneOf ( specy:SynchronousQuery specy:AsynchronousProjection ) .
+specy:SynchronousQuery       a owl:NamedIndividual, specy:SyncPattern ; rdfs:label "synchronous-query"@en .
+specy:AsynchronousProjection a owl:NamedIndividual, specy:SyncPattern ; rdfs:label "asynchronous-projection"@en .
+
+specy:EnforcementStrategy a owl:Class ;
+    rdfs:label "Enforcement strategy"@en ;
+    owl:oneOf ( specy:Rejection specy:Compensation specy:Alert ) .
+specy:Rejection    a owl:NamedIndividual, specy:EnforcementStrategy ; rdfs:label "rejection"@en .
+specy:Compensation a owl:NamedIndividual, specy:EnforcementStrategy ; rdfs:label "compensation"@en .
+specy:Alert        a owl:NamedIndividual, specy:EnforcementStrategy ; rdfs:label "alert"@en .
+
+specy:DetectionStrategy a owl:Class ;
+    rdfs:label "Detection strategy"@en ;
+    owl:oneOf ( specy:QueryDetection specy:EventSourcedDetection ) .
+specy:QueryDetection        a owl:NamedIndividual, specy:DetectionStrategy ; rdfs:label "query"@en .
+specy:EventSourcedDetection a owl:NamedIndividual, specy:DetectionStrategy ; rdfs:label "event-sourced"@en .
+
+specy:CoordinationStyle a owl:Class ;
+    rdfs:label "Coordination style"@en ;
+    owl:oneOf ( specy:Choreography specy:Orchestration ) .
+specy:Choreography  a owl:NamedIndividual, specy:CoordinationStyle ; rdfs:label "choreography"@en .
+specy:Orchestration a owl:NamedIndividual, specy:CoordinationStyle ; rdfs:label "orchestration"@en .
+
+specy:CollectionKind a owl:Class ;
+    rdfs:label "Collection kind"@en ;
+    owl:oneOf ( specy:ListCollection specy:SetCollection specy:MapCollection ) .
+specy:ListCollection a owl:NamedIndividual, specy:CollectionKind ; rdfs:label "list"@en .
+specy:SetCollection  a owl:NamedIndividual, specy:CollectionKind ; rdfs:label "set"@en .
+specy:MapCollection  a owl:NamedIndividual, specy:CollectionKind ; rdfs:label "map"@en .
+
+specy:TemporalConstraint a owl:Class ;
+    rdfs:label "Temporal constraint"@en ;
+    owl:oneOf ( specy:Past specy:Future specy:PastOrPresent specy:FutureOrPresent ) .
+specy:Past            a owl:NamedIndividual, specy:TemporalConstraint ; rdfs:label "past"@en .
+specy:Future          a owl:NamedIndividual, specy:TemporalConstraint ; rdfs:label "future"@en .
+specy:PastOrPresent   a owl:NamedIndividual, specy:TemporalConstraint ; rdfs:label "pastOrPresent"@en .
+specy:FutureOrPresent a owl:NamedIndividual, specy:TemporalConstraint ; rdfs:label "futureOrPresent"@en .
+
+# One individual per type keyword of the DSL (`int` and `integer` stay distinct:
+# the projection does not decide that two spellings mean the same).
+specy:StringType   a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "string" .
+specy:IntType      a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "int" .
+specy:IntegerType  a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "integer" .
+specy:LongType     a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "long" .
+specy:DecimalType  a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "decimal" .
+specy:BooleanType  a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "boolean" .
+specy:DateType     a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "date" .
+specy:DateTimeType a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "datetime" .
+specy:TimeType     a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "time" .
+specy:DurationType a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "duration" .
+specy:UuidType     a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "uuid" .
+specy:VoidType     a owl:NamedIndividual, specy:PrimitiveType ; specy:keyword "void" .
+
+# =============================================================================
+# PROPERTIES — convention (every element)
+# =============================================================================
+
+specy:name a owl:DatatypeProperty ;
+    rdfs:subPropertyOf rdfs:label ;
+    rdfs:label "name"@en ;
+    rdfs:comment "The element's name exactly as written in the DSL."@en .
+
+specy:label a owl:DatatypeProperty ;
+    rdfs:subPropertyOf rdfs:label ;
+    rdfs:label "label"@en ;
+    rdfs:comment "The business-language label of a command-triggered operation (`\"Label\" on Command`)."@en .
+
+specy:description a owl:DatatypeProperty ;
+    rdfs:subPropertyOf rdfs:comment ;
+    rdfs:label "description"@en ;
+    rdfs:comment "The element's description (`:: \"…\"`)."@en .
+
+specy:satisfies a owl:DatatypeProperty ;
+    rdfs:label "satisfies"@en ;
+    specy:referenceTerm "satisfies" ;
+    rdfs:comment "A system requirement identifier this element realizes. A string match, no structural link (Requirement Traceability)."@en .
+
+specy:requirementsSource a owl:DatatypeProperty ;
+    rdfs:label "requirements source"@en ;
+    specy:referenceTerm "requirements-source" ;
+    rdfs:comment "Relative path of the requirements file the satisfies identifiers refer to."@en .
+
+specy:metadata a owl:ObjectProperty ;
+    rdfs:label "metadata"@en ;
+    rdfs:comment "An entry of the element's metadata map."@en .
+
+specy:key   a owl:DatatypeProperty ; rdfs:label "key"@en .
+specy:value a owl:DatatypeProperty ; rdfs:label "value"@en ;
+    rdfs:comment "The literal value of a metadata entry or an enum value (`= literal`)."@en .
+
+specy:note a owl:DatatypeProperty ;
+    rdfs:label "note"@en ;
+    rdfs:comment "A `// NOTE:` comment written right above the element in the DSL."@en .
+
+specy:unclear a owl:DatatypeProperty ;
+    rdfs:label "unclear"@en ;
+    rdfs:comment "A `// UNCLEAR:` comment written right above the element: a condition the grammar cannot express."@en .
+
+specy:sourceReference a owl:DatatypeProperty ;
+    rdfs:label "source reference"@en ;
+    rdfs:comment "A `// source:` comment written right above the element: the artefact it was derived from."@en .
+
+specy:comment a owl:DatatypeProperty ;
+    rdfs:subPropertyOf rdfs:comment ;
+    rdfs:label "comment"@en ;
+    rdfs:comment "Any other `//` comment of the DSL, attached to the element it sits above or inside (comments inside an operation body or an expression stay in specy:body / specy:expression)."@en .
+
+specy:position a owl:DatatypeProperty ;
+    rdfs:label "position"@en ;
+    rdfs:comment "The 0-based order of a member among its siblings (fields, parameters, enum values, escalation steps), where the order is meaningful."@en .
+
+# =============================================================================
+# PROPERTIES — containment and context map
+# =============================================================================
+
+specy:belongsTo a owl:ObjectProperty ;
+    rdfs:label "belongs to"@en ;
+    specy:referenceTerm "belongs to" ;
+    specy:inverseReferenceTerm "has" ;
+    rdfs:comment "Containment, child to parent: a context to its organization, a module to its context, a definition to its module (or context), a state machine to its entity, a state or transition to its machine, an escalation chain to its reconciliation, a step to its chain, an enum value to its enum, a context relation to the context that declares it."@en .
+
+specy:shortname a owl:DatatypeProperty ;
+    rdfs:label "shortname"@en ;
+    rdfs:comment "The bounded context's shortname; also the key of its namespace in the IRI scheme."@en .
+
+specy:models a owl:ObjectProperty ;
+    rdfs:label "models"@en ;
+    specy:referenceTerm "models" ;
+    specy:inverseReferenceTerm "modeled by" ;
+    rdfs:comment "A bounded context models a subdomain of its organization."@en .
+
+specy:classification a owl:ObjectProperty ;
+    rdfs:label "classification"@en ;
+    rdfs:comment "A subdomain's strategic classification (specy:SubdomainClassification)."@en .
+
+specy:counterpart a owl:ObjectProperty ;
+    rdfs:label "counterpart"@en ;
+    rdfs:comment "The other bounded context of a context relation."@en .
+
+specy:contextPosition a owl:ObjectProperty ;
+    rdfs:label "context position"@en ;
+    rdfs:comment "The declaring context's own position in a context relation (specy:ContextPosition)."@en .
+
+specy:pattern a owl:ObjectProperty ;
+    rdfs:label "pattern"@en ;
+    rdfs:comment "The declaring context's own pattern in a context relation (specy:ContextMapPattern)."@en .
+
+# =============================================================================
+# PROPERTIES — module and interface
+# =============================================================================
+
+specy:exposes a owl:ObjectProperty ;
+    rdfs:label "exposes"@en ;
+    specy:referenceTerm "exposes" ;
+    specy:inverseReferenceTerm "exposed by" ;
+    rdfs:comment "A module exposes an API interface (its public surface); an interface exposes an operation (the signatures making up the contract)."@en .
+
+specy:exposesFrom a owl:ObjectProperty ;
+    rdfs:label "exposes from"@en ;
+    specy:referenceTerm "exposes from" ;
+    rdfs:comment "API only: an artefact (entity, aggregate, domain or application service) whose operations the interface publishes."@en .
+
+specy:dependsOn a owl:ObjectProperty ;
+    rdfs:label "depends on"@en ;
+    specy:referenceTerm "depends on" ;
+    rdfs:comment "A module depends on an SPI interface (`requires`) or on another module (`depends on`)."@en .
+
+specy:role a owl:ObjectProperty ;
+    rdfs:label "role"@en ;
+    specy:referenceTerm "plays" ;
+    rdfs:comment "The role an interface plays (specy:InterfaceRole)."@en .
+
+specy:describes a owl:ObjectProperty ;
+    rdfs:label "describes"@en ;
+    specy:referenceTerm "describes" ;
+    specy:inverseReferenceTerm "described by" ;
+    rdfs:comment "SPI only: the infrastructure service or repository whose contract the interface defines. Written `describes` on the interface; the provider's `described-by` is projected onto the same edge."@en .
+
+# =============================================================================
+# PROPERTIES — behaviour
+# =============================================================================
+
+specy:ownedBy a owl:ObjectProperty ;
+    rdfs:label "owned by"@en ;
+    specy:referenceTerm "owned by" ;
+    specy:inverseReferenceTerm "owns / provides / has" ;
+    rdfs:comment "The one artefact owning an operation: entity, aggregate, value type, domain service, application service, infrastructure service or repository."@en .
+
+specy:declaredBy a owl:ObjectProperty ;
+    rdfs:label "declared by"@en ;
+    rdfs:comment "An operation signature written inside an interface body: the interface that declares (SPI: defines) it. Such a signature has no owner of its own."@en .
+
+specy:handles a owl:ObjectProperty ;
+    rdfs:label "handles"@en ;
+    specy:referenceTerm "handles" ;
+    specy:inverseReferenceTerm "triggers" ;
+    rdfs:comment "An operation handles a command (`\"Label\" on Command`). The command's target and triggered operation are derived from this edge."@en .
+
+specy:emits a owl:ObjectProperty ;
+    rdfs:label "emits"@en ;
+    specy:referenceTerm "emits" ;
+    specy:inverseReferenceTerm "raised by" ;
+    rdfs:comment "An operation emits an event (`emits Event`, including inside `foreach`)."@en .
+
+specy:hasPrecondition a owl:ObjectProperty ;
+    rdfs:label "has precondition"@en ;
+    specy:referenceTerm "has" ;
+    specy:inverseReferenceTerm "scoped to" ;
+    rdfs:comment "A precondition of an operation or of a state machine transition. The transition precondition is the first of the three guard properties (the others are specy:reactionGuard and specy:firingGuard)."@en .
+
+specy:hasPostcondition a owl:ObjectProperty ;
+    rdfs:label "has postcondition"@en ;
+    specy:referenceTerm "has" ;
+    specy:inverseReferenceTerm "scoped to" ;
+    rdfs:comment "A postcondition of an operation or of a state machine transition."@en .
+
+specy:hasParameter a owl:ObjectProperty ;
+    rdfs:label "has parameter"@en ;
+    rdfs:comment "A typed input argument of an operation or of a parameterised invariant."@en .
+
+specy:returns a owl:ObjectProperty ;
+    rdfs:label "returns"@en ;
+    rdfs:comment "The output type of an operation or query (a primitive type or a domain type). The DSL text of the type is specy:returnTypeExpression."@en .
+
+specy:returnTypeExpression a owl:DatatypeProperty ;
+    rdfs:label "return type expression"@en ;
+    rdfs:comment "The output type as written (`list<Product>`, `Money`)."@en .
+
+specy:safety a owl:ObjectProperty ;
+    rdfs:label "safety"@en ;
+    rdfs:comment "Whether an operation mutates domain state (specy:Safety); absent when the DSL does not say."@en .
+
+specy:idempotent a owl:DatatypeProperty ;
+    rdfs:label "idempotent"@en ;
+    rdfs:comment "True when the operation is declared idempotent."@en .
+
+specy:creates a owl:ObjectProperty ;
+    rdfs:label "creates"@en ;
+    rdfs:comment "A type an operation instantiates (`creates Type { … }`)."@en .
+
+specy:sets a owl:ObjectProperty ;
+    rdfs:label "sets"@en ;
+    rdfs:comment "A type whose state an operation assigns (`sets Type { … }`)."@en .
+
+specy:resolves a owl:ObjectProperty ;
+    rdfs:label "resolves"@en ;
+    rdfs:comment "A type an operation looks up (`resolves Type from path`)."@en .
+
+specy:invokes a owl:ObjectProperty ;
+    rdfs:label "invokes"@en ;
+    rdfs:comment "An operation called from an operation body (`Service.operation(…)`), when the call path resolves."@en .
+
+specy:body a owl:DatatypeProperty ;
+    rdfs:label "body"@en ;
+    rdfs:comment "The clauses of an operation body as written, comments included: the lossless record of assignments, `foreach`, `returns` and calls, of which only the edges above are structured."@en .
+
+specy:calls a owl:ObjectProperty ;
+    rdfs:label "calls"@en ;
+    specy:referenceTerm "calls" ;
+    rdfs:comment "A domain service calls an infrastructure service (`calls { … }`)."@en .
+
+specy:exposedBy a owl:ObjectProperty ;
+    rdfs:label "exposed by"@en ;
+    specy:referenceTerm "exposed by" ;
+    rdfs:comment "An application service is exposed by an API interface (`exposed-by`)."@en .
+
+specy:triggeredBy a owl:ObjectProperty ;
+    rdfs:label "triggered by"@en ;
+    specy:referenceTerm "triggered by" ;
+    specy:inverseReferenceTerm "triggers" ;
+    rdfs:comment "A reaction is triggered by an event; a state machine transition is triggered by an operation of the machine's entity."@en .
+
+specy:from a owl:ObjectProperty ;
+    rdfs:label "from"@en ;
+    rdfs:comment "The state a transition leaves. Absent on the start transition (`[*] --> state`): the start state of a machine is the target of its from-less transitions, derived rather than stored."@en .
+
+specy:to a owl:ObjectProperty ;
+    rdfs:label "to"@en ;
+    rdfs:comment "The state a transition enters."@en .
+
+specy:effects a owl:ObjectProperty ;
+    rdfs:label "effects"@en ;
+    specy:referenceTerm "effects" ;
+    rdfs:comment "The one command a reaction issues when it fires."@en .
+
+specy:guardedBy a owl:ObjectProperty ;
+    rdfs:label "guarded by"@en ;
+    specy:referenceTerm "guarded by" ;
+    rdfs:comment "Super-property of the two expression guards. Never asserted: the projection asserts specy:reactionGuard or specy:firingGuard."@en .
+
+specy:reactionGuard a owl:ObjectProperty ;
+    rdfs:subPropertyOf specy:guardedBy ;
+    rdfs:label "reaction guard"@en ;
+    rdfs:comment "A predicate over domain state evaluated when the triggering event arrives; the reaction fires only if it holds."@en .
+
+specy:firingGuard a owl:ObjectProperty ;
+    rdfs:subPropertyOf specy:guardedBy ;
+    rdfs:label "firing guard"@en ;
+    rdfs:comment "A predicate over entity state evaluated when a temporal event's moment arrives; false suppresses the event."@en .
+
+# =============================================================================
+# PROPERTIES — messages and events
+# =============================================================================
+
+specy:identity a owl:ObjectProperty ;
+    rdfs:label "identity"@en ;
+    rdfs:comment "The identity field of an entity, aggregate or read-only entity, or the identifier of a command (the correlation id)."@en .
+
+specy:hasField a owl:ObjectProperty ;
+    rdfs:label "has field"@en ;
+    rdfs:comment "A field (other than the identity) of an entity, value type, command, query or event."@en .
+
+specy:readsFrom a owl:ObjectProperty ;
+    rdfs:label "reads from"@en ;
+    specy:referenceTerm "reads from" ;
+    specy:inverseReferenceTerm "read by" ;
+    rdfs:comment "The repository a query reads current state from."@en .
+
+specy:about a owl:ObjectProperty ;
+    rdfs:label "about"@en ;
+    rdfs:comment "The entity an event is a fact about."@en .
+
+specy:causedBy a owl:ObjectProperty ;
+    rdfs:label "caused by"@en ;
+    specy:referenceTerm "caused by" ;
+    rdfs:comment "The command or query that originated an event (correlation)."@en .
+
+specy:sourcedFrom a owl:ObjectProperty ;
+    rdfs:label "sourced from"@en ;
+    specy:referenceTerm "sourced from" ;
+    rdfs:comment "Where an external event or a read-only entity comes from: a bounded context (IRI) or an external system (string literal)."@en .
+
+specy:references a owl:ObjectProperty ;
+    rdfs:label "references"@en ;
+    specy:referenceTerm "references" ;
+    rdfs:comment "The temporal anchor of a relative (an event) or absolute (an entity field) temporal event; the value type whose instances populate an enum."@en .
+
+specy:instant a owl:DatatypeProperty ;
+    rdfs:label "instant"@en ;
+    rdfs:comment "The path of the instant field of an absolute temporal event, as written (`credit.expiryDate`)."@en .
+
+specy:schedule a owl:DatatypeProperty ;
+    rdfs:label "schedule"@en ;
+    rdfs:comment "A cron-like schedule expression: the anchor of a recurring temporal event, or the trigger of a schedule-driven reconciliation."@en .
+
+specy:offsetBy a owl:DatatypeProperty ;
+    rdfs:label "offset by"@en ;
+    specy:referenceTerm "offset by" ;
+    rdfs:comment "The duration expression of a relative temporal event, as written."@en .
+
+# =============================================================================
+# PROPERTIES — structure
+# =============================================================================
+
+specy:contains a owl:ObjectProperty ;
+    rdfs:label "contains"@en ;
+    specy:referenceTerm "contains" ;
+    rdfs:comment "An aggregate contains a non-root entity of its cluster."@en .
+
+specy:hasReference a owl:ObjectProperty ;
+    rdfs:label "has reference"@en ;
+    rdfs:comment "An entity reference (`references { … }`) of an entity."@en .
+
+specy:target a owl:ObjectProperty ;
+    rdfs:label "target"@en ;
+    specy:referenceTerm "relates to" ;
+    rdfs:comment "The entity an entity reference points to."@en .
+
+specy:cardinality a owl:DatatypeProperty ;
+    rdfs:label "cardinality"@en ;
+    rdfs:comment "An entity reference's cardinality as written (`1..n`)."@en .
+
+specy:minCardinality a owl:DatatypeProperty ; rdfs:label "min cardinality"@en .
+specy:maxCardinality a owl:DatatypeProperty ; rdfs:label "max cardinality"@en ;
+    rdfs:comment "Absent when unbounded (`n`)."@en .
+
+specy:duplicateDetection a owl:ObjectProperty ;
+    rdfs:label "duplicate detection"@en ;
+    rdfs:comment "The duplicate detection predicate of an entity, evaluated through its repository."@en .
+
+specy:syncedVia a owl:ObjectProperty ;
+    rdfs:label "synced via"@en ;
+    specy:referenceTerm "synced via" ;
+    rdfs:comment "A read-only entity's sync pattern (specy:SyncPattern)."@en .
+
+specy:projectedBy a owl:ObjectProperty ;
+    rdfs:label "projected by"@en ;
+    specy:referenceTerm "projected by" ;
+    rdfs:comment "The infrastructure service maintaining an asynchronous projection of a read-only entity."@en .
+
+specy:derivedFrom a owl:ObjectProperty ;
+    rdfs:label "derived from"@en ;
+    specy:referenceTerm "derived from" ;
+    specy:inverseReferenceTerm "derives" ;
+    rdfs:comment "The entity or aggregate root whose persistence a repository manages (`repository R for E`)."@en .
+
+specy:readOnly a owl:DatatypeProperty ;
+    rdfs:label "read-only"@en ;
+    rdfs:comment "True on a repository declared `read-only`."@en .
+
+# ---- Field as data ----------------------------------------------------------------
+
+specy:fieldType a owl:ObjectProperty ;
+    rdfs:label "field type"@en ;
+    rdfs:comment "The type of a field or parameter: a primitive type individual or a domain type (value type, entity, enum…). For a collection, the collection's element type is specy:elementType and this property is absent."@en .
+
+specy:typeExpression a owl:DatatypeProperty ;
+    rdfs:label "type expression"@en ;
+    rdfs:comment "The type of a field or parameter as written (`string`, `list<Money>`, `map<string, int>`)."@en .
+
+specy:collectionKind a owl:ObjectProperty ;
+    rdfs:label "collection kind"@en ;
+    rdfs:comment "list, set or map, for a collection-typed field (specy:CollectionKind)."@en .
+
+specy:elementType a owl:ObjectProperty ;
+    rdfs:label "element type"@en ;
+    rdfs:comment "The element type of a collection-typed field (the key type of a map)."@en .
+
+specy:valueType a owl:ObjectProperty ;
+    rdfs:label "value type"@en ;
+    rdfs:comment "The value type of a map-typed field."@en .
+
+specy:genericType a owl:ObjectProperty ;
+    rdfs:label "generic type"@en ;
+    rdfs:comment "The generic type constructor of a field typed `Type<…>` (other than list, set, map)."@en .
+
+specy:required a owl:DatatypeProperty ;
+    rdfs:label "required"@en ;
+    rdfs:comment "True for `required`; false for `optional` or a trailing `?`; absent when the DSL does not say."@en .
+
+specy:unique    a owl:DatatypeProperty ; rdfs:label "unique"@en .
+specy:immutable a owl:DatatypeProperty ; rdfs:label "immutable"@en .
+specy:ordered   a owl:DatatypeProperty ; rdfs:label "ordered"@en .
+specy:code      a owl:DatatypeProperty ; rdfs:label "code"@en ;
+    rdfs:comment "True on the field by which an enum's value-type instances are referenced."@en .
+specy:default   a owl:DatatypeProperty ; rdfs:label "default"@en .
+specy:min       a owl:DatatypeProperty ; rdfs:label "min"@en ;
+    rdfs:comment "Lower bound (`min(n)`, or the low end of `range(low, high)`)."@en .
+specy:max       a owl:DatatypeProperty ; rdfs:label "max"@en ;
+    rdfs:comment "Upper bound (`max(n)`, or the high end of `range(low, high)`)."@en .
+specy:minLength a owl:DatatypeProperty ; rdfs:label "min length"@en .
+specy:maxLength a owl:DatatypeProperty ; rdfs:label "max length"@en .
+specy:regex     a owl:DatatypeProperty ; rdfs:label "pattern"@en ;
+    rdfs:comment "The `pattern(\"…\")` regular expression of a string field."@en .
+
+specy:temporalConstraint a owl:ObjectProperty ;
+    rdfs:label "temporal constraint"@en ;
+    rdfs:comment "past, future, pastOrPresent or futureOrPresent (specy:TemporalConstraint)."@en .
+
+specy:refersTo a owl:ObjectProperty ;
+    rdfs:label "refers to"@en ;
+    rdfs:comment "Reference by key made explicit: a primitive field holding another entity's identity (`managerSlug : string` → the entity Manager, identity `slug : string`). Inferred by the projector from the naming convention `<role><Entity><Identity>` and the identity's type; the field itself keeps its name and type."@en .
+
+specy:keyword a owl:DatatypeProperty ;
+    rdfs:label "keyword"@en ;
+    rdfs:comment "The DSL keyword of a primitive type."@en .
+
+# =============================================================================
+# PROPERTIES — properties (invariant, condition, agreement) and expressions
+# =============================================================================
+
+specy:expression a owl:DatatypeProperty ;
+    rdfs:label "expression"@en ;
+    rdfs:comment "A predicate in the Specy expression language, as written. Never rewritten into SPARQL."@en .
+
+specy:reads a owl:ObjectProperty ;
+    rdfs:label "reads"@en ;
+    rdfs:comment "An element (type or field) an expression mentions; for impact analysis. Best effort: what does not resolve stays in specy:expression only."@en .
+
+specy:violationReason a owl:DatatypeProperty ;
+    rdfs:label "violation reason"@en ;
+    specy:referenceTerm "declares" ;
+    rdfs:comment "The business-language reason a precondition returns when it fails (`rejects \"…\"`)."@en .
+
+specy:scopedTo a owl:ObjectProperty ;
+    rdfs:label "scoped to"@en ;
+    specy:referenceTerm "scoped to" ;
+    specy:inverseReferenceTerm "constrained by" ;
+    rdfs:comment "The consistency boundary an invariant protects: entity, aggregate, value type or state."@en .
+
+specy:scopePath a owl:DatatypeProperty ;
+    rdfs:label "scope path"@en ;
+    rdfs:comment "The `on` path of a standalone invariant as written, when it names more than a type (`on Order.placed`)."@en .
+
+specy:enforcement a owl:ObjectProperty ;
+    rdfs:label "enforcement"@en ;
+    rdfs:comment "An invariant's enforcement strategy (specy:EnforcementStrategy)."@en .
+
+specy:compensationCommand a owl:ObjectProperty ;
+    rdfs:label "compensation command"@en ;
+    rdfs:comment "The corrective command of an invariant enforced by compensation."@en .
+
+specy:involves a owl:ObjectProperty ;
+    rdfs:label "involves"@en ;
+    specy:referenceTerm "involves" ;
+    rdfs:comment "A participant aggregate of an agreement."@en .
+
+specy:maintainedBy a owl:ObjectProperty ;
+    rdfs:label "maintained by"@en ;
+    specy:referenceTerm "maintained by" ;
+    specy:inverseReferenceTerm "maintains" ;
+    rdfs:comment "The reconciliation that maintains an agreement."@en .
+
+specy:listensTo a owl:ObjectProperty ;
+    rdfs:label "listens to"@en ;
+    specy:referenceTerm "listens to" ;
+    rdfs:comment "An event that triggers an event-driven reconciliation."@en .
+
+specy:detection a owl:ObjectProperty ;
+    rdfs:label "detection"@en ;
+    rdfs:comment "How a reconciliation discovers a violation (specy:DetectionStrategy)."@en .
+
+specy:issues a owl:ObjectProperty ;
+    rdfs:label "issues"@en ;
+    specy:referenceTerm "issues" ;
+    rdfs:comment "A compensating command of a reconciliation, or of an alternative-compensation escalation action."@en .
+
+specy:coordination a owl:ObjectProperty ;
+    rdfs:label "coordination"@en ;
+    rdfs:comment "Choreography or orchestration (specy:CoordinationStyle)."@en .
+
+specy:when a owl:ObjectProperty ;
+    rdfs:label "when"@en ;
+    rdfs:comment "The trigger condition of an escalation step."@en .
+
+specy:action a owl:ObjectProperty ;
+    rdfs:label "action"@en ;
+    rdfs:comment "The action of an escalation step."@en .
+
+specy:maxAttempts a owl:DatatypeProperty ;
+    rdfs:label "max attempts"@en ;
+    rdfs:comment "For a retry action: the number of retries before the step is considered failed."@en .
+
+specy:message a owl:DatatypeProperty ;
+    rdfs:label "message"@en ;
+    rdfs:comment "The text of an alert or manual-intervention action."@en .

@@ -44,6 +44,7 @@ EXAMPLES=(
   "examples/url-shortener/url-shortener.sysreq"
   "examples/url-shortener/url-shortener.domain"
   "examples/ecommerce/v2/orders.domain"
+  "examples/trainings/trainings.domain"
   "examples/retail-media/retail-media.domain"
   "examples/url-shortener/url-shortener.arch"
   "examples/retail-media/retail-media.arch"
