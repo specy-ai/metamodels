@@ -387,6 +387,96 @@ describe('pins on a fictional shop: a queried projection, an unnamed collection,
     }, TIMEOUT);
 });
 
+describe('copies: what the model\'s read-only entity says of its projection', () => {
+    const library = (projection: string) => `organization Shelfwise :: "A fictional lending library" {
+    context Circulation (circ) {
+        map {
+            upstream Shopfront : OHS
+        }
+        module Loans {
+            entity Book {
+                identity id : uuid
+                fields {
+                    name : string
+                    shelf : string
+                    pages : int
+                }
+            }
+        }
+    }
+    context Shopfront (shop) {
+        map {
+            downstream Circulation : Conformist
+        }
+        module Browsing {
+            read-only entity ListedBook {
+                ${projection}
+                projected-by CatalogueFeed
+                identity id : uuid
+                fields {
+                    title : string
+                    shelf : string
+                    pages : int
+                }
+            }
+            infrastructure service CatalogueFeed {
+                operations {
+                    refresh(id: uuid)
+                }
+            }
+        }
+    }
+}
+`;
+    const mapped = library('sourced-from Circulation.Book { title = name }\n                synced-via asynchronous-projection');
+    const scheduled = library('sourced-from Circulation.Book { title = name }\n                synced-via asynchronous-projection every "0 2 * * *"');
+    const story = (copy: string) => `scenario ShelfStory {
+    domain-source "library.domain"
+    horizon 2026-01-01 .. 2026-02-01
+    populations {
+        Book count 20
+    }
+    copies {
+        ${copy}
+    }
+}
+`;
+    const parse = async (copy: string, domain = mapped) => (await parseSynth(story(copy), domain, 'shelf-story.synth')).diagnostics;
+    const coded = async (copy: string, domain = mapped) => (await parse(copy, domain)).filter(d => d.severity === 'error' || d.code === 'SYN-W019').map(d => `[${d.code}] ${d.message}`);
+
+    it('leaves the source, the fields and the schedule the model gives out of the copy', async () => {
+        expect(await coded('ListedBook refreshed daily at 02:00 {\n            title retyped 10%\n            pages mistyped 2%\n        }')).toEqual([]);
+        // no field list at all: the model maps them
+        expect(await coded('ListedBook refreshed daily at 02:00')).toEqual([]);
+        // written, from and a path agree with the model
+        expect(await coded('ListedBook from Book refreshed daily at 02:00 {\n            title = name retyped\n            shelf = shelf\n        }')).toEqual([]);
+        // the schedule is the model's: none in the copy, and no warning for its absence
+        expect(await coded('ListedBook {\n            title retyped\n        }', scheduled)).toEqual([]);
+        expect(await coded('ListedBook', library('sourced-from Circulation.Book\n                synced-via asynchronous-projection on change'))).toEqual([]);
+    }, TIMEOUT);
+
+    it('reads the parsed form: no source, a field with its drift alone', async () => {
+        const r = await parseSynth(story('ListedBook refreshed daily at 02:00 {\n            title retyped 10%\n        }'), mapped, 'shelf-story.synth');
+        expect(r.scenario.copies).toEqual([{ target: 'ListedBook', refresh: { every: '1d', at: '02:00' }, fields: [{ field: 'title', drift: { kind: 'retyped', rate: 0.1 } }] }]);
+    }, TIMEOUT);
+
+    it('refuses what contradicts the model', async () => {
+        expect(await coded('ListedBook from Book refreshed daily at 02:00 {\n            title = shelf\n        }')).toEqual([
+            '[SYN-E029] The model maps ListedBook.title to Circulation.Book.name, not shelf: write title = name, or title alone.',
+        ]);
+        expect(await coded('ListedBook {\n            title retyped\n        }', library('sourced-from Circulation\n                synced-via asynchronous-projection'))).toEqual([
+            '[SYN-E029] ListedBook from <Entity>: say which entity ListedBook copies, or let the model say it, sourced-from <Context>.<Entity> on ListedBook.',
+        ]);
+        expect((await coded('ListedBook from Book {\n            title retyped\n        }', library('sourced-from Circulation\n                synced-via asynchronous-projection'))).sort()).toEqual([
+            '[SYN-E029] ListedBook.title retyped: the model maps no source field to title (ListedBook names no source entity); say which, title = <path> retyped.',
+            '[SYN-W019] ListedBook is a projection without a schedule: it is copied at each change of Book, with no lag. Say when it runs with refreshed daily at hh:mm or refreshed every <duration>.',
+        ]);
+        expect(await coded('ListedBook refreshed daily at 02:00', scheduled)).toEqual([
+            '[SYN-E029] The model refreshes ListedBook every "0 2 * * *": the copy keeps its drift, and the schedule is the model\'s.',
+        ]);
+    }, TIMEOUT);
+});
+
 describe('pins: a value taken from another pin may name an identity', () => {
     const club = `organization Club :: "A fictional reading club" {
     context Lending (lend) {

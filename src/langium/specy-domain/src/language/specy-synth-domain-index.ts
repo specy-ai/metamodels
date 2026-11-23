@@ -281,9 +281,21 @@ export function previousOf(step: ast.SynthPathStep): AstNode | undefined {
     // a copy's path, and its condition's, are read on the source row
     if (ast.isCopyPath(path)) {
         const copy = AstUtils.getContainerOfType(path, ast.isCopyDecl);
-        return i === 0 ? copy?.source?.ref : path.steps[i - 1]?.target?.ref;
+        return i === 0 ? copy?.source?.ref ?? modelSourceOf(copy) : path.steps[i - 1]?.target?.ref;
     }
     return i === 0 ? path.root?.ref : path.steps[i - 1]?.target?.ref;
+}
+
+/**
+ * The entity a copy's target names as its source in the model (`sourced-from
+ * Context.Entity`), in the context it names: what a copy without `from` copies.
+ */
+export function modelSourceOf(copy: ast.CopyDecl | undefined): ast.EntityDef | ast.AggregateDef | undefined {
+    const target = copy?.target?.ref;
+    if (!ast.isReadOnlyEntityDef(target) || target.sourcedFrom.entity === undefined) return undefined;
+    const root = AstUtils.findRootNode(target);
+    const context = AstUtils.streamAllContents(root).find(n => ast.isContextDef(n) && n.name === target.sourcedFrom.source);
+    return context ? (AstUtils.streamAllContents(context).find(n => (ast.isEntityDef(n) || ast.isAggregateDef(n)) && n.name === target.sourcedFrom.entity) as ast.EntityDef | ast.AggregateDef | undefined) : undefined;
 }
 
 /** The construct a given's rows are rows of: the entity or value type, or an enum's value type. */

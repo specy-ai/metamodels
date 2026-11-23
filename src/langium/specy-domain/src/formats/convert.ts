@@ -49,6 +49,8 @@ export interface ConvertRequest {
     /** Companion texts (a scenario's domain) and/or a resolver for them. */
     companions?: ParseContext['companions'];
     resolve?: ParseContext['resolve'];
+    /** The other files of the same model, parsed with it (a domain model's organization). */
+    siblings?: ParseContext['siblings'];
     /** With `--raw` on a DSL input, emit the normalizer's input untouched (reserved). */
 }
 
@@ -145,7 +147,7 @@ export async function read(req: Omit<ConvertRequest, 'to'>): Promise<ReadResult>
     }
     const codec = codecFor(d.language);
     const fileName = withExtension(req.fileName ?? `model${codec.extension}`, codec.extension);
-    const ctx: ParseContext = { fileName, companions: req.companions, resolve: req.resolve };
+    const ctx: ParseContext = { fileName, companions: req.companions, resolve: req.resolve, siblings: req.siblings };
 
     if (d.from === 'dsl') {
         const r = await codec.parse(req.text, ctx);

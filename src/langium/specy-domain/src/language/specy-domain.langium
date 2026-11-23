@@ -299,11 +299,24 @@ ReadOnlyEntityDef:
         invariants=InvariantsBlock?
     '}';
 
+// The source: a context or an external system, then the entity of that context the
+// read-only entity copies (`Ordering.Product`), and which source field each slot
+// takes (`title = name`); a slot the map leaves out takes the field of its name.
 SourcedFromClause:
-    'sourced-from' source=(TypeName | STRING);
+    'sourced-from' source=(TypeName | STRING) ('.' entity=TypeName)?
+    ('{' (map+=SourceMapEntry (','? map+=SourceMapEntry)*)? '}')?;
 
+SourceMapEntry:
+    slot=FieldName '=' field=SourceField;
+
+SourceField returns string:
+    FieldName ('.' FieldName)*;
+
+// An asynchronous projection is refreshed after each change of a source instance
+// (`on change`, the default) or on a schedule (`every "0 6 * * *"`, a cron expression).
 SyncedViaClause:
-    'synced-via' pattern=SyncPattern;
+    'synced-via' pattern=SyncPattern
+    (onChange?='on' 'change' | 'every' schedule=STRING)?;
 
 SyncPattern returns string:
     'synchronous-query' | 'asynchronous-projection';
@@ -421,6 +434,7 @@ Constraint:
     | {infer Constraint} kind='minLength' '(' numValue=NUMBER ')'
     | {infer Constraint} kind='maxLength' '(' numValue=NUMBER ')'
     | {infer Constraint} kind='pattern' '(' strValue=STRING ')'
+    | {infer Constraint} kind='scale' '(' numValue=NUMBER ')'
     | {infer Constraint} kind='past'
     | {infer Constraint} kind='future'
     | {infer Constraint} kind='pastOrPresent'
@@ -453,10 +467,13 @@ StateDef:
     '}')?;
 
 // `on` must be able to name EITHER operation form: an internal one (identifier) or
-// a command-triggered one (its "Label" string).
+// a command-triggered one (its "Label" string), or that one by the command it
+// handles (`on PublishDoc`).
 //
 // Conditions on a transition are named and 0..n — a precondition declares its
 // violation reason, exactly as on an operation.
+// A transition may declare the events it raises when it is taken, after its
+// operation's own.
 TransitionDef:
     source=TransitionSource '-->' target=StateName
     'on' trigger=OperationRef
@@ -465,6 +482,7 @@ TransitionDef:
     ('{'
         satisfies=SatisfiesDecl?
         (conditions+=ConditionClause)*
+        (emits+=EmitsClause)*
     '}')?;
 
 TransitionSource returns string:
@@ -474,7 +492,7 @@ StateName returns string:
     ID | TYPE_NAME | KeywordAsIdent;
 
 OperationRef returns string:
-    Ident | STRING;
+    Ident | TypeName | STRING;
 
 // -----------------------------------------------------------------------------
 // Operations
@@ -535,7 +553,7 @@ PreconditionClause:
         satisfies=SatisfiesDecl?
         exprs+=Expression+
     '}'
-    'rejects' reason=STRING;
+    'rejects' reason=STRING ('raising' raising=TypeName)?;
 
 PostconditionClause:
     'postcondition' name=ConditionName
@@ -798,8 +816,10 @@ ReactionDef:
 TriggeredByClause:
     'triggered-by' events+=TypeName (',' events+=TypeName)*;
 
+// The command's fields, mapped from the event (`event.orderId`) and the instance it
+// is about; a field left out is filled by name.
 EffectsClause:
-    'effects' command=TypeName;
+    'effects' command=TypeName ('{' (assignments+=AssignmentClause)* '}')?;
 
 // -----------------------------------------------------------------------------
 // Invariant — EVERY invariant declares its enforcement strategy.
@@ -941,12 +961,12 @@ ParamList:
 ParamDecl:
     name=Ident ':' type=FieldType optional?='?'?;
 
+// A call's arguments are all named or all positional. `name = value` is a named
+// argument: a comparison passed as a positional argument is written in
+// parentheses, `f((a = b))`.
 ArgList:
-    (args+=Expression (',' args+=Expression)*)
-    | namedArgs=NamedArgList;
-
-NamedArgList:
-    args+=NamedArg (',' args+=NamedArg)*;
+    args+=NamedArg (',' args+=NamedArg)*
+    | args+=Expression (',' args+=Expression)*;
 
 NamedArg:
     name=Ident '=' value=ValueExpr;
@@ -1022,8 +1042,10 @@ UnaryExpr infers Expression:
     | InExpr
     | NotInExpr
     | DurationLiteral
-    | DotPathOrCallExpr
+    // before a path: `true`, `false` and `null` are names elsewhere (KeywordAsIdent),
+    // literals in an expression
     | Literal
+    | DotPathOrCallExpr
     | ParenExpr;
 
 // Parse a DotPath first, then optionally upgrade it to a call. A built-in function
@@ -1033,9 +1055,17 @@ UnaryExpr infers Expression:
 // Built-ins: count, sum, min, max, avg, abs, size, isEmpty, isNotEmpty, append,
 //            now, today.
 DotPathOrCallExpr infers Expression:
-    {infer DotPathExpr} path=DotPath (
+    {infer DotPathExpr} path=NamePath (
         {infer CallExpr.path=current} '(' args=ArgList? ')'
     )?;
+
+// A path in an expression starts with a name: a quoted text there is a string
+// literal, never a one-segment path.
+NamePath infers DotPath:
+    segments+=NameSegment (('.' | '?.') segments+=PathSegment)*;
+
+NameSegment infers PathSegment:
+    value=(ID | KeywordAsIdent | TypeName) index=ArrayIndex?;
 
 // if — logical implication (if A then B ≡ not A or B).
 // Two spellings: the braced form, and a then/else form that yields a value.
@@ -1072,14 +1102,16 @@ NotInExpr: path=DotPath 'not' 'in' '{' values=ValueList '}';
 ParenExpr:
     '(' expr=Expression ')';
 
-// Spaced form: `5 minutes`. Compact form: `5min`, `24h`, `2businessDays`.
+// Spaced form: `5 minutes`. Compact form: `5min`, `24h`, `30days`, `2businessDays`,
+// one token (COMPACT_DURATION), the unit adjacent to the number: `ms`, `s`, `h`,
+// `d`, `w` and `y` are therefore no keywords, and remain names everywhere else.
 DurationLiteral:
-    amount=NUMBER unit=DurationUnit;
+    compact=COMPACT_DURATION
+    | amount=NUMBER unit=DurationUnit;
 
 DurationUnit returns string:
     'months' | 'days' | 'years' | 'hours' | 'minutes' | 'seconds' | 'weeks'
-    | 'ms' | 's' | 'min' | 'h' | 'd' | 'w' | 'y'
-    | 'businessDay' | 'businessDays';
+    | 'min' | 'businessDay' | 'businessDays';
 
 // -----------------------------------------------------------------------------
 // Dot-path — `?.` is safe navigation; `[expr]` subscripts a collection.
@@ -1167,7 +1199,8 @@ KeywordAsIdent returns string:
     | 'list' | 'set'
     | 'default' | 'min' | 'max' | 'range' | 'minLength' | 'maxLength' | 'pattern'
     | 'past' | 'future' | 'pastOrPresent' | 'futureOrPresent'
-    | 'months' | 'days' | 'years' | 'hours' | 'minutes' | 'seconds' | 'weeks';
+    | 'months' | 'days' | 'years' | 'hours' | 'minutes' | 'seconds' | 'weeks'
+    | 'raising' | 'change' | 'scale';
 
 FieldName returns string:
     ID | KeywordAsIdent;
@@ -1199,6 +1232,9 @@ terminal CARDINALITY: /\d+\.\.(\d+|[nN])/;
 terminal TYPE_NAME: /[A-Z][a-zA-Z0-9]*(?!\w)/;
 terminal ID: /[a-zA-Z_][a-zA-Z0-9_]*/;
 terminal STRING: /"[^"]*"/;
+// A number immediately followed by a duration unit, tried before NUMBER; the
+// longer units first, and no letter, digit or underscore after the unit.
+terminal COMPACT_DURATION: /-?\d+(\.\d+)?(businessDays|businessDay|seconds|minutes|months|hours|weeks|years|days|min|ms|s|h|d|w|y)(?![A-Za-z0-9_])/;
 terminal NUMBER: /-?\d+(\.\d+)?/;
 // REGEX matches bracket expressions like [a-zA-Z0-9-]+ used by `matches`.
 // Two restrictions keep this from swallowing other `[...]` uses the parser needs as

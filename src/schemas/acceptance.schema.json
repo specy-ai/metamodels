@@ -1,0 +1,1029 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specy.ai/schemas/acceptance/1.json",
+  "title": "Specy acceptance tests",
+  "description": "Acceptance tests of a domain model, exported from a run: each test gives a state (given), a reader's command or an event (when) and what the model decides (then). Written by `specy tests` and by the instances pane from a generation; read by the code skills, which turn them into tests of a stack. Structure only: whether each entity, slot and command exists in the model is the tools' to check. Metamodel: src/metamodels/ACCEPTANCE-METAMODEL.md.",
+  "type": "object",
+  "required": [
+    "name",
+    "model",
+    "source",
+    "tests"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "model": {
+      "$ref": "#/$defs/model"
+    },
+    "source": {
+      "type": "object",
+      "description": "The generation the tests were exported from, and the steps they cover.",
+      "required": [
+        "generation",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "generation": {
+          "type": "string",
+          "description": "The generation's name, or its file relative to the folder of this document."
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the generation file as read."
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The first step exported."
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The last step exported."
+        },
+        "parent": {
+          "type": "object",
+          "description": "For a fork: the generation it was forked from and the step it was taken at, as the generation says.",
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "step": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "stubs": {
+      "type": "array",
+      "description": "The written stubs that acted in the steps exported, as the generation lists them. A test runs with them.",
+      "items": {
+        "$ref": "#/$defs/stub"
+      }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/test"
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)?(ms|s|min|h|d|w)$",
+      "description": "A duration as the model writes it compactly: 0s, 100ms, 30min, 4h, 2d, 1w."
+    },
+    "offset": {
+      "type": "string",
+      "pattern": "^[+-][0-9]+(ms|s|min|h|d|w)$",
+      "description": "A signed offset, compact as the model writes durations: +0s, -1d, +6w, +90min."
+    },
+    "model": {
+      "type": "object",
+      "description": "The model the instances are instances of. A generation whose model no longer has this digest is stale.",
+      "anyOf": [
+        {
+          "properties": {
+            "sha256": {}
+          },
+          "required": [
+            "sha256"
+          ]
+        },
+        {
+          "properties": {
+            "digest": {}
+          },
+          "required": [
+            "digest"
+          ]
+        }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The organization or file stem the model is known by (orders)."
+        },
+        "file": {
+          "type": "string",
+          "description": "The model file, relative to the folder of this document (to the working directory when it is written to standard output)."
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the model file as read."
+        },
+        "digest": {
+          "type": "string",
+          "description": "SHA-256, in hexadecimal, of the model's canonical JSON: the parsed model without its top-level $schema and parser members, object keys sorted, arrays in order, no whitespace. The same for every encoding of the model."
+        },
+        "parser": {
+          "type": "object",
+          "required": [
+            "name",
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "ref": {
+      "type": "object",
+      "description": "A reference to an instance by identity: the entity's name and the identity value. Its key, where one string is needed, is `<Entity>:<id>`.",
+      "required": [
+        "$ref",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "$ref": {
+          "type": "string",
+          "description": "The entity's name."
+        },
+        "id": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "$context": {
+          "type": "string",
+          "description": "The bounded context, when two contexts declare an entity of that name."
+        }
+      }
+    },
+    "individual": {
+      "type": "object",
+      "description": "One instance of an entity, an aggregate or a read-only entity. Its other members are its slots, named as the model names them: fields, references (a ref, a list of refs, or null) and owned collections (lists of individuals for child entities, of plain objects for value types). An owned individual appears inside its owner only.",
+      "required": [
+        "$entity",
+        "$id"
+      ],
+      "properties": {
+        "$entity": {
+          "type": "string",
+          "description": "The class's name."
+        },
+        "$id": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "The identity value. A value-typed identity is written as its compact text."
+        },
+        "$context": {
+          "type": "string",
+          "description": "The bounded context of the class; required when the name is declared in more than one."
+        },
+        "$label": {
+          "type": "string",
+          "description": "A short human handle. Left out, readers derive one from a name-like field."
+        },
+        "$partial": {
+          "type": "boolean",
+          "description": "True for an instance the generation knows only by identity and label: it is referenced, and lies beyond what the generation describes."
+        },
+        "$description": {
+          "type": "string",
+          "description": "A sentence about this instance, for a reader (shown on hover)."
+        },
+        "$text": {
+          "type": "object",
+          "description": "Display text for some slots, by slot path (\"totalAmount\": \"1 380,46 €\"). The slot keeps its raw value.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "$count": {
+          "type": "object",
+          "description": "The size of a collection of which the document may hold only some elements, by slot name: never less than the number of elements the slot's list holds.",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/value"
+      }
+    },
+    "value": {
+      "description": "A slot's value: a scalar as JSON has it (dates as ISO 8601 text, decimals as numbers, enum members by their name), null for an absent optional value, a reference, a value type as an object of its members, an owned entity as an individual, or a list of these.",
+      "anyOf": [
+        {
+          "type": [
+            "null",
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        {
+          "$ref": "#/$defs/ref"
+        },
+        {
+          "$ref": "#/$defs/individual"
+        },
+        {
+          "type": "object",
+          "not": {
+            "anyOf": [
+              {
+                "properties": {
+                  "$ref": {}
+                },
+                "required": [
+                  "$ref"
+                ]
+              },
+              {
+                "properties": {
+                  "$entity": {}
+                },
+                "required": [
+                  "$entity"
+                ]
+              }
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        }
+      ]
+    },
+    "placeholder": {
+      "description": "A value the run produced that a test cannot write as a literal: an identity the run drew ($bind), an instant or a date relative to the step's clock ($now, $today), or a value the test does not assert ($any).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "$bind"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "$bind": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+              "description": "The name of an identity the run drew (a created instance's): bound where it first appears, the same value wherever the name appears after."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "$now"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "$now": {
+              "$ref": "#/$defs/offset",
+              "description": "An instant: the step's clock plus this offset."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "$today"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "$today": {
+              "$ref": "#/$defs/offset",
+              "description": "A date: the step's date plus this offset."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "$any"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "$any": {
+              "const": true,
+              "description": "Any value: one the test does not assert, such as a default stub's result."
+            }
+          }
+        }
+      ]
+    },
+    "expected": {
+      "description": "A value as the then expects it: a slot's value as the generation writes it, in which a drawn identity, an instant set by the clock or a value not asserted is a placeholder.",
+      "anyOf": [
+        {
+          "type": [
+            "null",
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        {
+          "$ref": "#/$defs/placeholder"
+        },
+        {
+          "$ref": "#/$defs/expectedRef"
+        },
+        {
+          "type": "object",
+          "not": {
+            "anyOf": [
+              {
+                "properties": {
+                  "$ref": {}
+                },
+                "required": [
+                  "$ref"
+                ]
+              },
+              {
+                "properties": {
+                  "$entity": {}
+                },
+                "required": [
+                  "$entity"
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "required": [
+                      "$bind"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "$now"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "$today"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "$any"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/expected"
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/expected"
+          }
+        }
+      ]
+    },
+    "expectedRef": {
+      "type": "object",
+      "description": "A reference as the then expects it: its identity a literal, or the name a drawn identity is bound to.",
+      "required": [
+        "$ref",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "$ref": {
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            {
+              "$ref": "#/$defs/placeholder"
+            }
+          ]
+        },
+        "$context": {
+          "type": "string"
+        }
+      }
+    },
+    "stub": {
+      "type": "object",
+      "required": [
+        "operation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "type": "string",
+          "description": "The operation or service call it implements, as the model names it."
+        },
+        "file": {
+          "type": "string",
+          "description": "The stub's source, relative to the folder of this document. Required unless the stub is a default one."
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of that file. Required unless the stub is a default one."
+        },
+        "author": {
+          "enum": [
+            "agent",
+            "human",
+            "default"
+          ],
+          "description": "Who wrote it: an agent, a person, or nobody: default, the stub derived from the operation's declared return type, which has no file."
+        }
+      },
+      "if": {
+        "properties": {
+          "author": {
+            "const": "default"
+          }
+        },
+        "required": [
+          "author"
+        ]
+      },
+      "then": {},
+      "else": {
+        "required": [
+          "file",
+          "sha256"
+        ]
+      }
+    },
+    "test": {
+      "type": "object",
+      "description": "One test: a state, then one step or several that follow on, each a when and its then.",
+      "required": [
+        "name",
+        "given",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "given": {
+          "$ref": "#/$defs/given"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/testStep"
+          }
+        }
+      }
+    },
+    "given": {
+      "type": "object",
+      "description": "The state before the first step: the instances the steps read (a subset of the generation's), the clock and the run options. No log: nothing is due but what the steps make due.",
+      "required": [
+        "at",
+        "individuals",
+        "complete"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The clock: the first step's instant."
+        },
+        "individuals": {
+          "type": "array",
+          "description": "The instances, as the generation's individuals (owned ones inside their owner), as they stood before the first step.",
+          "items": {
+            "$ref": "#/$defs/individual"
+          }
+        },
+        "complete": {
+          "type": "boolean",
+          "description": "True when the individuals hold everything the steps read: their read set, or the whole state. False when they are the neighbourhood of what the steps touch, or a value before the step is not known."
+        },
+        "notKnown": {
+          "type": "array",
+          "description": "The slots whose value before the step is not known (a history whose steps do not list every slot they set).",
+          "items": {
+            "type": "object",
+            "required": [
+              "target"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "$ref": "#/$defs/ref"
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "answers": {
+          "type": "array",
+          "description": "What each stub the steps call answered, written or default: a test of the code answers its ports with these, by target and arguments, and runs no stub. A result is the stub's, never asserted; what the model makes of it is literal.",
+          "items": {
+            "type": "object",
+            "required": [
+              "target",
+              "result"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "string",
+                "description": "The operation called, as the model names it."
+              },
+              "arguments": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/$defs/expected"
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/expected"
+                    }
+                  }
+                ]
+              },
+              "result": {
+                "$ref": "#/$defs/value"
+              }
+            }
+          }
+        },
+        "run": {
+          "type": "object",
+          "description": "The options of the run; each left out takes its default.",
+          "additionalProperties": false,
+          "properties": {
+            "reactionLatency": {
+              "$ref": "#/$defs/duration",
+              "description": "A reaction's command is due this long after its event. Default 0s."
+            },
+            "deliveryLatency": {
+              "$ref": "#/$defs/duration",
+              "description": "An event reaches another bounded context this long after it was raised. Default 0s."
+            },
+            "refresh": {
+              "type": "object",
+              "description": "When each asynchronous projection is refreshed, by read-only entity as the model names it (Context.Entity when two contexts declare one). A projection left out is refreshed on change, with no lag.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "every": {
+                    "type": "string",
+                    "description": "A cron expression, in UTC: the copies are refreshed at each tick. Left out: after each step that changes a source instance."
+                  },
+                  "lag": {
+                    "$ref": "#/$defs/duration",
+                    "description": "How long after the change, or the tick, the refresh is due. Default 0s."
+                  }
+                }
+              }
+            },
+            "horizon": {
+              "type": "string",
+              "format": "date-time",
+              "description": "No tick and no deadline beyond it is executed. Default the recipe's horizon.to."
+            },
+            "stepBudget": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The steps one run command may append. Default 1000."
+            },
+            "causalDepth": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The longest chain of causes a run follows. Default 64."
+            },
+            "inlineCallDepth": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "How deep operations may call operations inline. Default 32."
+            },
+            "stubTimeBudget": {
+              "$ref": "#/$defs/duration",
+              "description": "How long one stub call may take. Default 100ms."
+            },
+            "disabledRecurringEvents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              },
+              "description": "Recurring temporal events this run does not raise, by name."
+            }
+          }
+        }
+      }
+    },
+    "testStep": {
+      "type": "object",
+      "required": [
+        "when",
+        "then"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The step of the generation it was exported from."
+        },
+        "when": {
+          "$ref": "#/$defs/when"
+        },
+        "then": {
+          "$ref": "#/$defs/then"
+        }
+      }
+    },
+    "when": {
+      "description": "What happens: a command a reader invokes, an event that arrives or falls due, or the clock run to an instant, which runs what the agenda brings due up to it.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "The command, as the model declares it."
+            },
+            "operation": {
+              "type": "string",
+              "description": "The operation it runs, by its label in the model, when several could."
+            },
+            "arguments": {
+              "type": "object",
+              "description": "Its fields, as the reader gives them. A command identity that designates no instance is left out: the model draws it.",
+              "additionalProperties": {
+                "$ref": "#/$defs/expected"
+              }
+            },
+            "from": {
+              "$ref": "#/$defs/expectedRef",
+              "description": "The instance it is invoked from, when it matters."
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the clock has moved since the given or the step before: the instant it runs at."
+            },
+            "runUntilQuiet": {
+              "const": true,
+              "description": "Then run what the step makes due, until nothing is due now: the then's causes are what ran."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "event"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "event": {
+              "type": "string",
+              "description": "The external or temporal event, as the model declares it."
+            },
+            "context": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/expected"
+              }
+            },
+            "about": {
+              "$ref": "#/$defs/expectedRef"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "runUntilQuiet": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "runUntil"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "runUntil": {
+              "type": "string",
+              "format": "date-time",
+              "description": "In a sequence: run what the agenda brings due up to this instant (the reactions an earlier step made due after a latency, a deadline). The then lists what ran, as its causes."
+            }
+          }
+        }
+      ]
+    },
+    "then": {
+      "type": "object",
+      "description": "What the model decides, and only that. Every list is matched whole: the step does what it lists, and nothing else.",
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "enum": [
+            "accepted",
+            "rejected"
+          ],
+          "description": "For a command. An event has none."
+        },
+        "rejection": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "malformed",
+                "no-target",
+                "not-found",
+                "not-in-state",
+                "precondition",
+                "transition-precondition",
+                "invariant",
+                "constraint",
+                "callee",
+                "service-failure",
+                "stub-error"
+              ]
+            },
+            "precondition": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string",
+              "description": "The precondition's rejects text, which the model wrote; for kind precondition only."
+            },
+            "invariant": {
+              "type": "string"
+            },
+            "field": {
+              "type": "string"
+            },
+            "constraint": {
+              "type": "string"
+            },
+            "machine": {
+              "type": "string"
+            },
+            "from": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "state": {
+              "type": "string"
+            },
+            "unknown": {
+              "type": "boolean"
+            },
+            "also": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "precondition"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "precondition": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "unknown": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "about",
+              "machine",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "about": {
+                "$ref": "#/$defs/expectedRef"
+              },
+              "machine": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "created": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/expectedRef"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/expectedRef"
+          }
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "target",
+              "path",
+              "to"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "$ref": "#/$defs/expectedRef"
+              },
+              "path": {
+                "type": "string"
+              },
+              "from": {
+                "$ref": "#/$defs/expected"
+              },
+              "to": {
+                "$ref": "#/$defs/expected"
+              }
+            }
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "payload": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/expected"
+                }
+              }
+            }
+          }
+        },
+        "calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "target"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "string"
+              },
+              "arguments": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/$defs/expected"
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/expected"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "returned": {
+          "$ref": "#/$defs/expected"
+        },
+        "defects": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "A defect's code (OPS-D01 …)."
+          }
+        },
+        "alerts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "invariant",
+              "about"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "invariant": {
+                "type": "string"
+              },
+              "about": {
+                "$ref": "#/$defs/expectedRef"
+              }
+            }
+          }
+        },
+        "causes": {
+          "type": "array",
+          "description": "The steps the agenda ran because of this one (its reactions, and theirs) at its instant, in order, each with the command the agenda issued and its then; for a run until an instant, every step the agenda ran up to it.",
+          "items": {
+            "$ref": "#/$defs/testStep"
+          }
+        }
+      }
+    }
+  }
+}

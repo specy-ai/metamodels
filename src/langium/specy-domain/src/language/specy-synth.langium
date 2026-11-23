@@ -506,13 +506,15 @@ PinNote:
 CopiesBlock:
     'copies' '{' (copies+=CopyDecl)* '}';
 
+// Without `from` and without a field list: what the model's read-only entity says
+// (sourced-from Context.Entity { slot = field }) is the copy's source and mapping.
 CopyDecl:
-    target=[DomainRef:TypeName] 'from' source=[DomainRef:TypeName]
+    target=[DomainRef:TypeName] ('from' source=[DomainRef:TypeName])?
     ('where' where=CopyWhere)?
     refresh=CopyRefresh?
     after=CopyAfter?
     description=Description?
-    '{' (fields+=CopyField)* '}';
+    ('{' (fields+=CopyField)* '}')?;
 
 CopyRefresh:
     'refreshed' (daily?='daily' 'at' at=ClockTime | 'every' every=DurationText ('at' at=ClockTime)?);
@@ -523,8 +525,9 @@ CopyAfter:
 // A field of the target, and the path on the source it copies, with its drift;
 // or `omitted`: the field is left empty. `omitted` is tried first: a source
 // field of that name cannot be copied.
+// `field drift` alone: the field the model maps, with its drift.
 CopyField:
-    steps+=SynthPathStep '=' (omitted?='omitted' rate=Fraction? | from=CopyPath drift=CopyDrift?) ','?;
+    steps+=SynthPathStep ('=' (omitted?='omitted' rate=Fraction? | from=CopyPath drift=CopyDrift?) | drift=CopyDrift) ','?;
 
 CopyPath:
     steps+=SynthPathStep ('.' steps+=SynthPathStep)*;

@@ -10,7 +10,7 @@
  * looks, and its absence says where it looked; synthy's exit code and stderr
  * come through; what synthy writes is validated before it is handed on.
  *
- * Against the real synthy (../synthy/dist/cli.js), when it is there and knows
+ * Against the real synthy (../synthesis/dist/cli.js), when it is there and knows
  * the generation command: the same property on real generations.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -247,8 +247,8 @@ describe('specy instances, against a fake synthy', () => {
         expect(r.stderr).toMatch(/synthy not found/);
         expect(r.stderr).toMatch(/--synthy <path> +not given/);
         expect(r.stderr).toMatch(/\$SYNTHY_CLI +not set/);
-        expect(r.stderr).toMatch(/synthy on the PATH +not found/);
-        expect(r.stderr).toContain(join(work, 'nowhere/synthy/dist/cli.js'));
+        expect(r.stderr).toMatch(/synthesis on the PATH +not found/);
+        expect(r.stderr).toContain(join(work, 'nowhere/synthesis/dist/cli.js'));
         expect(r.stderr).toMatch(/Point at it with --synthy .* or set SYNTHY_CLI/);
 
         const flagWrong = await instances({ model: encodings.dsl, synthy: join(work, 'no-synthy.js') });
@@ -265,8 +265,8 @@ describe('specy instances, against a fake synthy', () => {
         expect(viaEnv.calls).toHaveLength(1);
 
         const bin = mkdtempSync(join(work, 'bin-'));
-        writeFileSync(join(bin, 'synthy'), `#!/bin/sh\nexec "${process.execPath}" "${fakeSynthy}" "$@"\n`);
-        chmodSync(join(bin, 'synthy'), 0o755);
+        writeFileSync(join(bin, 'synthesis'), `#!/bin/sh\nexec "${process.execPath}" "${fakeSynthy}" "$@"\n`);
+        chmodSync(join(bin, 'synthesis'), 0o755);
         if (process.platform !== 'win32') {
             const viaPath = await instances({ model: encodings.dsl }, { fake: false, env: { PATH: bin } });
             expect(viaPath.code, viaPath.stderr).toBe(0);
@@ -274,8 +274,8 @@ describe('specy instances, against a fake synthy', () => {
         }
 
         const workspace = mkdtempSync(join(work, 'workspace-'));
-        mkdirSync(join(workspace, 'synthy/dist'), { recursive: true });
-        copyFileSync(fakeSynthy, join(workspace, 'synthy/dist/cli.js'));
+        mkdirSync(join(workspace, 'synthesis/dist'), { recursive: true });
+        copyFileSync(fakeSynthy, join(workspace, 'synthesis/dist/cli.js'));
         const viaSibling = await instances({ model: encodings.dsl }, { fake: false, env: { PATH: mkdtempSync(join(work, 'path-')) }, repoRoot: join(workspace, 'metamodels') });
         expect(viaSibling.code, viaSibling.stderr).toBe(0);
         expect(viaSibling.calls).toHaveLength(1);
@@ -287,7 +287,7 @@ describe('specy instances, against a fake synthy', () => {
             const r = await instances({ model: encodings.dsl, out }, { env: { FAKE_SYNTHY_EXIT: String(exit) } });
             expect(r.code).toBe(exit);
             expect(r.stderr).toMatch(/fake synthy: SYN-E006 the declarations cannot all hold/);
-            expect(r.stderr).toMatch(new RegExp(`synthy generation exited with ${exit}`));
+            expect(r.stderr).toMatch(new RegExp(`synthesis generation exited with ${exit}`));
             expect(r.stdout).toBe('');
             expect(existsSync(out)).toBe(false);
         }
@@ -306,6 +306,31 @@ describe('specy instances, against a fake synthy', () => {
         const silent = await instances({ model: encodings.dsl }, { env: { FAKE_SYNTHY_SILENT: '1' } });
         expect(silent.code).toBe(3);
         expect(silent.stderr).toMatch(/exited 0 but wrote no generation/);
+    }, TIMEOUT);
+});
+
+describe('specy instances on the files of one organization', () => {
+    const rideNow = resolve(examples, 'ride-now');
+
+    it('hands synthy the organization as one model, the same whichever file is named', async () => {
+        const a = await instances({ model: resolve(rideNow, 'payment.domain') });
+        expect(a.code, a.stderr).toBe(0);
+        expect(a.stderr).toMatch(/the model is .*payment\.domain with the other files of its organization: .*driver-management\.domain/);
+        const b = await instances({ model: resolve(rideNow, 'shared.domain') });
+        expect(b.code, b.stderr).toBe(0);
+        expect(b.calls[0].domainSha256).toBe(a.calls[0].domainSha256);
+        // the domain JSON synthy read: one organization, its six contexts, the shared kernel among them
+        const doc = JSON.parse(a.stdout);
+        expect(doc.model.file).toBe(relative(work, resolve(rideNow, 'payment.domain')));
+        const { mergeDomains } = await import('../src/cli/domain-model.js');
+        const models = [];
+        for (const f of ['driver-management', 'geolocation-routing', 'payment', 'ride-management', 'rider-management', 'shared']) {
+            const r = await read({ text: readFileSync(resolve(rideNow, `${f}.domain`), 'utf8'), fileName: `${f}.domain` });
+            models.push(r.model);
+        }
+        const merged = mergeDomains(models as never) as Record<string, any>;
+        expect(merged.organizations[0].contexts.map((c: Record<string, unknown>) => c.name)).toEqual(['DriverManagement', 'GeolocationRouting', 'Payment', 'RideManagement', 'RiderManagement', 'Shared']);
+        expect(a.calls[0].domainSha256).toBe(sha256(canonicalJson(merged)));
     }, TIMEOUT);
 });
 
@@ -374,14 +399,14 @@ describe('the specy CLI', () => {
 // The real synthy, when a sibling checkout is built and knows `generation`
 // ---------------------------------------------------------------------------
 
-const realSynthy = resolve(REPO_ROOT, '../synthy/dist/cli.js');
+const realSynthy = resolve(REPO_ROOT, '../synthesis/dist/cli.js');
 const realKnowsGeneration = (() => {
     if (!existsSync(realSynthy)) return false;
     const help = spawnSync(process.execPath, [realSynthy, '--help'], { encoding: 'utf8' });
-    return /^\s*synthy generation\b/m.test(`${help.stdout}\n${help.stderr}`);
+    return /^\s*synthesis generation\b/m.test(`${help.stdout}\n${help.stderr}`);
 })();
 
-describe.skipIf(!realKnowsGeneration)('specy instances, against the real synthy (../synthy/dist/cli.js)', () => {
+describe.skipIf(!realKnowsGeneration)('specy instances, against the real synthy (../synthesis/dist/cli.js)', () => {
     it('gives the same generation from the four encodings of orders.domain, but for model.file, model.sha256 and createdAt', async () => {
         const docs: Record<string, any>[] = [];
         for (const format of ['dsl', 'json', 'yaml', 'markdown'] as const) {

@@ -345,7 +345,7 @@ export function printPin(w: IndentWriter, p: Rec): void {
 }
 
 export function copyHead(c: Rec): string {
-    const parts = [`${c.target} from ${c.source}`];
+    const parts = [c.source === undefined ? `${c.target}` : `${c.target} from ${c.source}`];
     if (c.where !== undefined) parts.push(`where ${c.where}`);
     const r = c.refresh as Rec | undefined;
     if (r) parts.push(r.every === '1d' && r.at !== undefined ? `refreshed daily at ${clockToken(r.at)}` : `refreshed every ${durationToken(r.every)}${r.at !== undefined ? ` at ${clockToken(r.at)}` : ''}`);
@@ -357,13 +357,16 @@ export function copyHead(c: Rec): string {
 export function copyFieldLine(f: Rec): string {
     const drift = f.drift as Rec | undefined;
     const rate = drift?.rate !== undefined ? ` ${pct(drift.rate)}` : '';
-    if (f.from === undefined) return `${f.field} = omitted${rate}`;
+    if (f.from === undefined) return drift && drift.kind !== 'omitted' ? `${f.field} ${drift.kind}${rate}` : `${f.field} = omitted${rate}`;
     return `${f.field} = ${f.from}${drift ? ` ${drift.kind}${rate}` : ''}`;
 }
 
 export function printCopy(w: IndentWriter, c: Rec): void {
+    const fields = (c.fields as Rec[] | undefined) ?? [];
+    // the source and the fields the model gives: the copy keeps its schedule and its drift
+    if (!fields.length && c.source === undefined) return void w.line(copyHead(c));
     w.block(copyHead(c), () => {
-        for (const f of (c.fields as Rec[]) ?? []) w.line(copyFieldLine(f));
+        for (const f of fields) w.line(copyFieldLine(f));
     });
 }
 

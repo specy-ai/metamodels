@@ -1,16 +1,21 @@
-import type { AstNode, ValidationAcceptor, ValidationChecks } from 'langium';
+import { AstUtils, UriUtils, type AstNode, type LangiumDocuments, type ValidationAcceptor, type ValidationChecks } from 'langium';
 import type {
     SpecyDomainAstType,
     AggregateDef,
     AgreementDef,
+    Constraint,
     EnumDef,
     EscalationChainDef,
     EventDef,
     InterfaceDef,
     OrganizationDef,
+    PreconditionClause,
+    ReactionDef,
     ReadOnlyEntityDef,
     ValueDef,
 } from '../generated/ast.js';
+import * as ast from '../generated/ast.js';
+import { derivedCollectionNames, pluralsOf } from './owned-collections.js';
 import type { SpecyDomainServices } from './specy-domain-module.js';
 
 /**
@@ -34,12 +39,111 @@ export function registerValidationChecks(services: SpecyDomainServices): void {
         EventDef: validator.checkEventAboutEntityCarriesItsIdentifier,
         InterfaceDef: validator.checkInterfaceRoleConsistency,
         OrganizationDef: validator.checkContextsModelDeclaredSubdomains,
-        ReadOnlyEntityDef: validator.checkProjectedByRequiresProjection,
+        ReadOnlyEntityDef: [validator.checkProjectedByRequiresProjection, validator.checkRefreshRequiresProjection, validator.checkSourceEntityAndMap],
+        PreconditionClause: validator.checkRaisingNamesAnErrorEvent,
+        ReactionDef: validator.checkReactionArguments,
+        Constraint: validator.checkScaleOnDecimal,
+        DomainFile: [validator.checkTypeNamesDeclared, validator.checkNamesResolve],
     };
     registry.register(checks, validator);
 }
 
 export class SpecyDomainValidator {
+    private readonly documents?: LangiumDocuments;
+
+    constructor(services?: { shared: { workspace: { LangiumDocuments: LangiumDocuments } } }) {
+        this.documents = services?.shared.workspace.LangiumDocuments;
+    }
+
+    /**
+     * The roots of the model a file belongs to: itself, and the other domain files
+     * built beside it (the files of one organization, parsed together).
+     */
+    private modelRoots(file: ast.DomainFile): AstNode[] {
+        const doc = AstUtils.getDocument(file);
+        const dir = UriUtils.dirname(doc.uri).toString();
+        const others = (this.documents?.all.toArray() ?? []).filter(d => d !== doc && UriUtils.dirname(d.uri).toString() === dir && ast.isDomainFile(d.parseResult?.value)).map(d => d.parseResult.value);
+        return [file, ...others];
+    }
+
+    /**
+     * Advisory: a field, identity or parameter typed by a name no file of the model
+     * declares. The type has no members a rule can read, and no generator can draw it.
+     */
+    checkTypeNamesDeclared(file: ast.DomainFile, accept: ValidationAcceptor): void {
+        const declared = new Set<string>();
+        for (const root of this.modelRoots(file)) {
+            for (const n of AstUtils.streamAllContents(root)) if (ast.isDefinition(n) && typeof (n as { name?: unknown }).name === 'string') declared.add((n as { name: string }).name);
+        }
+        // once per name, at its first use
+        const uses = new Map<string, AstNode[]>();
+        for (const n of AstUtils.streamAllContents(file)) {
+            if (n.$type !== 'FieldType' || typeof (n as ast.FieldType).typeName !== 'string') continue;
+            const name = (n as ast.FieldType).typeName;
+            if (!declared.has(name)) uses.set(name, [...(uses.get(name) ?? []), n]);
+        }
+        for (const [name, nodes] of uses) {
+            const more = nodes.length > 1 ? ` (used ${nodes.length} times in this file)` : '';
+            accept('warning', `${name} is declared by no file of the model${more}: declare it (a value type, an enum, an entity), or type the field with a primitive type.`, { node: nodes[0], property: 'typeName', code: 'undeclared-type' });
+        }
+    }
+
+    /**
+     * Advisory: a one-segment name in an expression that names nothing the model
+     * declares: no field, reference, identity, parameter, variable, enum member,
+     * state, command binding or definition of that name. A bare name is never a
+     * text, so the rule that reads it cannot be read.
+     */
+    checkNamesResolve(file: ast.DomainFile, accept: ValidationAcceptor): void {
+        const known = new Set<string>(['event', 'state_before', 'state_after']);
+        // per aggregate, its child collections no reference names, by their derived names (books for Book)
+        const derivedOf = new Map<string, Map<string, string>>();
+        for (const root of this.modelRoots(file)) {
+            for (const n of AstUtils.streamAllContents(root)) {
+                if (ast.isAggregateDef(n)) {
+                    const named = new Set((n.references?.refs ?? []).map(r => r.target));
+                    const spellings = new Map<string, string>();
+                    for (const child of n.entities?.entities ?? []) {
+                        if (named.has(child)) continue;
+                        for (const spelling of derivedCollectionNames(child)) if (!spellings.has(spelling)) spellings.set(spelling, child);
+                    }
+                    if (spellings.size) derivedOf.set(n.name, spellings);
+                }
+                // what a rule can read: not the name of an organization, a context, a module or a subdomain
+                const named = (n as { name?: unknown }).name;
+                if (typeof named === 'string' && !ast.isOrganizationDef(n) && !ast.isContextDef(n) && !ast.isModuleDef(n) && !ast.isSubdomainDecl(n)) known.add(named);
+                const variable = (n as { variable?: unknown }).variable;
+                if (typeof variable === 'string') known.add(variable);
+                // a command's fields are read through its binding: `placeOrder.customerId`
+                if (ast.isCommandDef(n)) known.add(n.name.charAt(0).toLowerCase() + n.name.slice(1));
+            }
+        }
+        for (const n of AstUtils.streamAllContents(file)) {
+            const read = readPath(n);
+            if (!read) continue;
+            const segments = read.path.segments;
+            if (segments.length !== 1 || segments[0].index) continue;
+            const name = segments[0].value;
+            if (known.has(name)) continue;
+            const at = { node: n, ...(read.property ? { property: read.property } : {}) } as { node: AstNode; property?: string };
+            // a derived name is read in the rules and bodies of the aggregate whose child it names
+            const owner = aggregateOf(n, derivedOf);
+            const child = owner ? derivedOf.get(owner)?.get(name) : undefined;
+            if (owner && child) {
+                const ref = child.charAt(0).toLowerCase() + child.slice(1);
+                accept('warning', `${name} is ${owner}'s unnamed ${child} collection, read by a derived name: a reference to the child names it (references { ${ref}s : ${child} 0..n }).`, { ...at, code: 'derived-collection-name' } as never);
+                continue;
+            }
+            // in an agreement, a participant's population by another spelling (orders, AllOrders)
+            const participant = participantSpelled(n, name);
+            if (participant) {
+                accept('warning', `${name} names the population of ${participant} by another spelling: an agreement names a population by its participant's name, ${participant}.`, { ...at, code: 'population-spelling' } as never);
+                continue;
+            }
+            accept('warning', `${name} names nothing in this model: no field, reference, parameter, variable, enum member or definition of that name. Write it in quotes if it is a text.`, { ...at, code: 'unresolved-name' } as never);
+        }
+    }
+
     /**
      * A bounded context is a model of 1..n subdomains, named with `models`. Each
      * name must be a subdomain its organization declares. Once an organization
@@ -150,6 +254,94 @@ export class SpecyDomainValidator {
     }
 
     /**
+     * A refresh clause (`on change`, `every "…"`) says when a local copy is brought up
+     * to date: a synchronous query keeps none. A schedule is a cron expression of five
+     * fields, or six with the seconds first.
+     */
+    checkRefreshRequiresProjection(entity: ReadOnlyEntityDef, accept: ValidationAcceptor): void {
+        const sync = entity.syncedVia;
+        if (!sync || (!sync.onChange && sync.schedule === undefined)) return;
+        if (sync.pattern !== 'asynchronous-projection') {
+            accept('error', `A refresh clause says when a local copy is refreshed, and \`synced-via ${sync.pattern}\` keeps no copy: refresh only an asynchronous projection.`, { node: sync, property: sync.onChange ? 'onChange' : 'schedule' });
+        } else if (sync.schedule !== undefined && ![5, 6].includes(sync.schedule.trim().split(/\s+/).length)) {
+            accept('warning', `"${sync.schedule}" is not a cron expression of five fields (minute hour day month weekday), or six with the seconds first.`, { node: sync, property: 'schedule' });
+        }
+    }
+
+    /**
+     * `sourced-from Context.Entity { slot = field }`: when the context is one of this
+     * file, the entity is one of its entities or aggregates, each slot the map names
+     * is a member of the read-only entity, once, and each field a member of the
+     * source. A source this file does not declare (an external system, a context of
+     * another file) is not checked here.
+     */
+    checkSourceEntityAndMap(entity: ReadOnlyEntityDef, accept: ValidationAcceptor): void {
+        const from = entity.sourcedFrom;
+        const own = new Set([entity.identity?.name, ...(entity.fields?.fields ?? []).map(f => f.name), ...(entity.references?.refs ?? []).map(r => r.name)].filter(Boolean));
+        const seen = new Set<string>();
+        from.map.forEach((m, index) => {
+            if (seen.has(m.slot)) accept('error', `${m.slot} is mapped twice: a slot takes one field of the source.`, { node: from, property: 'map', index });
+            seen.add(m.slot);
+            if (!own.has(m.slot)) accept('error', `${entity.name} has no slot ${m.slot}: the map names the read-only entity's own fields, then the source field each takes (${[...own].join(', ')}).`, { node: from, property: 'map', index });
+        });
+        if (from.entity === undefined) return;
+        const context = contextNamed(entity, from.source);
+        if (!context) return;
+        const source = definitionsOf(context).find(d => (ast.isEntityDef(d) || ast.isAggregateDef(d)) && d.name === from.entity) as ast.EntityDef | ast.AggregateDef | undefined;
+        if (!source) {
+            const names = definitionsOf(context).filter(d => ast.isEntityDef(d) || ast.isAggregateDef(d)).map(d => (d as ast.EntityDef).name);
+            accept('error', `${from.source} declares no entity or aggregate ${from.entity}${names.length ? ` (${names.join(', ')})` : ''}: a read-only entity copies one of the source context's own.`, { node: from, property: 'entity' });
+            return;
+        }
+        const members = new Set([source.identity?.name, ...(source.fields?.fields ?? []).map(f => f.name), ...(source.references?.refs ?? []).map(r => r.name)].filter(Boolean));
+        from.map.forEach((m, index) => {
+            const head = m.field.split('.')[0];
+            if (!members.has(head)) accept('error', `${from.source}.${from.entity} has no field ${head}: ${m.slot} takes a field of the source (${[...members].join(', ')}).`, { node: from, property: 'map', index });
+        });
+    }
+
+    /** `raising E` names the error event a refusal by the precondition raises: an error event. */
+    checkRaisingNamesAnErrorEvent(pre: PreconditionClause, accept: ValidationAcceptor): void {
+        if (pre.raising === undefined) return;
+        const named = definitionsIn(pre).find(d => (d as { name?: string }).name === pre.raising);
+        if (named && !ast.isErrorEventDef(named)) {
+            accept('error', `${pre.raising} is ${kindOf(named)}: a precondition raises an error event (\`error event ${pre.raising} { … }\`).`, { node: pre, property: 'raising' });
+        }
+    }
+
+    /**
+     * `effects C { field = … }` maps fields of the command it issues, each once. When C
+     * is declared in this file, each field is one of its fields or its identity.
+     */
+    checkReactionArguments(reaction: ReactionDef, accept: ValidationAcceptor): void {
+        const assignments = reaction.effects.assignments;
+        if (!assignments.length) return;
+        const seen = new Set<string>();
+        const command = definitionsIn(reaction).find(d => ast.isCommandDef(d) && d.name === reaction.effects.command) as ast.CommandDef | undefined;
+        const fields = command ? [command.identity?.name, ...command.fields.fields.map(f => f.name)].filter(Boolean) : undefined;
+        for (const a of assignments) {
+            if (seen.has(a.field)) accept('error', `${a.field} is mapped twice: a field of the command takes one value.`, { node: a, property: 'field' });
+            seen.add(a.field);
+            if (fields && !fields.includes(a.field)) {
+                accept('error', `${reaction.effects.command} has no field ${a.field} (${fields.join(', ')}).`, { node: a, property: 'field' });
+            }
+        }
+    }
+
+    /** `scale(n)`: the decimals a decimal field keeps, n a whole number. */
+    checkScaleOnDecimal(c: Constraint, accept: ValidationAcceptor): void {
+        if (c.kind !== 'scale') return;
+        if (!/^\d+$/.test(String(c.numValue ?? ''))) {
+            accept('error', `scale(${c.numValue}) counts decimals: a whole number, 0 or more.`, { node: c, property: 'numValue' });
+        }
+        const field = c.$container as AstNode | undefined;
+        const type = field && (ast.isFieldDecl(field) || ast.isIdentityDecl(field)) ? field.type : undefined;
+        if (type && !(ast.isPrimitiveType(type) && type.value === 'decimal')) {
+            accept('error', `scale applies to a decimal field, and ${(field as ast.FieldDecl).name} is ${ast.isPrimitiveType(type) ? type.value : 'not one'}.`, { node: c, property: 'kind' });
+        }
+    }
+
+    /**
      * An event declared `about E` is a fact about an instance of E, so it must carry
      * a field referencing E's identifier — otherwise the fact cannot be tied back to
      * the thing it happened to.
@@ -157,8 +349,24 @@ export class SpecyDomainValidator {
     checkEventAboutEntityCarriesItsIdentifier(event: EventDef, accept: ValidationAcceptor): void {
         if (!event.about) return;
         const entity = event.about.entity;
-        const expected = `${entity.charAt(0).toLowerCase()}${entity.slice(1)}Id`;
-        const carriesId = event.fields.fields.some(f => f.name.toLowerCase().endsWith('id'));
+        const lower = `${entity.charAt(0).toLowerCase()}${entity.slice(1)}`;
+        // the fields that designate the entity (R2.5 of the operation semantics): `<e>Id`, `<e>` and the
+        // identity's name (clubCode for an identity `code`); and, the event declaring `about E`, a field named
+        // as E's identity with its type (R6.2 fills exactly that field), whatever the type
+        // the entity of that name in the event's own context first: two contexts may each declare one
+        const root = AstUtils.findRootNode(event) as ast.DomainFile;
+        const isTarget = (n: AstNode): n is ast.EntityDef | ast.AggregateDef | ast.ReadOnlyEntityDef => (ast.isEntityDef(n) || ast.isAggregateDef(n) || ast.isReadOnlyEntityDef(n)) && n.name === entity;
+        const context = AstUtils.getContainerOfType(event, ast.isContextDef);
+        const target =
+            (context ? AstUtils.streamAllContents(context).find(isTarget) : undefined) ??
+            this.modelRoots(root).flatMap(r => AstUtils.streamAllContents(r).toArray()).find(isTarget);
+        const identity = target?.identity;
+        const named = identity && identity.name !== 'id' ? `${lower}${identity.name.charAt(0).toUpperCase()}${identity.name.slice(1)}` : undefined;
+        const expected = named ?? `${lower}Id`;
+        const typeText = (t: AstNode | undefined) => t?.$cstNode?.text.replace(/\s+/g, '');
+        const carriesId = event.fields.fields.some(
+            f => f.name.toLowerCase().endsWith('id') || f.name === named || (identity !== undefined && f.name === identity.name && typeText(f.type) === typeText(identity.type)),
+        );
         if (!carriesId) {
             accept(
                 'warning',
@@ -219,6 +427,72 @@ export class SpecyDomainValidator {
             );
         }
     }
+}
+
+/**
+ * The path a node makes a rule read, when it reads one: an operand, the
+ * collection a quantifier or a `foreach` ranges over, the path of `is defined`,
+ * `is null`, `in` and `contains`, the source of a `resolves`. A call's head is a
+ * function or an operation, not a name to resolve.
+ */
+function readPath(n: AstNode): { path: ast.DotPath; property?: string } | undefined {
+    if (ast.isDotPathExpr(n)) return ast.isCallExpr(n.$container) && n.$containerProperty === 'path' ? undefined : n.path ? { path: n.path } : undefined;
+    if (ast.isEveryExpr(n) || ast.isQuantifierExpr(n) || ast.isForeachClause(n) || ast.isSafeForeachClause(n)) return n.collection ? { path: n.collection, property: 'collection' } : undefined;
+    if (ast.isIsDefinedExpr(n) || ast.isIsNotDefinedExpr(n) || ast.isIsNullExpr(n) || ast.isIsNotNullExpr(n) || ast.isInExpr(n) || ast.isNotInExpr(n)) return n.path ? { path: n.path, property: 'path' } : undefined;
+    if (ast.isContainsExpr(n)) return n.target ? { path: n.target, property: 'target' } : undefined;
+    if (ast.isResolvesClause(n)) return n.source ? { path: n.source, property: 'source' } : undefined;
+    return undefined;
+}
+
+/**
+ * The aggregate whose rules and bodies a node is in, among those that have
+ * derived collection names: the aggregate it is declared in, or the one a
+ * module-level invariant is `on`.
+ */
+function aggregateOf(n: AstNode, derivedOf: Map<string, unknown>): string | undefined {
+    for (let at: AstNode | undefined = n; at; at = at.$container) {
+        if (ast.isAggregateDef(at)) return at.name;
+        if (ast.isInvariantDef(at)) {
+            const head = at.scope?.segments[0]?.value;
+            return head && derivedOf.has(head) ? head : undefined;
+        }
+    }
+    return undefined;
+}
+
+/**
+ * The participant of the agreement a node is in that `name` spells otherwise:
+ * its plural (s, es, y → ies), with a lower-case initial, or with `All` before it.
+ */
+function participantSpelled(n: AstNode, name: string): string | undefined {
+    const agreement = AstUtils.getContainerOfType(n, ast.isAgreementDef);
+    if (!agreement) return undefined;
+    return agreement.participants.participants.find(p => {
+        const lower = p.charAt(0).toLowerCase() + p.slice(1);
+        const spellings = [lower, ...pluralsOf(p), ...pluralsOf(lower), `All${p}`, ...pluralsOf(`All${p}`)];
+        return spellings.includes(name);
+    });
+}
+
+/** Every definition of the document the node is in. */
+function definitionsIn(node: AstNode): AstNode[] {
+    const root = AstUtils.findRootNode(node);
+    return AstUtils.streamAllContents(root).filter(n => (n as { $container?: AstNode }).$container !== undefined && ast.isDefinition(n)).toArray();
+}
+
+/** The definitions of a bounded context, through its modules. */
+function definitionsOf(context: ast.ContextDef): AstNode[] {
+    return AstUtils.streamAllContents(context).filter(n => ast.isDefinition(n)).toArray();
+}
+
+/** The bounded context of that name in the document, if it declares one. */
+function contextNamed(node: AstNode, name: string): ast.ContextDef | undefined {
+    return AstUtils.streamAllContents(AstUtils.findRootNode(node)).find(n => ast.isContextDef(n) && n.name === name) as ast.ContextDef | undefined;
+}
+
+function kindOf(def: AstNode): string {
+    const words: Record<string, string> = { EventDef: 'an event', ExternalEventDef: 'an external event', TemporalEventDef: 'a temporal event', CommandDef: 'a command', EntityDef: 'an entity', AggregateDef: 'an aggregate', ValueDef: 'a value type', EnumDef: 'an enum' };
+    return words[def.$type] ?? `a ${def.$type.replace(/Def$/, '').toLowerCase()}`;
 }
 
 /** Find a ValueDef by name anywhere in the same document. */

@@ -230,7 +230,7 @@
     "fields": {
       "source": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "entity_ref",

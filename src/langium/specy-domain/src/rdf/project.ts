@@ -710,6 +710,7 @@ class Projector {
                 for (const e of node.triggeredBy.events) this.link(s, 'triggeredBy', this.resolve(e, EVENT, ctx, 'triggered-by', node), g);
                 if (node.guard) this.emitPredicate(s, 'reactionGuard', `${s}.guard`, node.guard.expr, scope, g, node.guard);
                 this.link(s, 'effects', this.resolve(node.effects.command, COMMAND, ctx, 'effects', node), g);
+                if (node.effects.assignments.length) this.add(s, 'argumentMap', str(this.text(node.effects.assignments, "argument map of a reaction's command (specy:argumentMap)")), g);
                 break;
             case 'InvariantDef':
                 this.emitStandaloneInvariant(node, def, g);
@@ -738,7 +739,16 @@ class Projector {
         const ctx = def.ctx;
         if (node.$type === 'ReadOnlyEntityDef') {
             this.add(s, 'sourcedFrom', this.source(node.sourcedFrom.source), g);
+            const from = node.sourcedFrom;
+            if (from.entity) {
+                const sourceCtx = this.contextNamed(from.source);
+                if (sourceCtx) this.link(s, 'sourceEntity', this.resolve(from.entity, ENTITY, sourceCtx, 'sourced-from', from), g);
+                else this.cov.asText(from, 'source entity of a source this model does not declare (in specy:sourcedFrom)');
+            }
+            if (from.map.length) this.add(s, 'sourceMap', str(this.text(from.map, 'map of slots to source fields (specy:sourceMap)')), g);
             if (node.syncedVia) this.link(s, 'syncedVia', SPECY + (node.syncedVia.pattern === 'synchronous-query' ? 'SynchronousQuery' : 'AsynchronousProjection'), g);
+            if (node.syncedVia?.onChange) this.add(s, 'refreshOnChange', bool(true), g);
+            if (node.syncedVia?.schedule !== undefined) this.add(s, 'refreshSchedule', str(node.syncedVia.schedule), g);
             if (node.projectedBy) this.link(s, 'projectedBy', this.resolve(node.projectedBy.adapter, INFRA, ctx, 'projected-by', node), g);
         }
         this.emitIdentity(def, node.identity, g);
@@ -819,6 +829,9 @@ class Projector {
                 break;
             case 'pattern':
                 this.add(f, 'regex', str(c.strValue!), g);
+                break;
+            case 'scale':
+                this.add(f, 'scale', int(c.numValue!), g);
                 break;
             default:
                 if (c.kind && TEMPORAL_CONSTRAINT[c.kind]) this.link(f, 'temporalConstraint', SPECY + TEMPORAL_CONSTRAINT[c.kind], g);
@@ -989,6 +1002,8 @@ class Projector {
         this.add(s, 'expression', str(this.text(c.exprs, 'predicate expression (specy:expression)')), g);
         this.reads(s, c.exprs, scope, g);
         if (pre) this.add(s, 'violationReason', str((c as ast.PreconditionClause).reason), g);
+        const raising = pre ? (c as ast.PreconditionClause).raising : undefined;
+        if (raising !== undefined) this.link(s, 'raises', this.resolve(raising, EVENT, scope.ctx, 'raising', c), g);
     }
 
     /** A guard, duplicate detection, step condition: a Predicate node. */
@@ -1131,6 +1146,8 @@ class Projector {
             this.link(s, 'to', stateIri(t.target, t), g);
             this.link(s, 'triggeredBy', op, g);
             for (const c of t.conditions) this.emitCondition(c, s, scope, g);
+            for (const e of t.emits) this.link(s, 'emits', this.resolve(e.event, EVENT, owner.ctx, 'emits', e), g);
+            if (t.emits.length) this.add(s, 'body', str(this.text(t.emits, 'the events a transition raises, with their payloads (specy:body)')), g);
         }
     }
 

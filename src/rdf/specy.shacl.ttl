@@ -402,6 +402,7 @@ specysh:ReactionShape a sh:NodeShape ;
     sh:property [
         sh:path specy:effects ; sh:minCount 1 ; sh:maxCount 1 ; sh:class specy:Command ;
         sh:message "A reaction effects exactly one declared command (Reaction: 1..1 effects)."@en ] ;
+    sh:property [ sh:path specy:argumentMap ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:property [
         sh:path specy:reactionGuard ; sh:maxCount 1 ; sh:class specy:Predicate ;
         sh:message "A reaction has at most one guard (Reaction: 0..1 guarded by)."@en ] ;
@@ -582,6 +583,12 @@ specysh:ReadOnlyEntityShape a sh:NodeShape ;
     sh:property [
         sh:path specy:projectedBy ; sh:maxCount 1 ; sh:class specy:InfrastructureService ;
         sh:message "A read-only entity is projected by at most one infrastructure service."@en ] ;
+    sh:property [
+        sh:path specy:sourceEntity ; sh:maxCount 1 ; sh:or ( [ sh:class specy:Entity ] [ sh:class specy:Aggregate ] ) ;
+        sh:message "A read-only entity copies at most one entity or aggregate of its source context (Read-only Entity: 0..1 copies)."@en ] ;
+    sh:property [ sh:path specy:sourceMap ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path specy:refreshOnChange ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path specy:refreshSchedule ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:sparql [
         a sh:SPARQLConstraint ;
         sh:message "Read-only entity {$this} is projected by {?adapter} but is not synced via asynchronous-projection (Read-only Entity: projected by, asynchronous projection only)."@en ;
@@ -683,6 +690,7 @@ specysh:FieldShape a sh:NodeShape ;
     sh:property [ sh:path specy:minLength ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
     sh:property [ sh:path specy:maxLength ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
     sh:property [ sh:path specy:regex ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path specy:scale ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
     sh:property [ sh:path specy:temporalConstraint ; sh:maxCount 1 ; sh:class specy:TemporalConstraint ] ;
     sh:property [
         sh:path specy:refersTo ; sh:maxCount 1 ; sh:class specy:Entity ;
@@ -766,6 +774,10 @@ specysh:TransitionShape a sh:NodeShape ;
         sh:message "A transition is triggered by exactly one declared operation (State machine: each transition 1..1 triggered by an entity operation)."@en ] ;
     sh:property [ sh:path specy:hasPrecondition ; sh:class specy:Precondition ] ;
     sh:property [ sh:path specy:hasPostcondition ; sh:class specy:Postcondition ] ;
+    sh:property [
+        sh:path specy:emits ; sh:class specy:Event ;
+        sh:message "What a transition emits is a declared event."@en ] ;
+    sh:property [ sh:path specy:body ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:sparql [
         a sh:SPARQLConstraint ;
         sh:message "Transition {$this} links state {?state}, which belongs to another state machine."@en ;
@@ -816,6 +828,9 @@ specysh:PreconditionShape a sh:NodeShape ;
     sh:property [
         sh:path specy:violationReason ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
         sh:message "A precondition declares exactly one violation reason (Precondition: 1..1 declares)."@en ] ;
+    sh:property [
+        sh:path specy:raises ; sh:maxCount 1 ; sh:class specy:ErrorEvent ;
+        sh:message "A precondition's refusal raises at most one error event (`raising`)."@en ] ;
     sh:property [
         sh:path [ sh:inversePath specy:hasPrecondition ] ; sh:minCount 1 ; sh:maxCount 1 ;
         sh:or ( [ sh:class specy:Operation ] [ sh:class specy:Transition ] ) ;

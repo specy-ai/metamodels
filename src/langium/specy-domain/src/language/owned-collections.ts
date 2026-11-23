@@ -34,6 +34,21 @@ function singulars(word: string): Set<string> {
     return out;
 }
 
+/** The plurals a collection of `base` may be named by: s, es, y → ies. */
+export function pluralsOf(base: string): string[] {
+    return [`${base}s`, `${base}es`, ...(/y$/.test(base) ? [`${base.slice(0, -1)}ies`] : [])];
+}
+
+/**
+ * The names an aggregate's unnamed collection of `child` may go by in the
+ * model's expressions: the child's name with a lower-case initial or not, and
+ * their plurals. The one spelling rule of the derived name: step 3 below, and
+ * the validator's advisory on a name a rule reads (OPS-W13).
+ */
+export function derivedCollectionNames(child: string): string[] {
+    return [...new Set([lowerFirst(child), child].flatMap(base => [base, ...pluralsOf(base)]))];
+}
+
 const wordsOf = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[\s_]+/).filter(Boolean);
 
 /** Do two names say the same words, each in its singular or its plural? */
@@ -136,8 +151,7 @@ class ModelIndex {
         for (const child of children) {
             if (out.has(child)) continue;
             const base = lowerFirst(child);
-            const plurals = [`${base}s`, `${base}es`, ...(/y$/.test(base) ? [`${base.slice(0, -1)}ies`] : [])];
-            const used = [...plurals, base].find(n => words.has(n) && !taken.has(n) && ![...out.values()].includes(n));
+            const used = [...pluralsOf(base), base].find(n => words.has(n) && !taken.has(n) && ![...out.values()].includes(n));
             out.set(child, used ?? (taken.has(base) ? child : base));
         }
         return out;

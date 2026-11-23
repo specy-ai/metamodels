@@ -52,6 +52,7 @@ import {
     printConstraint,
     reconciliationIsland,
     referenceLine,
+    refreshOf,
     statesIsland,
     type OperationFlavour,
 } from './printer.js';
@@ -203,8 +204,9 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
             islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'entity'), statesIsland(r.stateMachines as Rec[] | undefined, r.operations as OperationModel[] | undefined), invariantsIsland(r.invariants as Rec[] | undefined));
             break;
         case 'read-only-entity':
-            w.label('Sourced from', r.sourcedFrom as string | undefined);
-            w.label('Synced via', r.syncedVia as string | undefined);
+            w.label('Sourced from', r.sourcedFrom === undefined ? undefined : r.sourceEntity ? `${r.sourcedFrom}.${r.sourceEntity}` : (r.sourcedFrom as string));
+            w.labelList('Source map', (r.sourceMap as { slot: string; field: string }[] | undefined)?.map(m => code(`${m.slot} = ${m.field}`)));
+            w.label('Synced via', r.syncedVia === undefined ? undefined : `${r.syncedVia}${refreshOf(r.refresh as Rec | undefined)}`);
             w.label('Projected by', r.projectedBy as string | undefined);
             if (id) w.label('Identity', code(`${id.name} : ${id.type}`));
             writeFields(w, c.fields);
@@ -262,6 +264,7 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
             w.labelInline('Triggered by', r.triggeredBy as string[] | undefined);
             if (r.guard !== undefined) w.label('Guard', code(printExpression(r.guard)));
             w.label('Effects', r.effects as string | undefined);
+            w.labelList('Arguments', (r.arguments as Rec[] | undefined)?.map(a => code(`${a.field} = ${printExpression(a.value)}`)));
             break;
         case 'invariant':
             w.label('On', code(r.on as string | undefined));
@@ -603,8 +606,14 @@ class DomainReader {
                 break;
             case 'read-only entity': {
                 const src = this.take(parts, 'sourced from', 'source', 'owner', 'owned by');
-                if (src) this.b.line(`sourced-from ${nameToken(src.value)}`, src.line);
-                else this.b.error(line, `read-only entity ${name} needs a **Sourced from:** line`, 'MD-SOURCED-FROM');
+                const map = this.take(parts, 'source map', 'map', 'field map', 'maps');
+                const mapped = this.listOf(map);
+                const block = mapped.length ? ` { ${mapped.join(', ')} }` : '';
+                if (src) {
+                    // Context.Entity: the source entity of a context of the model
+                    const qualified = /^([A-Z][a-zA-Z0-9]*)\.([A-Z][a-zA-Z0-9]*)$/.exec(unquoteCode(stripInline(src.value)));
+                    this.b.line(`sourced-from ${qualified ? `${qualified[1]}.${qualified[2]}` : nameToken(src.value)}${block}`, src.line);
+                } else this.b.error(line, `read-only entity ${name} needs a **Sourced from:** line`, 'MD-SOURCED-FROM');
                 const sync = this.take(parts, 'synced via', 'sync');
                 if (sync) this.b.line(`synced-via ${stripInline(sync.value)}`, sync.line);
                 const proj = this.take(parts, 'projected by', 'projection', 'adapter');
@@ -688,7 +697,9 @@ class DomainReader {
                 else this.b.error(line, `reaction ${name} needs a **Triggered by:** line`, 'MD-TRIGGERED-BY');
                 this.exprLabel(parts, 'guard', e => `guard { ${e} }`, 'condition', 'if');
                 const ef = this.take(parts, 'effects', 'effect', 'command', 'then');
-                if (ef) this.b.line(`effects ${unquoteCode(ef.value)}`, ef.line);
+                const args = this.take(parts, 'arguments', 'with', 'mapping');
+                const mapped = this.listOf(args);
+                if (ef) this.b.line(`effects ${unquoteCode(ef.value)}${mapped.length ? ` { ${mapped.join(' ')} }` : ''}`, ef.line);
                 else this.b.error(line, `reaction ${name} needs an **Effects:** line`, 'MD-EFFECTS');
                 break;
             }

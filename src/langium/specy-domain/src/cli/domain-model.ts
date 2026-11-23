@@ -198,6 +198,7 @@ const NODE_KIND: Record<string, string> = {
     ContainsExpr: 'contains',
     DurationLiteral: 'duration',
     CallExpr: 'call',
+    NamedArg: 'named',
     UnaryExpr: 'not',
     ParenExpr: 'paren',
     SetsClause: 'sets',
@@ -213,6 +214,11 @@ const NODE_KIND: Record<string, string> = {
 
 /** Clean a node to a plain object, dropping every `$`-prefixed property. */
 function cleanNode(node: AstNode): Record<string, unknown> {
+    // a compact duration (`24h`) is one token: the same amount and unit as the spaced form
+    if (ast.isDurationLiteral(node) && node.compact !== undefined) {
+        const [, amount, unit] = /^(-?\d+(?:\.\d+)?)(.*)$/.exec(node.compact) ?? [];
+        return { kind: 'duration', amount, unit };
+    }
     const result: Record<string, unknown> = {};
     const kind = NODE_KIND[node.$type];
     if (kind) result.kind = kind;
@@ -484,6 +490,7 @@ function statesOf(block?: ast.StatesBlock) {
                             metadata: metaOf(t.metadata),
                             satisfies: satisfiesOf(t.satisfies),
                             conditions: nonEmpty(t.conditions.map(cleanValue).filter(v => v !== undefined)),
+                            emits: nonEmpty(t.emits.map(cleanValue).filter(v => v !== undefined)),
                         }),
                     ),
                 ),
@@ -592,7 +599,10 @@ function normalizeDefinition(def: ast.Definition): { group: string; construct: C
     } else if (ast.isReadOnlyEntityDef(def)) {
         // Master data: state owned upstream. Observable here, not mutable here.
         base.sourcedFrom = nameOf(def.sourcedFrom.source);
+        base.sourceEntity = def.sourcedFrom.entity ? nameOf(def.sourcedFrom.entity) : undefined;
+        base.sourceMap = nonEmpty(def.sourcedFrom.map.map(m => ({ slot: nameOf(m.slot), field: nameOf(m.field) })));
         base.syncedVia = def.syncedVia?.pattern;
+        base.refresh = def.syncedVia?.onChange ? { mode: 'on-change' } : def.syncedVia?.schedule !== undefined ? { mode: 'every', schedule: def.syncedVia.schedule } : undefined;
         base.projectedBy = def.projectedBy ? nameOf(def.projectedBy.adapter) : undefined;
         base.identity = identityOf(def.identity);
         base.fields = fieldsOf(def.fields);
@@ -653,6 +663,7 @@ function normalizeDefinition(def: ast.Definition): { group: string; construct: C
         base.triggeredBy = def.triggeredBy.events.map(nameOf);
         base.guard = def.guard ? cleanValue(def.guard.expr) : undefined;
         base.effects = nameOf(def.effects.command);
+        base.arguments = nonEmpty(def.effects.assignments.map(a => cleanNode(a)));
     } else if (ast.isInvariantDef(def)) {
         base.on = dotPathToString(def.scope);
         base.must = cleanValue(def.must.expr);
@@ -805,6 +816,47 @@ function normalizeOrganization(org: ast.OrganizationDef): OrganizationModel {
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
+
+/**
+ * The files of one organization as one model (R1.1 of the operation semantics):
+ * organizations of one name merge, their contexts and subdomains in file order;
+ * a file with no organization (a shared kernel's `context Shared { … }`) joins
+ * the organization when the files declare exactly one, and stays at the root
+ * otherwise; modules and loose definitions stay at the root. A model of one file
+ * is that file's.
+ */
+export function mergeDomains(models: DomainModel[]): DomainModel {
+    if (models.length === 1) return models[0];
+    const organizations: OrganizationModel[] = [];
+    const contexts: ContextModel[] = [];
+    const modules: ModuleModel[] = [];
+    const definitions: DefinitionGroups = {};
+    for (const m of models) {
+        for (const o of m.organizations ?? []) {
+            const same = organizations.find(x => x.name === o.name);
+            if (!same) {
+                organizations.push({ ...o, subdomains: o.subdomains ? [...o.subdomains] : undefined, contexts: o.contexts ? [...o.contexts] : undefined });
+                continue;
+            }
+            for (const key of ['description', 'metadata', 'requirementsSource'] as const) if (same[key] === undefined && o[key] !== undefined) (same as unknown as Record<string, unknown>)[key] = o[key];
+            for (const sd of o.subdomains ?? []) if (!(same.subdomains ??= []).some(x => x.name === sd.name)) same.subdomains.push(sd);
+            (same.contexts ??= []).push(...(o.contexts ?? []));
+        }
+        contexts.push(...(m.contexts ?? []));
+        modules.push(...(m.modules ?? []));
+        for (const [group, list] of Object.entries(m.definitions ?? {})) (definitions[group] ??= []).push(...list);
+    }
+    // a kernel shared by the contexts of the one organization is one of its contexts
+    const loose = organizations.length === 1 ? (organizations[0].contexts = [...(organizations[0].contexts ?? []), ...contexts.splice(0)], []) : contexts;
+    return compact({
+        $schema: DOMAIN_MODEL_SCHEMA,
+        parser: { name: 'specy-domain', version: PARSER_VERSION },
+        organizations: nonEmpty(organizations.map(o => compact(o))),
+        contexts: nonEmpty(loose),
+        modules: nonEmpty(modules),
+        definitions: Object.keys(definitions).length ? definitions : undefined,
+    });
+}
 
 export function normalizeDomain(file: ast.DomainFile): DomainModel {
     const organizations: OrganizationModel[] = [];

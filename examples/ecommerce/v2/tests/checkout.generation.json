@@ -1,0 +1,3526 @@
+{
+  "$schema": "https://specy.ai/schemas/generation/1.json",
+  "name": "checkout",
+  "description": "Starter scenario: one population per entity. Add outcomes (curve, total, share, mix, rate, rollup) to declare what the data must add up to.",
+  "kind": "dataset",
+  "synthetic": true,
+  "createdAt": "2026-11-23T06:10:04.615Z",
+  "createdBy": "specy-synthy 0.12.0",
+  "model": {
+    "id": "orders",
+    "file": "../orders.domain",
+    "sha256": "3fba47cc4d68d5f76eed455a2341bfc2e380fae9045c0f36289e3d3ec2f5422c",
+    "digest": "2bfe58905bacb564c576be6f14bf69482e73790dff39c8e3b01a26ea93b2fa16",
+    "parser": {
+      "name": "specy-domain",
+      "version": "2.1.0"
+    }
+  },
+  "recipe": {
+    "tool": "specy-synthy",
+    "version": "0.12.0",
+    "seed": "13",
+    "scenario": {
+      "digest": "82dbc3f4a7bca385",
+      "inline": {
+        "$schema": "https://specy.ai/schemas/synth-scenario/1.json",
+        "name": "starter",
+        "description": "Starter scenario: one population per entity. Add outcomes (curve, total, share, mix, rate, rollup) to declare what the data must add up to.",
+        "domain": "orders.domain",
+        "seed": 13,
+        "horizon": {
+          "from": "2026-10-01",
+          "to": "2026-11-01"
+        },
+        "populations": [
+          {
+            "entity": "Order",
+            "count": 4
+          },
+          {
+            "entity": "Customer",
+            "count": 50
+          },
+          {
+            "entity": "Product",
+            "count": 50
+          },
+          {
+            "entity": "OrderLine",
+            "per": "Order",
+            "min": 1,
+            "max": 3
+          },
+          {
+            "entity": "Payment",
+            "per": "Order",
+            "exactly": 1
+          }
+        ]
+      }
+    },
+    "asOf": "2026-11-01T00:00:00Z",
+    "horizon": {
+      "from": "2026-10-01T00:00:00Z",
+      "to": "2026-11-01T00:00:00Z"
+    },
+    "options": {
+      "checks": "facts"
+    }
+  },
+  "individuals": [
+    {
+      "$entity": "Customer",
+      "$id": "1c9bed8b-4ec1-47d6-b995-c6376c8f859f",
+      "name": "Sample customer 1",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-15T03:06:34Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "030e4a4f-7d08-41a6-b1b0-53c28dd53d54",
+      "name": "Sample customer 2",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "1 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00001",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-08T05:06:35Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "64d0f434-eb8d-4d84-9e77-72ff17c7cf34",
+      "name": "Sample customer 3",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-19T09:14:34Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "fde65959-73d1-40b2-8192-4f5c5327837e",
+      "name": "Sample customer 4",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "2 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00002",
+        "country": "ES"
+      },
+      "createdAt": "2026-10-25T01:55:30Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "f1126c42-6f9f-4c53-a333-311ceab80d08",
+      "name": "Sample customer 5",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "3 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00003",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-30T19:18:43Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "af690499-0aea-4f8b-9216-36ab587a41b3",
+      "name": "Sample customer 6",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-22T09:43:29Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "ce2b4fdb-da28-4d9b-9e5f-0b31ffdf3733",
+      "name": "Sample customer 7",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "4 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00004",
+        "country": "GB"
+      },
+      "createdAt": "2026-10-06T12:17:35Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "7dcbdbcb-6b1e-4f9e-91cf-775b0be17699",
+      "name": "Sample customer 8",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "5 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00005",
+        "country": "GB"
+      },
+      "createdAt": "2026-10-16T08:01:43Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "5e0c6c7b-6ddf-4040-a2fa-94b293ebf418",
+      "name": "Sample customer 9",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-07T04:44:04Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "29766324-6570-4d32-8c1d-6fd25c980def",
+      "name": "Sample customer 10",
+      "status": "suspended",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "6 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00006",
+        "country": "NL"
+      },
+      "createdAt": "2026-10-28T12:17:35Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "18609b86-6359-461e-b01e-76d7fa3d2fef",
+      "name": "Sample customer 11",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "7 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00007",
+        "country": "IT"
+      },
+      "createdAt": "2026-10-28T13:39:50Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "a93e1be8-b04d-438f-b0b1-0c1fff023d29",
+      "name": "Sample customer 12",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-03T17:05:33Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "0a3ebd05-abe5-4581-aff7-654c45f7023f",
+      "name": "Sample customer 13",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "8 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00008",
+        "country": "FR"
+      },
+      "createdAt": "2026-10-12T15:40:50Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "4f2f8c0b-ce15-40a1-ab63-9f43abd2cd87",
+      "name": "Sample customer 14",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "9 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00009",
+        "country": "NL"
+      },
+      "createdAt": "2026-10-27T13:44:00Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "4898e3b9-982c-4656-9e9d-5baabbaf5645",
+      "name": "Sample customer 15",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "10 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00010",
+        "country": "ES"
+      },
+      "createdAt": "2026-10-18T13:21:10Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "1b1d320a-7a56-4289-bc08-f5097546c0cd",
+      "name": "Sample customer 16",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "11 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00011",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-13T09:31:55Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "10ce5631-4d64-4b67-a379-e88662a13aae",
+      "name": "Sample customer 17",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "12 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00012",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-14T10:17:24Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "5ccc197c-c3f3-4908-93d6-a659fa10bd4d",
+      "name": "Sample customer 18",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-12T14:42:13Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "e985541c-f0ea-437b-810f-c04c3a3785f8",
+      "name": "Sample customer 19",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "13 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00013",
+        "country": "ES"
+      },
+      "createdAt": "2026-10-10T15:32:17Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "4cd7c7c2-0cfd-4f15-b56d-5674b0880e43",
+      "name": "Sample customer 20",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "14 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00014",
+        "country": "ES"
+      },
+      "createdAt": "2026-10-01T05:29:43Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "ba60e617-d7b2-4d90-ba06-a3a1bf9925f0",
+      "name": "Sample customer 21",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-19T08:07:24Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "82758289-1f24-458b-9c7e-58d87c0cfb7c",
+      "name": "Sample customer 22",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "15 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00015",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-31T18:26:47Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "05d84f8c-7390-4d1e-b908-307478382a91",
+      "name": "Sample customer 23",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "16 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00016",
+        "country": "FR"
+      },
+      "createdAt": "2026-10-30T20:01:54Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "221bd3df-4477-49e4-acd9-8563723fba72",
+      "name": "Sample customer 24",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "17 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00017",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-09T01:56:20Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "82e627f4-8b24-448c-988d-fab37b4afb99",
+      "name": "Sample customer 25",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "18 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00018",
+        "country": "GB"
+      },
+      "createdAt": "2026-10-17T11:40:09Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "7eaf37a2-14b1-428b-a6ec-811c40166ced",
+      "name": "Sample customer 26",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "19 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00019",
+        "country": "FR"
+      },
+      "createdAt": "2026-10-22T15:50:21Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "dc86268d-ce24-40d0-a002-9fe78c4802b7",
+      "name": "Sample customer 27",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-23T19:53:02Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "f650a6b1-bf65-4bc5-b37c-6152edf2d78f",
+      "name": "Sample customer 28",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-14T12:58:35Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "efc9a683-bd5b-42e6-81e5-4f5d35f633a0",
+      "name": "Sample customer 29",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "20 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00020",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-02T16:00:21Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "9e1bab0c-1004-4285-a561-710ee6b7e281",
+      "name": "Sample customer 30",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "21 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00021",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-09T12:26:02Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "5d32aa8f-0edc-4b63-bce6-40bf3d7d871a",
+      "name": "Sample customer 31",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "22 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00022",
+        "country": "ES"
+      },
+      "createdAt": "2026-10-22T04:53:27Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "a62fab75-8141-46f3-851f-1f734bc11020",
+      "name": "Sample customer 32",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "23 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00023",
+        "country": "FR"
+      },
+      "createdAt": "2026-10-03T07:05:04Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "4a658cc0-1cea-4d2e-9cd3-6c2092fcf585",
+      "name": "Sample customer 33",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "24 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00024",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-26T07:23:36Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "7023794a-3bb9-4d40-8c2a-d967ea0c17e5",
+      "name": "Sample customer 34",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-31T22:34:52Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "05c2eb7a-e05e-4b13-a356-a456c566370c",
+      "name": "Sample customer 35",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-14T01:19:55Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "eb692fa8-4e9c-46ee-971b-c902055023b7",
+      "name": "Sample customer 36",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "25 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00025",
+        "country": "IT"
+      },
+      "createdAt": "2026-10-25T20:01:59Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "1719d0e3-8f47-4fd4-9c3f-943bf92809cb",
+      "name": "Sample customer 37",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "26 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00026",
+        "country": "GB"
+      },
+      "createdAt": "2026-10-02T02:39:11Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "12e0b2f2-18bd-4d2e-bb76-588fda2a1ded",
+      "name": "Sample customer 38",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "27 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00027",
+        "country": "ES"
+      },
+      "createdAt": "2026-10-26T19:46:02Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "d6ea0735-92ae-4055-b245-9ab620421e31",
+      "name": "Sample customer 39",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": null,
+      "createdAt": "2026-10-07T11:22:54Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "46156fee-d63a-43e9-b152-b40c0d2e13f6",
+      "name": "Sample customer 40",
+      "status": "suspended",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "28 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00028",
+        "country": "IT"
+      },
+      "createdAt": "2026-10-04T12:42:52Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "83391dab-ec65-4a3f-9bc8-f98222e30215",
+      "name": "Sample customer 41",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "29 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00029",
+        "country": "GB"
+      },
+      "createdAt": "2026-10-31T02:03:27Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "c29a11c5-42e1-4843-ac39-c4a36d81ae29",
+      "name": "Sample customer 42",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "30 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00030",
+        "country": "IT"
+      },
+      "createdAt": "2026-10-14T07:45:11Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "e57d4787-0532-4169-a0a6-441a6397ef7e",
+      "name": "Sample customer 43",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "31 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00031",
+        "country": "IT"
+      },
+      "createdAt": "2026-10-25T10:01:13Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "f7f02210-d816-47e0-a4c7-b9736c48573d",
+      "name": "Sample customer 44",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "32 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00032",
+        "country": "NL"
+      },
+      "createdAt": "2026-10-30T19:04:39Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "79bae36e-808b-4cab-bce6-a3faf28e68fb",
+      "name": "Sample customer 45",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "33 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00033",
+        "country": "DE"
+      },
+      "createdAt": "2026-10-14T00:52:11Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "353e7ffd-55c1-46f2-8036-aa4b313f968b",
+      "name": "Sample customer 46",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "34 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00034",
+        "country": "IT"
+      },
+      "createdAt": "2026-10-13T14:09:44Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "8e483526-dc45-4491-a467-e7ef5f045925",
+      "name": "Sample customer 47",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "35 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00035",
+        "country": "FR"
+      },
+      "createdAt": "2026-10-03T17:31:30Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "53424b62-1bf5-419d-8c34-be941fdc8661",
+      "name": "Sample customer 48",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "36 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00036",
+        "country": "GB"
+      },
+      "createdAt": "2026-10-05T21:12:53Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "a7438c4f-e33b-4fd1-91db-3e96ef8b59e7",
+      "name": "Sample customer 49",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "37 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00037",
+        "country": "GB"
+      },
+      "createdAt": "2026-10-07T01:34:29Z"
+    },
+    {
+      "$entity": "Customer",
+      "$id": "eb54f253-e5db-4243-9c0a-dc359b2301e0",
+      "name": "Sample customer 50",
+      "status": "active",
+      "birthDate": null,
+      "shippingAddress": {
+        "street": "38 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00038",
+        "country": "IT"
+      },
+      "createdAt": "2026-10-06T01:38:47Z"
+    },
+    {
+      "$entity": "Order",
+      "$id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36",
+      "status": "shipped",
+      "totalAmount": {
+        "amount": 332.87,
+        "currency": "EUR"
+      },
+      "shippingAddress": {
+        "street": "39 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00039",
+        "country": "ES"
+      },
+      "estimatedDelivery": "2026-11-03",
+      "requiredDeliveryBy": "2026-11-06",
+      "placedAt": "2026-10-16T03:33:30Z",
+      "confirmedAt": "2026-10-16T04:44:01Z",
+      "shippedAt": "2026-10-17T00:59:23Z",
+      "deliveredAt": null,
+      "cancelledAt": null,
+      "createdAt": "2026-10-16T03:33:30Z",
+      "customer": {
+        "$ref": "Customer",
+        "id": "79bae36e-808b-4cab-bce6-a3faf28e68fb"
+      },
+      "lines": [
+        {
+          "$entity": "OrderLine",
+          "$id": "043064d8-ad5b-474a-bd80-c50db86522f1",
+          "quantity": 736,
+          "productPrice": {
+            "amount": 223.9,
+            "currency": "EUR"
+          },
+          "total": {
+            "amount": 164790.4,
+            "currency": "EUR"
+          },
+          "product": {
+            "$ref": "Product",
+            "id": "744b5969-db67-4b69-843f-2ba8c6859b54"
+          }
+        },
+        {
+          "$entity": "OrderLine",
+          "$id": "3a1be7d2-756b-4992-b63d-ebe83b37a1d5",
+          "quantity": 994,
+          "productPrice": {
+            "amount": 113.24,
+            "currency": "EUR"
+          },
+          "total": {
+            "amount": 112560.56,
+            "currency": "EUR"
+          },
+          "product": {
+            "$ref": "Product",
+            "id": "5056a275-1fcd-4dd1-9555-0de656e35552"
+          }
+        }
+      ]
+    },
+    {
+      "$entity": "Order",
+      "$id": "439187a6-d63b-4979-bd1b-6e3658191301",
+      "status": "confirmed",
+      "totalAmount": {
+        "amount": 280.43,
+        "currency": "EUR"
+      },
+      "shippingAddress": {
+        "street": "40 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00040",
+        "country": "ES"
+      },
+      "estimatedDelivery": null,
+      "requiredDeliveryBy": "2026-11-18",
+      "placedAt": "2026-10-30T23:42:15Z",
+      "confirmedAt": "2026-10-31T14:21:14Z",
+      "shippedAt": null,
+      "deliveredAt": null,
+      "cancelledAt": null,
+      "createdAt": "2026-10-30T23:42:15Z",
+      "customer": {
+        "$ref": "Customer",
+        "id": "fde65959-73d1-40b2-8192-4f5c5327837e"
+      },
+      "lines": [
+        {
+          "$entity": "OrderLine",
+          "$id": "13b2fcf4-ef97-45e6-8a7d-a66a39b457e5",
+          "quantity": 957,
+          "productPrice": {
+            "amount": 204.84,
+            "currency": "EUR"
+          },
+          "total": {
+            "amount": 196031.88,
+            "currency": "EUR"
+          },
+          "product": {
+            "$ref": "Product",
+            "id": "be7010bc-e60a-49bd-a7b4-c90ac89ac032"
+          }
+        },
+        {
+          "$entity": "OrderLine",
+          "$id": "32e81423-2caf-44eb-ba28-fa4e50ee3d98",
+          "quantity": 949,
+          "productPrice": {
+            "amount": 273.1,
+            "currency": "EUR"
+          },
+          "total": {
+            "amount": 259171.9,
+            "currency": "EUR"
+          },
+          "product": {
+            "$ref": "Product",
+            "id": "ad3b60fb-c47e-4c20-93bb-5b7f6066c407"
+          }
+        }
+      ]
+    },
+    {
+      "$entity": "Order",
+      "$id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+      "status": "confirmed",
+      "totalAmount": {
+        "amount": 515.75,
+        "currency": "EUR"
+      },
+      "shippingAddress": {
+        "street": "41 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00041",
+        "country": "DE"
+      },
+      "estimatedDelivery": null,
+      "requiredDeliveryBy": "2026-11-27",
+      "placedAt": "2026-10-07T06:41:36Z",
+      "confirmedAt": "2026-10-31T14:21:52Z",
+      "shippedAt": null,
+      "deliveredAt": null,
+      "cancelledAt": null,
+      "createdAt": "2026-10-07T06:41:36Z",
+      "customer": {
+        "$ref": "Customer",
+        "id": "a93e1be8-b04d-438f-b0b1-0c1fff023d29"
+      },
+      "lines": [
+        {
+          "$entity": "OrderLine",
+          "$id": "ab65daee-fc00-4f47-9c79-fac1246955a0",
+          "quantity": 587,
+          "productPrice": {
+            "amount": 374.4,
+            "currency": "EUR"
+          },
+          "total": {
+            "amount": 219772.8,
+            "currency": "EUR"
+          },
+          "product": {
+            "$ref": "Product",
+            "id": "6c80f4e5-7dae-49ab-841b-cb69c547b473"
+          }
+        }
+      ]
+    },
+    {
+      "$entity": "Order",
+      "$id": "bcd49479-aa16-46b7-b134-5c705a045d0b",
+      "status": "delivered",
+      "totalAmount": {
+        "amount": 214.78,
+        "currency": "EUR"
+      },
+      "shippingAddress": {
+        "street": "42 Sample Street",
+        "city": "Sampletown",
+        "zipCode": "00042",
+        "country": "DE"
+      },
+      "estimatedDelivery": "2026-11-30",
+      "requiredDeliveryBy": "2026-11-25",
+      "placedAt": "2026-10-02T20:14:43Z",
+      "confirmedAt": "2026-10-03T21:59:18Z",
+      "shippedAt": "2026-10-04T00:03:02Z",
+      "deliveredAt": "2026-10-06T08:22:21Z",
+      "cancelledAt": null,
+      "createdAt": "2026-10-02T20:14:43Z",
+      "customer": {
+        "$ref": "Customer",
+        "id": "efc9a683-bd5b-42e6-81e5-4f5d35f633a0"
+      },
+      "lines": [
+        {
+          "$entity": "OrderLine",
+          "$id": "e3b6d5e3-1ee0-4a16-ae54-59ba53c985b6",
+          "quantity": 133,
+          "productPrice": {
+            "amount": 489.17,
+            "currency": "EUR"
+          },
+          "total": {
+            "amount": 65059.61,
+            "currency": "EUR"
+          },
+          "product": {
+            "$ref": "Product",
+            "id": "1863e3c1-6fa7-4a4a-a0d2-59161645f615"
+          }
+        },
+        {
+          "$entity": "OrderLine",
+          "$id": "0b41f6cc-0e43-41b2-874d-9938a7e8c0ab",
+          "quantity": 833,
+          "productPrice": {
+            "amount": 128.17,
+            "currency": "EUR"
+          },
+          "total": {
+            "amount": 106765.61,
+            "currency": "EUR"
+          },
+          "product": {
+            "$ref": "Product",
+            "id": "c91e3d89-bc20-43b8-8ed0-e83bc493573a"
+          }
+        },
+        {
+          "$entity": "OrderLine",
+          "$id": "edc1b912-9b1d-4c19-a5d3-899a48ef9ee4",
+          "quantity": 431,
+          "productPrice": {
+            "amount": 534.92,
+            "currency": "EUR"
+          },
+          "total": {
+            "amount": 230550.52,
+            "currency": "EUR"
+          },
+          "product": {
+            "$ref": "Product",
+            "id": "3bb5bca0-798c-4ea5-9579-f5bcd04e1f15"
+          }
+        }
+      ]
+    },
+    {
+      "$entity": "Payment",
+      "$id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0",
+      "amount": {
+        "amount": 332.87,
+        "currency": "EUR"
+      },
+      "method": "creditCard",
+      "status": "captured",
+      "processedAt": "2026-10-16T04:38:05Z",
+      "failureReason": "parcel quick",
+      "createdAt": "2026-10-16T04:38:05Z",
+      "order": {
+        "$ref": "Order",
+        "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+      }
+    },
+    {
+      "$entity": "Payment",
+      "$id": "a45198f3-08b5-460f-a669-0231df4afcd0",
+      "amount": {
+        "amount": 280.43,
+        "currency": "EUR"
+      },
+      "method": "paypal",
+      "status": "captured",
+      "processedAt": "2026-10-31T02:13:52Z",
+      "failureReason": "product discount",
+      "createdAt": "2026-10-31T02:13:52Z",
+      "order": {
+        "$ref": "Order",
+        "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+      }
+    },
+    {
+      "$entity": "Payment",
+      "$id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89",
+      "amount": {
+        "amount": 515.75,
+        "currency": "EUR"
+      },
+      "method": "paypal",
+      "status": "captured",
+      "processedAt": "2026-10-07T09:44:24Z",
+      "failureReason": "packaging cheers",
+      "createdAt": "2026-10-07T09:44:24Z",
+      "order": {
+        "$ref": "Order",
+        "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+      }
+    },
+    {
+      "$entity": "Payment",
+      "$id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b",
+      "amount": {
+        "amount": 214.78,
+        "currency": "EUR"
+      },
+      "method": "creditCard",
+      "status": "captured",
+      "processedAt": "2026-10-02T21:13:47Z",
+      "failureReason": "quick careful",
+      "createdAt": "2026-10-02T21:13:47Z",
+      "order": {
+        "$ref": "Order",
+        "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+      }
+    },
+    {
+      "$entity": "Product",
+      "$id": "5056a275-1fcd-4dd1-9555-0de656e35552",
+      "name": "Kestrel Scarf",
+      "description": "Request exchange quality quick",
+      "price": {
+        "amount": 637.24,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 19
+    },
+    {
+      "$entity": "Product",
+      "$id": "155a555c-afe7-42e0-b965-4669066bc47e",
+      "name": "Kestrel Watch",
+      "description": "Quality price gift price",
+      "price": {
+        "amount": 233.47,
+        "currency": "EUR"
+      },
+      "tags": [
+        "discount",
+        "quick",
+        "delivery"
+      ],
+      "rating": 2,
+      "available": true,
+      "stockQuantity": 56
+    },
+    {
+      "$entity": "Product",
+      "$id": "dbe6bf54-d60f-481e-9587-e8c36dbba8ce",
+      "name": "Fen Tent",
+      "description": "Quality stock support fragile packaging",
+      "price": {
+        "amount": 181.22,
+        "currency": "EUR"
+      },
+      "tags": [
+        "quick"
+      ],
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 66
+    },
+    {
+      "$entity": "Product",
+      "$id": "b3b0396b-cb8e-4e74-bb85-e1a35f9f5daa",
+      "name": "Thistle Plant",
+      "description": "Update urgent tracking exchange gift",
+      "price": {
+        "amount": 973.26,
+        "currency": "EUR"
+      },
+      "tags": [
+        "update",
+        "invoice"
+      ],
+      "rating": 5,
+      "available": false,
+      "stockQuantity": 54
+    },
+    {
+      "$entity": "Product",
+      "$id": "541e87e7-7dc8-4774-ba92-593b77a655a1",
+      "name": "Oak Candle",
+      "description": "Exchange discount delay delivery exchange",
+      "price": {
+        "amount": 990.2,
+        "currency": "EUR"
+      },
+      "tags": [
+        "product",
+        "tracking",
+        "quality"
+      ],
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 77
+    },
+    {
+      "$entity": "Product",
+      "$id": "aa165aa5-786b-40cf-a095-a4a4aebf90db",
+      "name": "Rowan Throw",
+      "description": null,
+      "price": {
+        "amount": 608.93,
+        "currency": "EUR"
+      },
+      "tags": [
+        "product",
+        "update",
+        "invoice"
+      ],
+      "rating": 2,
+      "available": true,
+      "stockQuantity": 7
+    },
+    {
+      "$entity": "Product",
+      "$id": "94e167d2-9308-4d3e-a17b-52bbdcb82fa7",
+      "name": "Rowan Trainers",
+      "description": "Tracking careful update discount return pleased",
+      "price": {
+        "amount": 198.19,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": 5,
+      "available": false,
+      "stockQuantity": 6
+    },
+    {
+      "$entity": "Product",
+      "$id": "4c71fffc-d457-48cf-b4fa-6fffeefddfa1",
+      "name": "Rowan Cushion",
+      "description": "Delivery address return guarantee return delivery",
+      "price": {
+        "amount": 434.08,
+        "currency": "EUR"
+      },
+      "tags": [
+        "fragile",
+        "gift",
+        "invoice"
+      ],
+      "rating": 3,
+      "available": true,
+      "stockQuantity": 23
+    },
+    {
+      "$entity": "Product",
+      "$id": "90c0e935-d0e6-4b57-80d3-e01a82121d53",
+      "name": "Alder Print",
+      "description": "Fragile packaging delivery parcel",
+      "price": {
+        "amount": 560.05,
+        "currency": "EUR"
+      },
+      "tags": [
+        "exchange"
+      ],
+      "rating": 1,
+      "available": false,
+      "stockQuantity": 4
+    },
+    {
+      "$entity": "Product",
+      "$id": "1863e3c1-6fa7-4a4a-a0d2-59161645f615",
+      "name": "Cobble Camera",
+      "description": "Return update discount urgent quick gift",
+      "price": {
+        "amount": 848.36,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 21
+    },
+    {
+      "$entity": "Product",
+      "$id": "1fc9192c-9778-4805-a8f8-c61a3dd6705a",
+      "name": "Juniper Headphones",
+      "description": null,
+      "price": {
+        "amount": 588.56,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 53
+    },
+    {
+      "$entity": "Product",
+      "$id": "daac77b7-b82c-4928-94bb-a5614e9ca767",
+      "name": "Juniper Candle",
+      "description": null,
+      "price": {
+        "amount": 585.23,
+        "currency": "EUR"
+      },
+      "tags": [
+        "waiting",
+        "packaging",
+        "available"
+      ],
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 65
+    },
+    {
+      "$entity": "Product",
+      "$id": "df41ba7e-60d3-4150-99e5-bd8b02a782bf",
+      "name": "Heath Cushion",
+      "description": "Pleased delay support fragile careful invoice advice address",
+      "price": {
+        "amount": 501.82,
+        "currency": "EUR"
+      },
+      "tags": [
+        "update",
+        "request",
+        "customer"
+      ],
+      "rating": 2,
+      "available": true,
+      "stockQuantity": 94
+    },
+    {
+      "$entity": "Product",
+      "$id": "b47b5358-ff4b-4e53-834e-aaf7432a750f",
+      "name": "Nimbus Headphones",
+      "description": "Delivery discount available tracking address support address careful parcel",
+      "price": {
+        "amount": 107.92,
+        "currency": "EUR"
+      },
+      "tags": [
+        "gift",
+        "waiting"
+      ],
+      "rating": null,
+      "available": true,
+      "stockQuantity": 29
+    },
+    {
+      "$entity": "Product",
+      "$id": "78cb2c66-86f8-4ee6-a6d5-0da8b9fd0c48",
+      "name": "Dales Hamper",
+      "description": "Order stock parcel available discount",
+      "price": {
+        "amount": 292.14,
+        "currency": "EUR"
+      },
+      "tags": [
+        "advice"
+      ],
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 14
+    },
+    {
+      "$entity": "Product",
+      "$id": "74219990-e142-4e55-ac3e-628d09f24d71",
+      "name": "Willow Watch",
+      "description": "Discount pleased guarantee guarantee product careful return delivery",
+      "price": {
+        "amount": 426.01,
+        "currency": "EUR"
+      },
+      "tags": [
+        "urgent"
+      ],
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 37
+    },
+    {
+      "$entity": "Product",
+      "$id": "562bc87a-54c8-4321-bb4f-995ef5d63124",
+      "name": "Pebble Mug",
+      "description": "Urgent waiting return request",
+      "price": {
+        "amount": 993.68,
+        "currency": "EUR"
+      },
+      "tags": [
+        "discount"
+      ],
+      "rating": null,
+      "available": false,
+      "stockQuantity": 24
+    },
+    {
+      "$entity": "Product",
+      "$id": "00e59685-c259-4abd-aa3d-e4a52761518a",
+      "name": "Ivy Candle",
+      "description": "Gift advice packaging price stock guarantee",
+      "price": {
+        "amount": 125.06,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 90
+    },
+    {
+      "$entity": "Product",
+      "$id": "3cdb4030-c63b-4b32-ae2d-e41e453c7bcd",
+      "name": "Rowan Lamp",
+      "description": "Support address delay waiting request return return",
+      "price": {
+        "amount": 547.83,
+        "currency": "EUR"
+      },
+      "tags": [
+        "quality"
+      ],
+      "rating": null,
+      "available": true,
+      "stockQuantity": 92
+    },
+    {
+      "$entity": "Product",
+      "$id": "d01f1010-1661-4ac5-8c58-c376cebf611f",
+      "name": "Nimbus Print",
+      "description": "Invoice parcel exchange delay",
+      "price": {
+        "amount": 238.38,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 10
+    },
+    {
+      "$entity": "Product",
+      "$id": "ad3b60fb-c47e-4c20-93bb-5b7f6066c407",
+      "name": "Shingle Throw",
+      "description": "Tracking gift packaging quick",
+      "price": {
+        "amount": 969.64,
+        "currency": "EUR"
+      },
+      "tags": [
+        "address",
+        "product"
+      ],
+      "rating": 5,
+      "available": true,
+      "stockQuantity": 58
+    },
+    {
+      "$entity": "Product",
+      "$id": "2c994d5a-60f4-4242-bee8-6a647f74df49",
+      "name": "Bramble Throw",
+      "description": "Available delivery quick discount invoice cheers packaging guarantee",
+      "price": {
+        "amount": 694.85,
+        "currency": "EUR"
+      },
+      "tags": [
+        "address"
+      ],
+      "rating": 1,
+      "available": false,
+      "stockQuantity": 48
+    },
+    {
+      "$entity": "Product",
+      "$id": "742bc917-db81-49b3-ad4f-fd627c218a10",
+      "name": "Juniper Kettle",
+      "description": null,
+      "price": {
+        "amount": 240.91,
+        "currency": "EUR"
+      },
+      "tags": [
+        "tracking",
+        "delay",
+        "available"
+      ],
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 57
+    },
+    {
+      "$entity": "Product",
+      "$id": "5cc31576-ca9b-4737-a8d7-696ade615176",
+      "name": "Juniper Jacket",
+      "description": "Cheers stock gift advice support gift request available",
+      "price": {
+        "amount": 101.67,
+        "currency": "EUR"
+      },
+      "tags": [
+        "quality",
+        "advice",
+        "packaging"
+      ],
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 0
+    },
+    {
+      "$entity": "Product",
+      "$id": "eda4bfc2-cd34-4129-afe5-689721688fd5",
+      "name": "Cobble Watch",
+      "description": "Quick exchange invoice price stock advice advice address quality",
+      "price": {
+        "amount": 113.56,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 50
+    },
+    {
+      "$entity": "Product",
+      "$id": "97d736d5-deb8-4d50-9406-1f468b234b51",
+      "name": "Juniper Vase",
+      "description": null,
+      "price": {
+        "amount": 399.78,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 5,
+      "available": true,
+      "stockQuantity": 98
+    },
+    {
+      "$entity": "Product",
+      "$id": "38de7704-c157-4419-8cc1-5ee1a88aa6df",
+      "name": "Oak Chair",
+      "description": "Delay product urgent available fragile urgent available",
+      "price": {
+        "amount": 936.63,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 34
+    },
+    {
+      "$entity": "Product",
+      "$id": "344d9e7a-d742-4fe2-847c-148e417a818d",
+      "name": "Moor Rucksack",
+      "description": "Waiting tracking update stock quick tracking customer support",
+      "price": {
+        "amount": 215.61,
+        "currency": "EUR"
+      },
+      "tags": [
+        "quick",
+        "urgent",
+        "guarantee"
+      ],
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 67
+    },
+    {
+      "$entity": "Product",
+      "$id": "be7010bc-e60a-49bd-a7b4-c90ac89ac032",
+      "name": "Dales Throw",
+      "description": "Advice parcel cheers packaging careful parcel request urgent invoice",
+      "price": {
+        "amount": 509.36,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": 2,
+      "available": true,
+      "stockQuantity": 62
+    },
+    {
+      "$entity": "Product",
+      "$id": "0c7c7179-38ab-49df-85cc-19910fc5da50",
+      "name": "Ember Teapot",
+      "description": null,
+      "price": {
+        "amount": 311.75,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": null,
+      "available": true,
+      "stockQuantity": 10
+    },
+    {
+      "$entity": "Product",
+      "$id": "4a1fb0ab-7df6-43b6-b4d8-509d449613fa",
+      "name": "Heath Trainers",
+      "description": "Quick update careful quick tracking quick update product",
+      "price": {
+        "amount": 592.37,
+        "currency": "EUR"
+      },
+      "tags": [
+        "exchange",
+        "address"
+      ],
+      "rating": null,
+      "available": false,
+      "stockQuantity": 28
+    },
+    {
+      "$entity": "Product",
+      "$id": "e972ed8b-eb28-461f-b112-c2f6b820611d",
+      "name": "Moor Candle",
+      "description": "Product product delivery gift",
+      "price": {
+        "amount": 759.12,
+        "currency": "EUR"
+      },
+      "tags": [
+        "product",
+        "customer",
+        "return"
+      ],
+      "rating": 3,
+      "available": false,
+      "stockQuantity": 3
+    },
+    {
+      "$entity": "Product",
+      "$id": "1795f5fe-bc54-456d-be78-a59b7a0f37ea",
+      "name": "Shingle Apron",
+      "description": "Cheers advice order customer",
+      "price": {
+        "amount": 971.05,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 63
+    },
+    {
+      "$entity": "Product",
+      "$id": "c91e3d89-bc20-43b8-8ed0-e83bc493573a",
+      "name": "Ivy Lamp",
+      "description": null,
+      "price": {
+        "amount": 177.25,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": null,
+      "available": true,
+      "stockQuantity": 20
+    },
+    {
+      "$entity": "Product",
+      "$id": "7d04da8e-30fe-4fbf-9441-81798aadb707",
+      "name": "Willow Hamper",
+      "description": null,
+      "price": {
+        "amount": 627.9,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": null,
+      "available": true,
+      "stockQuantity": 39
+    },
+    {
+      "$entity": "Product",
+      "$id": "67882376-2bdd-422f-a026-dd78b14a97e6",
+      "name": "Thistle Kettle",
+      "description": "Guarantee quality guarantee return quality urgent guarantee request product",
+      "price": {
+        "amount": 549.54,
+        "currency": "EUR"
+      },
+      "tags": [
+        "return",
+        "stock",
+        "address"
+      ],
+      "rating": null,
+      "available": true,
+      "stockQuantity": 6
+    },
+    {
+      "$entity": "Product",
+      "$id": "4470716f-465e-4ed4-8481-8d390deebd6a",
+      "name": "Cobble Trainers",
+      "description": "Gift address discount order guarantee return gift product",
+      "price": {
+        "amount": 148.78,
+        "currency": "EUR"
+      },
+      "tags": [
+        "invoice",
+        "order",
+        "address"
+      ],
+      "rating": 2,
+      "available": true,
+      "stockQuantity": 64
+    },
+    {
+      "$entity": "Product",
+      "$id": "22e23a23-f5ab-40af-b211-79ef74096f4b",
+      "name": "Nimbus Cushion",
+      "description": "Tracking delay customer price packaging guarantee",
+      "price": {
+        "amount": 931.25,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 2,
+      "available": true,
+      "stockQuantity": 14
+    },
+    {
+      "$entity": "Product",
+      "$id": "05334eea-5065-4960-91e1-895549e9de90",
+      "name": "Harbour Teapot",
+      "description": null,
+      "price": {
+        "amount": 4.1,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": 5,
+      "available": true,
+      "stockQuantity": 68
+    },
+    {
+      "$entity": "Product",
+      "$id": "3bb5bca0-798c-4ea5-9579-f5bcd04e1f15",
+      "name": "Pebble Mug",
+      "description": "Support delivery delivery advice exchange quick customer",
+      "price": {
+        "amount": 38.86,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 13
+    },
+    {
+      "$entity": "Product",
+      "$id": "4bb5ffc3-9cda-431f-b85b-65d77aacbbed",
+      "name": "Juniper Print",
+      "description": "Guarantee careful price urgent delivery invoice",
+      "price": {
+        "amount": 53.58,
+        "currency": "EUR"
+      },
+      "tags": [
+        "exchange",
+        "gift"
+      ],
+      "rating": 3,
+      "available": true,
+      "stockQuantity": 62
+    },
+    {
+      "$entity": "Product",
+      "$id": "5ce8e921-c8b0-4090-9dc2-7c3937234af8",
+      "name": "Willow Cushion",
+      "description": null,
+      "price": {
+        "amount": 186.57,
+        "currency": "EUR"
+      },
+      "tags": [
+        "support"
+      ],
+      "rating": 5,
+      "available": true,
+      "stockQuantity": 85
+    },
+    {
+      "$entity": "Product",
+      "$id": "909f15ae-52c3-4119-8af6-6cdbd06ca08b",
+      "name": "Harbour Teapot",
+      "description": "Parcel discount tracking order product",
+      "price": {
+        "amount": 432.37,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 32
+    },
+    {
+      "$entity": "Product",
+      "$id": "6c80f4e5-7dae-49ab-841b-cb69c547b473",
+      "name": "Kestrel Jacket",
+      "description": "Customer customer product stock update advice packaging",
+      "price": {
+        "amount": 127.05,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 16
+    },
+    {
+      "$entity": "Product",
+      "$id": "7cd527b3-5de5-49c1-804c-0ab978fbf76b",
+      "name": "Thistle Throw",
+      "description": "Delay advice quality address return fragile support price pleased",
+      "price": {
+        "amount": 22.68,
+        "currency": "EUR"
+      },
+      "tags": [],
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 9
+    },
+    {
+      "$entity": "Product",
+      "$id": "e25a46cc-4023-40ae-a638-7b1ab7795d4d",
+      "name": "Fen Desk",
+      "description": "Pleased careful quick customer guarantee waiting update order",
+      "price": {
+        "amount": 304.18,
+        "currency": "EUR"
+      },
+      "tags": [
+        "delay",
+        "available",
+        "invoice"
+      ],
+      "rating": 2,
+      "available": true,
+      "stockQuantity": 30
+    },
+    {
+      "$entity": "Product",
+      "$id": "0ac5ea27-f625-47bd-bc8e-d5cb314ae2c1",
+      "name": "Harbour Rucksack",
+      "description": "Available order product stock update",
+      "price": {
+        "amount": 858.61,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 4,
+      "available": true,
+      "stockQuantity": 14
+    },
+    {
+      "$entity": "Product",
+      "$id": "198d649a-b6d8-4a2d-b90a-334bbc93e2ea",
+      "name": "Moor Rucksack",
+      "description": null,
+      "price": {
+        "amount": 773.98,
+        "currency": "EUR"
+      },
+      "tags": [
+        "waiting",
+        "tracking"
+      ],
+      "rating": null,
+      "available": true,
+      "stockQuantity": 18
+    },
+    {
+      "$entity": "Product",
+      "$id": "744b5969-db67-4b69-843f-2ba8c6859b54",
+      "name": "Moor Mug",
+      "description": "Request invoice address urgent gift",
+      "price": {
+        "amount": 885.46,
+        "currency": "EUR"
+      },
+      "tags": null,
+      "rating": 1,
+      "available": true,
+      "stockQuantity": 58
+    },
+    {
+      "$entity": "Product",
+      "$id": "1bbb65cb-2f3e-4b8b-bd77-49619262943c",
+      "name": "Moor Hamper",
+      "description": "Request pleased return customer guarantee available product careful exchange",
+      "price": {
+        "amount": 952.74,
+        "currency": "EUR"
+      },
+      "tags": [
+        "delay",
+        "price"
+      ],
+      "rating": null,
+      "available": true,
+      "stockQuantity": 37
+    }
+  ],
+  "log": [
+    {
+      "step": 1,
+      "at": "2026-10-02T20:14:43Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+      },
+      "operation": "Place a new order",
+      "command": {
+        "id": "47f4e808-cc2e-45ed-9e87-8b86e5d2ecf0",
+        "name": "PlaceOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "[*]",
+        "to": "draft"
+      },
+      "created": [
+        {
+          "$ref": "Order",
+          "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+        },
+        {
+          "$ref": "OrderLine",
+          "id": "e3b6d5e3-1ee0-4a16-ae54-59ba53c985b6"
+        },
+        {
+          "$ref": "OrderLine",
+          "id": "0b41f6cc-0e43-41b2-874d-9938a7e8c0ab"
+        },
+        {
+          "$ref": "OrderLine",
+          "id": "edc1b912-9b1d-4c19-a5d3-899a48ef9ee4"
+        }
+      ],
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          },
+          "path": "status",
+          "from": null,
+          "to": "draft"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          },
+          "path": "placedAt",
+          "from": null,
+          "to": "2026-10-02T20:14:43Z"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          },
+          "path": "createdAt",
+          "from": null,
+          "to": "2026-10-02T20:14:43Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "e49e91b5-d8bd-4b97-bb9f-6b4d4bdb46cb",
+          "name": "OrderPlaced",
+          "payload": {
+            "orderId": "bcd49479-aa16-46b7-b134-5c705a045d0b",
+            "totalAmount": {
+              "amount": 214.78,
+              "currency": "EUR"
+            },
+            "placedAt": "2026-10-02T20:14:43.000Z",
+            "customerId": "efc9a683-bd5b-42e6-81e5-4f5d35f633a0"
+          }
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "at": "2026-10-02T21:13:47Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Payment",
+        "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+      },
+      "operation": "Process payment for an order",
+      "command": {
+        "id": "1f661ac9-bf3b-4dd6-a7f9-dd7a88e7ba07",
+        "name": "ProcessPayment"
+      },
+      "transition": {
+        "machine": "PaymentLifecycle",
+        "from": "[*]",
+        "to": "pending"
+      },
+      "created": [
+        {
+          "$ref": "Payment",
+          "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+        }
+      ],
+      "changes": [
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+          },
+          "path": "status",
+          "from": null,
+          "to": "pending"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+          },
+          "path": "processedAt",
+          "from": null,
+          "to": "2026-10-02T21:13:47Z"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+          },
+          "path": "createdAt",
+          "from": null,
+          "to": "2026-10-02T21:13:47Z"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+          },
+          "path": "method",
+          "from": null,
+          "to": "creditCard"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "ffba9131-26fa-4cd7-a621-30b924cd332d",
+          "name": "PaymentProcessed",
+          "payload": {
+            "paymentId": "ced5b70b-67d2-48b9-9798-095faa0a1b8b",
+            "orderId": "bcd49479-aa16-46b7-b134-5c705a045d0b",
+            "amount": {
+              "amount": 214.78,
+              "currency": "EUR"
+            },
+            "method": "creditCard",
+            "processedAt": "2026-10-02T21:13:47.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "at": "2026-10-03T05:10:59Z",
+      "kind": "command",
+      "outcome": "rejected",
+      "about": {
+        "$ref": "Order",
+        "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+      },
+      "operation": "Confirm an order after payment",
+      "command": {
+        "id": "acc1d216-f50c-4579-981d-42e634466b96",
+        "name": "ConfirmOrder"
+      },
+      "rejection": {
+        "kind": "precondition",
+        "precondition": "paymentMustBeCaptured",
+        "condition": "Payment.status = captured",
+        "state": "draft",
+        "reason": "An order is only confirmed once its payment has been captured"
+      },
+      "probe": true
+    },
+    {
+      "step": 4,
+      "at": "2026-10-03T12:48:53Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Payment",
+        "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+      },
+      "operation": "Capture a payment",
+      "command": {
+        "id": "981aa866-6b49-461a-96a5-5d39ba83f6e4",
+        "name": "CapturePayment"
+      },
+      "transition": {
+        "machine": "PaymentLifecycle",
+        "from": "pending",
+        "to": "captured"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+          },
+          "path": "status",
+          "from": "pending",
+          "to": "captured"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "1cb9ab67-08c8-4043-9e0d-e3163d9cb07c",
+          "name": "PaymentCaptured",
+          "payload": {
+            "paymentId": "ced5b70b-67d2-48b9-9798-095faa0a1b8b",
+            "orderId": "bcd49479-aa16-46b7-b134-5c705a045d0b",
+            "capturedAt": "2026-10-03T12:48:53.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "at": "2026-10-03T18:04:09Z",
+      "kind": "command",
+      "outcome": "rejected",
+      "about": {
+        "$ref": "Payment",
+        "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+      },
+      "operation": "Refund a captured payment",
+      "command": {
+        "id": "b0a005ad-f63a-4e06-8b05-358e6f6c12c2",
+        "name": "RefundPayment"
+      },
+      "rejection": {
+        "kind": "precondition",
+        "precondition": "orderCancelledForRefund",
+        "condition": "Payment.order.status = cancelled",
+        "state": "captured",
+        "reason": "Only the payment of a cancelled order may be refunded"
+      },
+      "probe": true
+    },
+    {
+      "step": 6,
+      "at": "2026-10-03T21:59:18Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+      },
+      "operation": "Confirm an order after payment",
+      "command": {
+        "id": "933c1d5e-69ea-4905-bde0-496a4af7f995",
+        "name": "ConfirmOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "draft",
+        "to": "confirmed"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          },
+          "path": "status",
+          "from": "draft",
+          "to": "confirmed"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          },
+          "path": "confirmedAt",
+          "from": null,
+          "to": "2026-10-03T21:59:18Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "a9fd7923-987c-4ff3-af61-98a4c2923649",
+          "name": "OrderConfirmed",
+          "payload": {
+            "orderId": "bcd49479-aa16-46b7-b134-5c705a045d0b",
+            "confirmedAt": "2026-10-03T21:59:18.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "at": "2026-10-03T21:59:32Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+      },
+      "operation": "Notify customer when order is confirmed",
+      "command": {
+        "id": "9f4f4764-6fd0-4734-9427-e31046fc6e4d",
+        "name": "NotifyOrderConfirmation"
+      },
+      "exact": false,
+      "events": [
+        {
+          "id": "d32f24c7-ea2e-4824-8223-136c34e8898f",
+          "name": "OrderConfirmationNotified",
+          "payload": {
+            "orderId": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          }
+        }
+      ],
+      "causedBy": {
+        "step": 6,
+        "event": "OrderConfirmed"
+      }
+    },
+    {
+      "step": 8,
+      "at": "2026-10-04T00:03:02Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+      },
+      "operation": "Ship a confirmed order",
+      "command": {
+        "id": "b284e1ad-1d37-4572-9889-d931d3904284",
+        "name": "ShipOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "confirmed",
+        "to": "shipped"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          },
+          "path": "status",
+          "from": "confirmed",
+          "to": "shipped"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          },
+          "path": "shippedAt",
+          "from": null,
+          "to": "2026-10-04T00:03:02Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "1fc2fc17-4f93-46a5-865c-c21519684b4d",
+          "name": "OrderShipped",
+          "payload": {
+            "orderId": "bcd49479-aa16-46b7-b134-5c705a045d0b",
+            "shippedAt": "2026-10-04T00:03:02.000Z",
+            "trackingNumber": null
+          }
+        }
+      ]
+    },
+    {
+      "step": 9,
+      "at": "2026-10-06T08:22:21Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+      },
+      "operation": "Deliver a shipped order",
+      "command": {
+        "id": "9febd4b9-b52a-4be4-b5e1-08bf4a43366a",
+        "name": "DeliverOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "shipped",
+        "to": "delivered"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          },
+          "path": "status",
+          "from": "shipped",
+          "to": "delivered"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          },
+          "path": "deliveredAt",
+          "from": null,
+          "to": "2026-10-06T08:22:21Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "9de1d8cc-04ad-4821-a0f8-c963a3861346",
+          "name": "OrderDelivered",
+          "payload": {
+            "orderId": "bcd49479-aa16-46b7-b134-5c705a045d0b",
+            "deliveredAt": "2026-10-06T08:22:21.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 10,
+      "at": "2026-10-06T08:23:15Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+      },
+      "operation": "Notify customer of delivery",
+      "command": {
+        "id": "884f9ef2-c1ac-4949-9936-fb60569da47e",
+        "name": "NotifyOrderDelivery"
+      },
+      "exact": false,
+      "events": [
+        {
+          "id": "e7da1c71-8e54-4133-965f-8495b89a7ab0",
+          "name": "OrderDeliveryNotified",
+          "payload": {
+            "orderId": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+          }
+        }
+      ],
+      "causedBy": {
+        "step": 9,
+        "event": "OrderDelivered"
+      }
+    },
+    {
+      "step": 11,
+      "at": "2026-10-07T06:41:36Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+      },
+      "operation": "Place a new order",
+      "command": {
+        "id": "49064499-1826-404e-a78e-7c64e7186ef4",
+        "name": "PlaceOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "[*]",
+        "to": "draft"
+      },
+      "created": [
+        {
+          "$ref": "Order",
+          "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+        },
+        {
+          "$ref": "OrderLine",
+          "id": "ab65daee-fc00-4f47-9c79-fac1246955a0"
+        }
+      ],
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+          },
+          "path": "status",
+          "from": null,
+          "to": "draft"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+          },
+          "path": "placedAt",
+          "from": null,
+          "to": "2026-10-07T06:41:36Z"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+          },
+          "path": "createdAt",
+          "from": null,
+          "to": "2026-10-07T06:41:36Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "edbaa9ca-61b1-4000-9219-5817ccffb73e",
+          "name": "OrderPlaced",
+          "payload": {
+            "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+            "totalAmount": {
+              "amount": 515.75,
+              "currency": "EUR"
+            },
+            "placedAt": "2026-10-07T06:41:36.000Z",
+            "customerId": "a93e1be8-b04d-438f-b0b1-0c1fff023d29"
+          }
+        }
+      ]
+    },
+    {
+      "step": 12,
+      "at": "2026-10-07T09:44:24Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Payment",
+        "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+      },
+      "operation": "Process payment for an order",
+      "command": {
+        "id": "d4268478-1c46-4502-908a-07fc9ad1a9dd",
+        "name": "ProcessPayment"
+      },
+      "transition": {
+        "machine": "PaymentLifecycle",
+        "from": "[*]",
+        "to": "pending"
+      },
+      "created": [
+        {
+          "$ref": "Payment",
+          "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+        }
+      ],
+      "changes": [
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+          },
+          "path": "status",
+          "from": null,
+          "to": "pending"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+          },
+          "path": "processedAt",
+          "from": null,
+          "to": "2026-10-07T09:44:24Z"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+          },
+          "path": "createdAt",
+          "from": null,
+          "to": "2026-10-07T09:44:24Z"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+          },
+          "path": "method",
+          "from": null,
+          "to": "paypal"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "be0e83fe-bd18-41b4-a262-ede34426799e",
+          "name": "PaymentProcessed",
+          "payload": {
+            "paymentId": "ace6fe03-02ed-4417-8b97-2aff6ae91c89",
+            "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+            "amount": {
+              "amount": 515.75,
+              "currency": "EUR"
+            },
+            "method": "paypal",
+            "processedAt": "2026-10-07T09:44:24.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 13,
+      "at": "2026-10-16T03:33:30Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+      },
+      "operation": "Place a new order",
+      "command": {
+        "id": "c9f87766-1ff9-43e0-ab13-8446f63da5ac",
+        "name": "PlaceOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "[*]",
+        "to": "draft"
+      },
+      "created": [
+        {
+          "$ref": "Order",
+          "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+        },
+        {
+          "$ref": "OrderLine",
+          "id": "043064d8-ad5b-474a-bd80-c50db86522f1"
+        },
+        {
+          "$ref": "OrderLine",
+          "id": "3a1be7d2-756b-4992-b63d-ebe83b37a1d5"
+        }
+      ],
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+          },
+          "path": "status",
+          "from": null,
+          "to": "draft"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+          },
+          "path": "placedAt",
+          "from": null,
+          "to": "2026-10-16T03:33:30Z"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+          },
+          "path": "createdAt",
+          "from": null,
+          "to": "2026-10-16T03:33:30Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "f25a0ef8-a2d3-4608-bbb2-133db58f9742",
+          "name": "OrderPlaced",
+          "payload": {
+            "orderId": "35366ad8-aa6e-48f8-b6b8-f232e12caa36",
+            "totalAmount": {
+              "amount": 332.87,
+              "currency": "EUR"
+            },
+            "placedAt": "2026-10-16T03:33:30.000Z",
+            "customerId": "79bae36e-808b-4cab-bce6-a3faf28e68fb"
+          }
+        }
+      ]
+    },
+    {
+      "step": 14,
+      "at": "2026-10-16T04:38:05Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Payment",
+        "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+      },
+      "operation": "Process payment for an order",
+      "command": {
+        "id": "5bb76eba-540f-490e-a096-f95357ce4582",
+        "name": "ProcessPayment"
+      },
+      "transition": {
+        "machine": "PaymentLifecycle",
+        "from": "[*]",
+        "to": "pending"
+      },
+      "created": [
+        {
+          "$ref": "Payment",
+          "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+        }
+      ],
+      "changes": [
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+          },
+          "path": "status",
+          "from": null,
+          "to": "pending"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+          },
+          "path": "processedAt",
+          "from": null,
+          "to": "2026-10-16T04:38:05Z"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+          },
+          "path": "createdAt",
+          "from": null,
+          "to": "2026-10-16T04:38:05Z"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+          },
+          "path": "method",
+          "from": null,
+          "to": "creditCard"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "39fcef68-141a-4463-bad6-63219bdc0186",
+          "name": "PaymentProcessed",
+          "payload": {
+            "paymentId": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0",
+            "orderId": "35366ad8-aa6e-48f8-b6b8-f232e12caa36",
+            "amount": {
+              "amount": 332.87,
+              "currency": "EUR"
+            },
+            "method": "creditCard",
+            "processedAt": "2026-10-16T04:38:05.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 15,
+      "at": "2026-10-16T04:42:24Z",
+      "kind": "command",
+      "outcome": "rejected",
+      "about": {
+        "$ref": "Order",
+        "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+      },
+      "operation": "Confirm an order after payment",
+      "command": {
+        "id": "927956d8-debd-483c-a8ca-f12c7522199d",
+        "name": "ConfirmOrder"
+      },
+      "rejection": {
+        "kind": "precondition",
+        "precondition": "paymentMustBeCaptured",
+        "condition": "Payment.status = captured",
+        "state": "draft",
+        "reason": "An order is only confirmed once its payment has been captured"
+      },
+      "probe": true
+    },
+    {
+      "step": 16,
+      "at": "2026-10-16T04:42:37Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Payment",
+        "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+      },
+      "operation": "Capture a payment",
+      "command": {
+        "id": "2bdc741b-d746-4a56-b27e-11996f2e3e3e",
+        "name": "CapturePayment"
+      },
+      "transition": {
+        "machine": "PaymentLifecycle",
+        "from": "pending",
+        "to": "captured"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+          },
+          "path": "status",
+          "from": "pending",
+          "to": "captured"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "0193d9d2-8844-47ba-89fd-8e6b74110720",
+          "name": "PaymentCaptured",
+          "payload": {
+            "paymentId": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0",
+            "orderId": "35366ad8-aa6e-48f8-b6b8-f232e12caa36",
+            "capturedAt": "2026-10-16T04:42:37.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 17,
+      "at": "2026-10-16T04:43:48Z",
+      "kind": "command",
+      "outcome": "rejected",
+      "about": {
+        "$ref": "Payment",
+        "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+      },
+      "operation": "Refund a captured payment",
+      "command": {
+        "id": "c411f2cf-04e1-4e88-b5a2-ac5e71299256",
+        "name": "RefundPayment"
+      },
+      "rejection": {
+        "kind": "precondition",
+        "precondition": "orderCancelledForRefund",
+        "condition": "Payment.order.status = cancelled",
+        "state": "captured",
+        "reason": "Only the payment of a cancelled order may be refunded"
+      },
+      "probe": true
+    },
+    {
+      "step": 18,
+      "at": "2026-10-16T04:44:01Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+      },
+      "operation": "Confirm an order after payment",
+      "command": {
+        "id": "a68bc61f-96c2-4dc7-8847-4c0546dd96f0",
+        "name": "ConfirmOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "draft",
+        "to": "confirmed"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+          },
+          "path": "status",
+          "from": "draft",
+          "to": "confirmed"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+          },
+          "path": "confirmedAt",
+          "from": null,
+          "to": "2026-10-16T04:44:01Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "f3731bc1-e551-4ea8-b5b0-19f6c5eeba32",
+          "name": "OrderConfirmed",
+          "payload": {
+            "orderId": "35366ad8-aa6e-48f8-b6b8-f232e12caa36",
+            "confirmedAt": "2026-10-16T04:44:01.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 19,
+      "at": "2026-10-16T04:44:36Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+      },
+      "operation": "Notify customer when order is confirmed",
+      "command": {
+        "id": "c4c6a9f0-be5d-41d2-92ab-a87a02c3c253",
+        "name": "NotifyOrderConfirmation"
+      },
+      "exact": false,
+      "events": [
+        {
+          "id": "a1151491-f65a-4f61-b55d-56cae7b5eeae",
+          "name": "OrderConfirmationNotified",
+          "payload": {
+            "orderId": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+          }
+        }
+      ],
+      "causedBy": {
+        "step": 18,
+        "event": "OrderConfirmed"
+      }
+    },
+    {
+      "step": 20,
+      "at": "2026-10-17T00:59:23Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+      },
+      "operation": "Ship a confirmed order",
+      "command": {
+        "id": "6a4b970a-adb3-428d-b1ed-68ec2740977f",
+        "name": "ShipOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "confirmed",
+        "to": "shipped"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+          },
+          "path": "status",
+          "from": "confirmed",
+          "to": "shipped"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+          },
+          "path": "shippedAt",
+          "from": null,
+          "to": "2026-10-17T00:59:23Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "8fe208a0-c8fb-4125-8e19-7aec67d76152",
+          "name": "OrderShipped",
+          "payload": {
+            "orderId": "35366ad8-aa6e-48f8-b6b8-f232e12caa36",
+            "shippedAt": "2026-10-17T00:59:23.000Z",
+            "trackingNumber": null
+          }
+        }
+      ]
+    },
+    {
+      "step": 21,
+      "at": "2026-10-30T23:42:15Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+      },
+      "operation": "Place a new order",
+      "command": {
+        "id": "f4dd234e-453e-4bd6-81a3-0e0bbc6c7ce8",
+        "name": "PlaceOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "[*]",
+        "to": "draft"
+      },
+      "created": [
+        {
+          "$ref": "Order",
+          "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+        },
+        {
+          "$ref": "OrderLine",
+          "id": "13b2fcf4-ef97-45e6-8a7d-a66a39b457e5"
+        },
+        {
+          "$ref": "OrderLine",
+          "id": "32e81423-2caf-44eb-ba28-fa4e50ee3d98"
+        }
+      ],
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+          },
+          "path": "status",
+          "from": null,
+          "to": "draft"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+          },
+          "path": "placedAt",
+          "from": null,
+          "to": "2026-10-30T23:42:15Z"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+          },
+          "path": "createdAt",
+          "from": null,
+          "to": "2026-10-30T23:42:15Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "349d2ab2-247f-4ee1-80d9-5d4ca45cd463",
+          "name": "OrderPlaced",
+          "payload": {
+            "orderId": "439187a6-d63b-4979-bd1b-6e3658191301",
+            "totalAmount": {
+              "amount": 280.43,
+              "currency": "EUR"
+            },
+            "placedAt": "2026-10-30T23:42:15.000Z",
+            "customerId": "fde65959-73d1-40b2-8192-4f5c5327837e"
+          }
+        }
+      ]
+    },
+    {
+      "step": 22,
+      "at": "2026-10-31T01:48:28Z",
+      "kind": "command",
+      "outcome": "rejected",
+      "about": {
+        "$ref": "Order",
+        "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+      },
+      "operation": "Confirm an order after payment",
+      "command": {
+        "id": "8a155d1d-cb07-4d7d-ab6b-2baf940c1bee",
+        "name": "ConfirmOrder"
+      },
+      "rejection": {
+        "kind": "precondition",
+        "precondition": "paymentMustBeCaptured",
+        "condition": "Payment.status = captured",
+        "state": "draft",
+        "reason": "An order is only confirmed once its payment has been captured"
+      },
+      "probe": true
+    },
+    {
+      "step": 23,
+      "at": "2026-10-31T02:13:52Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Payment",
+        "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+      },
+      "operation": "Process payment for an order",
+      "command": {
+        "id": "d3cf6f49-3579-4da3-8d02-071dd8c990e1",
+        "name": "ProcessPayment"
+      },
+      "transition": {
+        "machine": "PaymentLifecycle",
+        "from": "[*]",
+        "to": "pending"
+      },
+      "created": [
+        {
+          "$ref": "Payment",
+          "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+        }
+      ],
+      "changes": [
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+          },
+          "path": "status",
+          "from": null,
+          "to": "pending"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+          },
+          "path": "processedAt",
+          "from": null,
+          "to": "2026-10-31T02:13:52Z"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+          },
+          "path": "createdAt",
+          "from": null,
+          "to": "2026-10-31T02:13:52Z"
+        },
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+          },
+          "path": "method",
+          "from": null,
+          "to": "paypal"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "098899a0-3a83-4216-927c-725ec97091a1",
+          "name": "PaymentProcessed",
+          "payload": {
+            "paymentId": "a45198f3-08b5-460f-a669-0231df4afcd0",
+            "orderId": "439187a6-d63b-4979-bd1b-6e3658191301",
+            "amount": {
+              "amount": 280.43,
+              "currency": "EUR"
+            },
+            "method": "paypal",
+            "processedAt": "2026-10-31T02:13:52.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 24,
+      "at": "2026-10-31T04:35:01Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Payment",
+        "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+      },
+      "operation": "Capture a payment",
+      "command": {
+        "id": "3c1d32f3-ab90-400c-8304-d2f6f18648f6",
+        "name": "CapturePayment"
+      },
+      "transition": {
+        "machine": "PaymentLifecycle",
+        "from": "pending",
+        "to": "captured"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+          },
+          "path": "status",
+          "from": "pending",
+          "to": "captured"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "25d2bb96-cfa2-4a00-8c09-cb33adcc165d",
+          "name": "PaymentCaptured",
+          "payload": {
+            "paymentId": "a45198f3-08b5-460f-a669-0231df4afcd0",
+            "orderId": "439187a6-d63b-4979-bd1b-6e3658191301",
+            "capturedAt": "2026-10-31T04:35:01.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 25,
+      "at": "2026-10-31T08:24:36Z",
+      "kind": "command",
+      "outcome": "rejected",
+      "about": {
+        "$ref": "Payment",
+        "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+      },
+      "operation": "Refund a captured payment",
+      "command": {
+        "id": "6faa4543-a529-4bbb-9429-f2303ec2ccc1",
+        "name": "RefundPayment"
+      },
+      "rejection": {
+        "kind": "precondition",
+        "precondition": "orderCancelledForRefund",
+        "condition": "Payment.order.status = cancelled",
+        "state": "captured",
+        "reason": "Only the payment of a cancelled order may be refunded"
+      },
+      "probe": true
+    },
+    {
+      "step": 26,
+      "at": "2026-10-31T14:21:14Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+      },
+      "operation": "Confirm an order after payment",
+      "command": {
+        "id": "12059a1c-65b9-4fe0-b1c4-6dfd45650c16",
+        "name": "ConfirmOrder"
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "draft",
+        "to": "confirmed"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+          },
+          "path": "status",
+          "from": "draft",
+          "to": "confirmed"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+          },
+          "path": "confirmedAt",
+          "from": null,
+          "to": "2026-10-31T14:21:14Z"
+        }
+      ],
+      "exact": false,
+      "events": [
+        {
+          "id": "7e233aeb-a9d2-4bef-9180-6a67465c9d1f",
+          "name": "OrderConfirmed",
+          "payload": {
+            "orderId": "439187a6-d63b-4979-bd1b-6e3658191301",
+            "confirmedAt": "2026-10-31T14:21:14.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "step": 27,
+      "at": "2026-10-31T14:21:52Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+      },
+      "operation": "Notify customer when order is confirmed",
+      "command": {
+        "id": "c4829e99-f4c6-44f5-97d0-0a86b4da3952",
+        "name": "NotifyOrderConfirmation"
+      },
+      "exact": false,
+      "events": [
+        {
+          "id": "fdb21557-284c-4901-953d-dd7896c27ef5",
+          "name": "OrderConfirmationNotified",
+          "payload": {
+            "orderId": "439187a6-d63b-4979-bd1b-6e3658191301"
+          }
+        }
+      ],
+      "causedBy": {
+        "step": 26,
+        "event": "OrderConfirmed"
+      }
+    },
+    {
+      "step": 28,
+      "at": "2026-10-31T14:21:52Z",
+      "kind": "command",
+      "outcome": "rejected",
+      "about": {
+        "$ref": "Order",
+        "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+      },
+      "operation": "Confirm an order after payment",
+      "command": {
+        "name": "ConfirmOrder",
+        "arguments": {
+          "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+        }
+      },
+      "rejection": {
+        "kind": "precondition",
+        "precondition": "paymentMustBeCaptured",
+        "condition": "Payment.status = captured",
+        "reason": "An order is only confirmed once its payment has been captured",
+        "unknown": false
+      },
+      "origin": "invocation"
+    },
+    {
+      "step": 29,
+      "at": "2026-10-31T14:21:52Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Payment",
+        "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+      },
+      "operation": "Capture a payment",
+      "command": {
+        "name": "CapturePayment",
+        "arguments": {
+          "paymentId": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+        }
+      },
+      "transition": {
+        "machine": "PaymentLifecycle",
+        "from": "pending",
+        "to": "captured"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Payment",
+            "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+          },
+          "path": "status",
+          "from": "pending",
+          "to": "captured"
+        }
+      ],
+      "exact": true,
+      "events": [
+        {
+          "id": "f0b9909d-b81b-4ed5-b1ae-c6c567c1b992",
+          "name": "PaymentCaptured",
+          "payload": {
+            "paymentId": "ace6fe03-02ed-4417-8b97-2aff6ae91c89",
+            "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+            "capturedAt": "2026-10-31T14:21:52Z"
+          }
+        }
+      ],
+      "calls": [],
+      "defects": [],
+      "alerts": [],
+      "origin": "invocation"
+    },
+    {
+      "step": 30,
+      "at": "2026-10-31T14:21:52Z",
+      "kind": "command",
+      "outcome": "accepted",
+      "about": {
+        "$ref": "Order",
+        "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+      },
+      "operation": "Confirm an order after payment",
+      "command": {
+        "name": "ConfirmOrder",
+        "arguments": {
+          "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+        }
+      },
+      "transition": {
+        "machine": "OrderLifecycle",
+        "from": "draft",
+        "to": "confirmed"
+      },
+      "changes": [
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+          },
+          "path": "confirmedAt",
+          "from": null,
+          "to": "2026-10-31T14:21:52Z"
+        },
+        {
+          "target": {
+            "$ref": "Order",
+            "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+          },
+          "path": "status",
+          "from": "draft",
+          "to": "confirmed"
+        }
+      ],
+      "exact": true,
+      "events": [
+        {
+          "id": "c8b545fc-ec2d-47db-9d46-bba71ff4e7f7",
+          "name": "OrderConfirmed",
+          "payload": {
+            "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+            "confirmedAt": "2026-10-31T14:21:52Z"
+          }
+        }
+      ],
+      "calls": [],
+      "defects": [],
+      "alerts": [],
+      "origin": "invocation"
+    }
+  ],
+  "checks": [
+    {
+      "about": {
+        "$ref": "OrderLine",
+        "id": "043064d8-ad5b-474a-bd80-c50db86522f1"
+      },
+      "label": "total = productPrice × quantity",
+      "holds": true,
+      "detail": "164790.40 = 223.90 × 736",
+      "source": {
+        "kind": "invariant",
+        "name": "OrderLine.lineTotalConsistency"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "OrderLine",
+        "id": "3a1be7d2-756b-4992-b63d-ebe83b37a1d5"
+      },
+      "label": "total = productPrice × quantity",
+      "holds": true,
+      "detail": "112560.56 = 113.24 × 994",
+      "source": {
+        "kind": "invariant",
+        "name": "OrderLine.lineTotalConsistency"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "OrderLine",
+        "id": "13b2fcf4-ef97-45e6-8a7d-a66a39b457e5"
+      },
+      "label": "total = productPrice × quantity",
+      "holds": true,
+      "detail": "196031.88 = 204.84 × 957",
+      "source": {
+        "kind": "invariant",
+        "name": "OrderLine.lineTotalConsistency"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "OrderLine",
+        "id": "32e81423-2caf-44eb-ba28-fa4e50ee3d98"
+      },
+      "label": "total = productPrice × quantity",
+      "holds": true,
+      "detail": "259171.90 = 273.10 × 949",
+      "source": {
+        "kind": "invariant",
+        "name": "OrderLine.lineTotalConsistency"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "OrderLine",
+        "id": "ab65daee-fc00-4f47-9c79-fac1246955a0"
+      },
+      "label": "total = productPrice × quantity",
+      "holds": true,
+      "detail": "219772.80 = 374.40 × 587",
+      "source": {
+        "kind": "invariant",
+        "name": "OrderLine.lineTotalConsistency"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "OrderLine",
+        "id": "e3b6d5e3-1ee0-4a16-ae54-59ba53c985b6"
+      },
+      "label": "total = productPrice × quantity",
+      "holds": true,
+      "detail": "65059.61 = 489.17 × 133",
+      "source": {
+        "kind": "invariant",
+        "name": "OrderLine.lineTotalConsistency"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "OrderLine",
+        "id": "0b41f6cc-0e43-41b2-874d-9938a7e8c0ab"
+      },
+      "label": "total = productPrice × quantity",
+      "holds": true,
+      "detail": "106765.61 = 128.17 × 833",
+      "source": {
+        "kind": "invariant",
+        "name": "OrderLine.lineTotalConsistency"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "OrderLine",
+        "id": "edc1b912-9b1d-4c19-a5d3-899a48ef9ee4"
+      },
+      "label": "total = productPrice × quantity",
+      "holds": true,
+      "detail": "230550.52 = 534.92 × 431",
+      "source": {
+        "kind": "invariant",
+        "name": "OrderLine.lineTotalConsistency"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "Payment",
+        "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+      },
+      "label": "amount = order.totalAmount",
+      "holds": true,
+      "detail": "332.87 = 332.87",
+      "source": {
+        "kind": "invariant",
+        "name": "Payment.paymentMatchesOrder"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "Payment",
+        "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+      },
+      "label": "amount = order.totalAmount",
+      "holds": true,
+      "detail": "280.43 = 280.43",
+      "source": {
+        "kind": "invariant",
+        "name": "Payment.paymentMatchesOrder"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "Payment",
+        "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+      },
+      "label": "amount = order.totalAmount",
+      "holds": true,
+      "detail": "515.75 = 515.75",
+      "source": {
+        "kind": "invariant",
+        "name": "Payment.paymentMatchesOrder"
+      },
+      "enforcement": "rejection"
+    },
+    {
+      "about": {
+        "$ref": "Payment",
+        "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+      },
+      "label": "amount = order.totalAmount",
+      "holds": true,
+      "detail": "214.78 = 214.78",
+      "source": {
+        "kind": "invariant",
+        "name": "Payment.paymentMatchesOrder"
+      },
+      "enforcement": "rejection"
+    }
+  ],
+  "sameValues": [
+    {
+      "from": {
+        "$ref": "Payment",
+        "id": "d87ce4c0-ec3f-4205-9980-4f85fa93ced0"
+      },
+      "to": {
+        "$ref": "Order",
+        "id": "35366ad8-aa6e-48f8-b6b8-f232e12caa36"
+      },
+      "pairs": [
+        [
+          "amount.amount",
+          "totalAmount.amount"
+        ]
+      ],
+      "label": "amount = order.totalAmount"
+    },
+    {
+      "from": {
+        "$ref": "Payment",
+        "id": "a45198f3-08b5-460f-a669-0231df4afcd0"
+      },
+      "to": {
+        "$ref": "Order",
+        "id": "439187a6-d63b-4979-bd1b-6e3658191301"
+      },
+      "pairs": [
+        [
+          "amount.amount",
+          "totalAmount.amount"
+        ]
+      ],
+      "label": "amount = order.totalAmount"
+    },
+    {
+      "from": {
+        "$ref": "Payment",
+        "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+      },
+      "to": {
+        "$ref": "Order",
+        "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+      },
+      "pairs": [
+        [
+          "amount.amount",
+          "totalAmount.amount"
+        ]
+      ],
+      "label": "amount = order.totalAmount"
+    },
+    {
+      "from": {
+        "$ref": "Payment",
+        "id": "ced5b70b-67d2-48b9-9798-095faa0a1b8b"
+      },
+      "to": {
+        "$ref": "Order",
+        "id": "bcd49479-aa16-46b7-b134-5c705a045d0b"
+      },
+      "pairs": [
+        [
+          "amount.amount",
+          "totalAmount.amount"
+        ]
+      ],
+      "label": "amount = order.totalAmount"
+    }
+  ]
+}

@@ -40,7 +40,7 @@ export type SpecyDomainServices = LangiumCoreServices & SpecyDomainAddedServices
  */
 export const SpecyDomainModule: Module<SpecyDomainServices, PartialLangiumCoreServices & SpecyDomainAddedServices> = {
     validation: {
-        SpecyDomainValidator: () => new SpecyDomainValidator(),
+        SpecyDomainValidator: services => new SpecyDomainValidator(services),
     },
 };
 
@@ -87,7 +87,7 @@ export type SpecyDomainLspServices = LangiumServices & SpecyDomainAddedServices;
  */
 export const SpecyDomainLspModule: Module<SpecyDomainLspServices, PartialLangiumServices & SpecyDomainAddedServices> = {
     validation: {
-        SpecyDomainValidator: () => new SpecyDomainValidator(),
+        SpecyDomainValidator: services => new SpecyDomainValidator(services),
     },
 };
 

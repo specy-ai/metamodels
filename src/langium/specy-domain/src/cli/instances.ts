@@ -4,7 +4,7 @@
  *
  *   model (DSL | JSON | YAML | Markdown)
  *     ── read (the format kit) ──► the canonical model JSON, what `specy-domain parse` emits
- *     ── synthy generation <tmp>/<id>.domain.json [<scenario>] ──► a generation
+ *     ── synthesis generation <tmp>/<id>.domain.json [<scenario>] ──► a generation
  *     ── validate (schema + document rules) ──► --out, or stdout
  *
  * Every encoding of one model reaches synthy as the same bytes under the same
@@ -17,8 +17,8 @@
  * order, and synthy's digest and generation read the JSON as it is ordered.
  *
  * synthy is a separate tool and this repository does not depend on it: it is
- * looked up at run time (--synthy, $SYNTHY_CLI, `synthy` on the PATH, a sibling
- * checkout ../synthy/dist/cli.js). Without it the command says where it looked
+ * looked up at run time (--synthy, $SYNTHY_CLI, `synthesis` on the PATH, a sibling
+ * checkout ../synthesis/dist/cli.js). Without it the command says where it looked
  * and stops. Exit codes are synthy's: 0 done, 1 the declarations cannot all
  * hold, 2 usage or input, 3 unexpected.
  */
@@ -28,7 +28,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { detect, detectGeneration, formatDiagnostics, read, readGeneration } from '../formats/index.js';
+import { detect, detectGeneration, formatDiagnostics, readGeneration } from '../formats/index.js';
+import { readOrganization } from './organization.js';
 import { isDateTime } from '../formats/kit/schema.js';
 import { canonicalJson } from '../formats/kit/text.js';
 
@@ -50,7 +51,7 @@ export interface InstancesOptions {
     referenceCount?: string;
     months?: string;
     createdAt?: string;
-    /** synthy's dist/cli.js, or a synthy executable. */
+    /** synthy's dist/cli.js, or a synthesis executable. */
     synthy?: string;
 }
 
@@ -59,7 +60,7 @@ export interface InstancesIo {
     stderr(chunk: string | Uint8Array): void;
     cwd: string;
     env: NodeJS.ProcessEnv;
-    /** The root of this repository, next to which ../synthy is looked for (tests point it elsewhere). */
+    /** The root of this repository, next to which ../synthesis is looked for (tests point it elsewhere). */
     repoRoot?: string;
 }
 
@@ -88,7 +89,7 @@ export interface SynthyCommand {
 
 export type SynthyLookup = { found: SynthyCommand; message?: undefined } | { found?: undefined; message: string };
 
-const isFile = (p: string) => {
+export const isFile = (p: string) => {
     try {
         return fs.statSync(p).isFile();
     } catch {
@@ -106,7 +107,7 @@ function onPath(env: NodeJS.ProcessEnv): string | undefined {
     const exts = process.platform === 'win32' ? ['', ...(env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').map(e => e.toLowerCase())] : [''];
     for (const dir of dirs) {
         for (const ext of exts) {
-            const p = path.join(dir, `synthy${ext}`);
+            const p = path.join(dir, `synthesis${ext}`);
             if (!isFile(p)) continue;
             try {
                 fs.accessSync(p, fs.constants.X_OK);
@@ -120,12 +121,12 @@ function onPath(env: NodeJS.ProcessEnv): string | undefined {
 }
 
 /**
- * synthy, in this order: --synthy, $SYNTHY_CLI, `synthy` on the PATH, the
+ * synthy, in this order: --synthy, $SYNTHY_CLI, `synthesis` on the PATH, the
  * sibling checkout. A path given explicitly (flag or variable) that names no
  * file is an error, not a reason to look elsewhere.
  */
-export function locateSynthy(explicit: string | undefined, env: NodeJS.ProcessEnv, repoRoot: string, cwd: string): SynthyLookup {
-    const hint = 'Point at it with --synthy <path to synthy/dist/cli.js or a synthy executable>, or set SYNTHY_CLI.';
+export function locateSynthy(explicit: string | undefined, env: NodeJS.ProcessEnv, repoRoot: string, cwd: string, purpose = 'specy instances delegates the generation to synthy'): SynthyLookup {
+    const hint = 'Point at it with --synthy <path to synthesis/dist/cli.js or a synthesis executable>, or set SYNTHY_CLI.';
     if (explicit) {
         const p = path.resolve(cwd, explicit);
         return isFile(p) ? { found: commandFor(p, '--synthy') } : { message: `synthy not found at ${p} (--synthy). ${hint}` };
@@ -136,15 +137,15 @@ export function locateSynthy(explicit: string | undefined, env: NodeJS.ProcessEn
     }
     const exe = onPath(env);
     if (exe) return { found: commandFor(exe, 'PATH') };
-    const sibling = path.resolve(repoRoot, '../synthy/dist/cli.js');
+    const sibling = path.resolve(repoRoot, '../synthesis/dist/cli.js');
     if (isFile(sibling)) return { found: commandFor(sibling, 'sibling') };
     return {
         message: [
-            'synthy not found. specy instances delegates the generation to synthy, a separate tool, and looked for it:',
-            '  --synthy <path>      not given',
-            '  $SYNTHY_CLI          not set',
-            '  synthy on the PATH   not found',
-            `  sibling checkout     ${sibling} does not exist (clone synthy next to this repository and run npm run build there)`,
+            `synthy not found. ${purpose}, a separate tool, and looked for it:`,
+            '  --synthy <path>         not given',
+            '  $SYNTHY_CLI             not set',
+            '  synthesis on the PATH   not found',
+            `  sibling checkout        ${sibling} does not exist (clone synthesis next to this repository and run npm run build there)`,
             hint,
         ].join('\n'),
     };
@@ -154,7 +155,7 @@ export function locateSynthy(explicit: string | undefined, env: NodeJS.ProcessEn
 // Names
 // ---------------------------------------------------------------------------
 
-const toPosix = (p: string) => p.split(path.sep).join('/');
+export const toPosix = (p: string) => p.split(path.sep).join('/');
 
 function safeName(s: string): string | undefined {
     const n = s.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '');
@@ -185,8 +186,14 @@ export function defaultName(opts: { out?: string; scenario?: string }, id: strin
  * The parser this package builds (out/cli/index.js, synth.js beside it), so
  * synthy reads a .synth scenario with the parser of the same version.
  */
-function ownParser(): string | undefined {
+export function ownParser(): string | undefined {
     return [path.join(here, 'index.js'), path.resolve(here, '../../out/cli/index.js')].find(p => isFile(p) && isFile(path.join(path.dirname(p), 'synth.js')));
+}
+
+/** Whether `dir` holds the model's stubs folder, `<stem>.stubs/`. */
+export function holdsStubs(dir: string, stem: string): boolean {
+    const folder = path.join(dir, `${stem}.stubs`);
+    return fs.existsSync(folder) && fs.statSync(folder).isDirectory();
 }
 
 // ---------------------------------------------------------------------------
@@ -243,19 +250,17 @@ export async function runInstances(opts: InstancesOptions, io: InstancesIo): Pro
     }
     const synthy = lookup.found;
 
-    const model = await read({
-        text,
-        fileName: modelPath,
-        resolve: rel => {
-            const p = path.resolve(path.dirname(modelPath), rel);
-            return isFile(p) ? fs.readFileSync(p, 'utf8') : undefined;
-        },
+    // the file and the other files of its organization: one model (R1.1)
+    const model = await readOrganization(modelPath, text, rel => {
+        const p = path.resolve(path.dirname(modelPath), rel);
+        return isFile(p) ? fs.readFileSync(p, 'utf8') : undefined;
     });
-    for (const line of formatDiagnostics(display(modelPath), model.diagnostics)) say(line);
+    for (const f of model.files) for (const line of formatDiagnostics(display(f.filePath), f.diagnostics)) say(line);
     if (!model.ok || model.model === undefined) {
-        const errors = model.diagnostics.filter(d => d.severity === 'error').length;
-        return usage(`${display(modelPath)}: ${errors} error(s) in the model; nothing generated`);
+        const errors = model.files.reduce((n, f) => n + f.diagnostics.filter(d => d.severity === 'error').length, 0);
+        return usage(`${model.files.map(f => display(f.filePath)).join(', ')}: ${errors} error(s) in the model; nothing generated`);
     }
+    if (model.files.length > 1) say(`specy instances: the model is ${display(modelPath)} with the other files of its organization: ${model.files.slice(1).map(f => display(f.filePath)).join(', ')}`);
 
     // --- what synthy is given ------------------------------------------------
     const id = modelStem(modelPath);
@@ -303,7 +308,7 @@ export async function runInstances(opts: InstancesOptions, io: InstancesIo): Pro
             return EXIT.unexpected;
         }
         if (run.code !== 0) {
-            say(`specy instances: synthy generation exited with ${run.code}${MEANING[run.code] ? ` (${MEANING[run.code]})` : ''}; nothing written`);
+            say(`specy instances: synthesis generation exited with ${run.code}${MEANING[run.code] ? ` (${MEANING[run.code]})` : ''}; nothing written`);
             return run.code;
         }
 

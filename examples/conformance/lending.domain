@@ -1,0 +1,275 @@
+// =============================================================================
+// Conformance fixture: the language of operation semantics. A fictional lending
+// library in two contexts. Circulation owns the books and their loans; Shopfront
+// shows them to readers, from a copy refreshed every morning and from a live query.
+//
+// It exercises, once each:
+//   - a precondition that names the error event its refusal raises (`raising`);
+//   - a reaction that maps its command's fields from the event (`effects C { … }`);
+//   - a read-only entity naming its source entity and mapping its slots
+//     (`sourced-from Context.Entity { slot = field }`), with a refresh clause on its
+//     asynchronous projection (`every "…"`, `on change`);
+//   - a transition that raises an event of its own (`emits` on a transition);
+//   - a decimal field with a scale (`scale(2)`);
+//   - a single letter as a name (`h`), which the compact durations (`21d`, `6w`)
+//     leave free.
+// =============================================================================
+
+organization Shelfwise :: "A fictional lending library" {
+
+    context Circulation (circ) :: "The books and who has them" {
+        map {
+            upstream Shopfront : OHS
+        }
+
+        module Loans {
+
+            enum LoanStatus {
+                open
+                returned
+                overdue
+            }
+
+            entity Book :: "A copy on the shelves" {
+                identity id : uuid
+                fields {
+                    name : string minLength(1)
+                    shelf : string
+                    lendable : boolean default(true)
+                    fee : decimal min(0) scale(2) :: "The lending fee, in the library's currency"
+                }
+            }
+
+            entity Loan :: "A book lent to a reader" {
+                identity id : uuid
+                fields {
+                    status : LoanStatus default("open")
+                    readerId : uuid
+                    lentAt : datetime
+                    dueAt : datetime
+                    returnedAt : datetime optional
+                    lateFee : decimal optional scale(2)
+                }
+                references {
+                    book : Book 1..1
+                }
+
+                operations {
+                    "Lend a book" on LendBook {
+                        unsafe
+                        resolves Book from lendBook.bookId
+
+                        precondition bookIsLendable :: "Only a lendable book leaves the shelf" {
+                            Book.lendable = true
+                        } rejects "This copy is for reading in the library only" raising LoanRefused
+
+                        creates Loan {
+                            book = Book
+                            readerId = lendBook.readerId
+                            lentAt = now()
+                            dueAt = now() + 21d
+                        }
+
+                        emits BookLent {
+                            loanId = Loan.id
+                            readerId = Loan.readerId
+                            dueAt = Loan.dueAt
+                        }
+                    }
+
+                    "Return a book" on ReturnBook {
+                        unsafe
+                        resolves Loan from returnBook.loanId
+
+                        sets Loan {
+                            returnedAt = now()
+                        }
+                    }
+
+                    "Mark a loan overdue" on MarkOverdue {
+                        unsafe
+                        resolves Loan from markOverdue.loanId
+
+                        sets Loan {
+                            lateFee = 0.50
+                        }
+                    }
+
+                    "Remind the reader" on RemindReader {
+                        unsafe
+                        resolves Loan from remindReader.loanId
+
+                        Reminders.send(readerId = Loan.readerId, text = "Your book is due back")
+
+                        emits ReaderReminded {
+                            loanId = Loan.id
+                        }
+                    }
+                }
+
+                states {
+                    machine LoanLifecycle :: "A loan from the counter back to the shelf" {
+                        state open
+                        state overdue
+                        final returned
+
+                        [*] --> open on "Lend a book"
+                        open --> returned on "Return a book"
+                        open --> overdue on "Mark a loan overdue" {
+                            emits LoanWentOverdue {
+                                loanId = Loan.id
+                                readerId = Loan.readerId
+                            }
+                        }
+                        overdue --> returned on "Return a book" {
+                            emits LateReturn {
+                                loanId = Loan.id
+                                lateFee = Loan.lateFee
+                            }
+                        }
+                    }
+                }
+
+                invariants {
+                    dueAfterLent :: "A loan is due after it was lent" {
+                        dueAt > lentAt
+                        enforcement rejection
+                    }
+                    shortLoans :: "A loan lasts at most six weeks" {
+                        dueAt <= lentAt + 6w
+                        enforcement alert
+                    }
+                }
+            }
+
+            infrastructure service Reminders :: "Writes to readers" {
+                operations {
+                    send(readerId: uuid, text: string) :: "Send a reminder to a reader"
+                }
+            }
+
+            command LendBook {
+                identity commandId : uuid
+                fields {
+                    bookId : uuid
+                    readerId : uuid
+                }
+            }
+
+            command ReturnBook {
+                identity loanId : uuid
+                fields { }
+            }
+
+            command MarkOverdue {
+                identity loanId : uuid
+                fields { }
+            }
+
+            command RemindReader {
+                identity commandId : uuid
+                fields {
+                    loanId : uuid
+                    h : int optional :: "The hour of the day the reminder is sent at"
+                }
+            }
+
+            event BookLent {
+                about Loan
+                caused-by LendBook
+                fields {
+                    loanId : uuid
+                    readerId : uuid
+                    dueAt : datetime
+                }
+            }
+
+            error event LoanRefused :: "A lend the library refused" {
+                caused-by LendBook
+                fields {
+                    bookId : uuid
+                    reason : string
+                }
+            }
+
+            event LoanWentOverdue :: "The due date passed with the book still out" {
+                about Loan
+                fields {
+                    loanId : uuid
+                    readerId : uuid
+                }
+            }
+
+            event LateReturn :: "A book came back after its due date" {
+                about Loan
+                fields {
+                    loanId : uuid
+                    lateFee : decimal scale(2)
+                }
+            }
+
+            event ReaderReminded {
+                about Loan
+                caused-by RemindReader
+                fields {
+                    loanId : uuid
+                }
+            }
+
+            reaction RemindOnOverdue :: "Remind a reader whose book is overdue" {
+                triggered-by LoanWentOverdue
+                effects RemindReader {
+                    loanId = event.loanId
+                    h = 9
+                }
+            }
+        }
+    }
+
+    context Shopfront (shop) :: "What readers see of the shelves" {
+        map {
+            downstream Circulation : Conformist
+        }
+
+        module Browsing {
+
+            read-only entity ListedBook :: "A book as the catalogue page lists it" {
+                sourced-from Circulation.Book { title = name, location = shelf }
+                synced-via asynchronous-projection every "0 6 * * *"
+                projected-by CatalogueFeed
+                identity id : uuid
+                fields {
+                    title : string
+                    location : string
+                    lendable : boolean
+                }
+            }
+
+            read-only entity ShelfLabel :: "The label printed for a shelf position" {
+                sourced-from Circulation.Book { caption = name }
+                synced-via asynchronous-projection on change
+                projected-by CatalogueFeed
+                identity id : uuid
+                fields {
+                    caption : string
+                }
+            }
+
+            read-only entity BookOnLoan :: "Whether a book is out, asked when a reader opens its page" {
+                sourced-from Circulation.Loan
+                synced-via synchronous-query
+                identity id : uuid
+                fields {
+                    status : string
+                    dueAt : datetime
+                }
+            }
+
+            infrastructure service CatalogueFeed :: "Copies books from Circulation" {
+                operations {
+                    refresh(id: uuid)
+                }
+            }
+        }
+    }
+}

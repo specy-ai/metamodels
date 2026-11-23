@@ -622,7 +622,7 @@ specy:emits a owl:ObjectProperty ;
     rdfs:label "emits"@en ;
     specy:referenceTerm "emits" ;
     specy:inverseReferenceTerm "raised by" ;
-    rdfs:comment "An operation emits an event (`emits Event`, including inside `foreach`)."@en .
+    rdfs:comment "An operation emits an event (`emits Event`, including inside `foreach`); a transition emits the events it raises when it is taken, after its operation's own."@en .
 
 specy:hasPrecondition a owl:ObjectProperty ;
     rdfs:label "has precondition"@en ;
@@ -674,7 +674,7 @@ specy:invokes a owl:ObjectProperty ;
 
 specy:body a owl:DatatypeProperty ;
     rdfs:label "body"@en ;
-    rdfs:comment "The clauses of an operation body as written, comments included: the lossless record of assignments, `foreach`, `returns` and calls, of which only the edges above are structured."@en .
+    rdfs:comment "The clauses of an operation body as written, comments included: the lossless record of assignments, `foreach`, `returns` and calls, of which only the edges above are structured. On a transition: the `emits` clauses it raises, as written."@en .
 
 specy:calls a owl:ObjectProperty ;
     rdfs:label "calls"@en ;
@@ -704,6 +704,10 @@ specy:effects a owl:ObjectProperty ;
     rdfs:label "effects"@en ;
     specy:referenceTerm "effects" ;
     rdfs:comment "The one command a reaction issues when it fires."@en .
+
+specy:argumentMap a owl:DatatypeProperty ;
+    rdfs:label "argument map"@en ;
+    rdfs:comment "The fields of a reaction's command mapped from the event and its about instance, as written (`effects C { field = event.field }`)."@en .
 
 specy:guardedBy a owl:ObjectProperty ;
     rdfs:label "guarded by"@en ;
@@ -810,6 +814,23 @@ specy:projectedBy a owl:ObjectProperty ;
     specy:referenceTerm "projected by" ;
     rdfs:comment "The infrastructure service maintaining an asynchronous projection of a read-only entity."@en .
 
+specy:sourceEntity a owl:ObjectProperty ;
+    rdfs:label "source entity"@en ;
+    specy:referenceTerm "copies" ;
+    rdfs:comment "The entity or aggregate of the source context a read-only entity is a copy of (`sourced-from Context.Entity`)."@en .
+
+specy:sourceMap a owl:DatatypeProperty ;
+    rdfs:label "source map"@en ;
+    rdfs:comment "Which source field each slot of a read-only entity takes, as written (`{ title = name }`); a slot it leaves out takes the field of its name."@en .
+
+specy:refreshOnChange a owl:DatatypeProperty ;
+    rdfs:label "refresh on change"@en ;
+    rdfs:comment "An asynchronous projection refreshed after each change of a source instance (`on change`)."@en .
+
+specy:refreshSchedule a owl:DatatypeProperty ;
+    rdfs:label "refresh schedule"@en ;
+    rdfs:comment "The cron expression an asynchronous projection is refreshed on (`every \"…\"`)."@en .
+
 specy:derivedFrom a owl:ObjectProperty ;
     rdfs:label "derived from"@en ;
     specy:referenceTerm "derived from" ;
@@ -864,6 +885,8 @@ specy:minLength a owl:DatatypeProperty ; rdfs:label "min length"@en .
 specy:maxLength a owl:DatatypeProperty ; rdfs:label "max length"@en .
 specy:regex     a owl:DatatypeProperty ; rdfs:label "pattern"@en ;
     rdfs:comment "The `pattern(\"…\")` regular expression of a string field."@en .
+specy:scale     a owl:DatatypeProperty ; rdfs:label "scale"@en ;
+    rdfs:comment "The decimals a decimal field keeps (`scale(n)`); six when it declares none."@en .
 
 specy:temporalConstraint a owl:ObjectProperty ;
     rdfs:label "temporal constraint"@en ;
@@ -893,6 +916,10 @@ specy:violationReason a owl:DatatypeProperty ;
     rdfs:label "violation reason"@en ;
     specy:referenceTerm "declares" ;
     rdfs:comment "The business-language reason a precondition returns when it fails (`rejects \"…\"`)."@en .
+
+specy:raises a owl:ObjectProperty ;
+    rdfs:label "raises"@en ;
+    rdfs:comment "The error event a refusal by this precondition raises (`rejects \"…\" raising ErrorEvent`)."@en .
 
 specy:scopedTo a owl:ObjectProperty ;
     rdfs:label "scoped to"@en ;

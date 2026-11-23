@@ -85,13 +85,66 @@
       "description": "The code that stood in for what the model does not express, in the steps of this generation.",
       "items": {
         "type": "object",
-        "required": ["operation", "file", "sha256"],
+        "required": ["operation"],
         "additionalProperties": false,
         "properties": {
           "operation": { "type": "string", "description": "The operation or service call it implements, as the model names it." },
-          "file": { "type": "string" },
-          "sha256": { "$ref": "#/$defs/sha256" },
-          "author": { "enum": ["agent", "human"] }
+          "file": { "type": "string", "description": "The stub's source, relative to the folder of the generation file. Required unless the stub is a default one." },
+          "sha256": { "$ref": "#/$defs/sha256", "description": "SHA-256 of that file. Required unless the stub is a default one." },
+          "author": { "enum": ["agent", "human", "default"], "description": "Who wrote it: an agent, a person, or nobody: default, the stub derived from the operation's declared return type, which has no file." }
+        },
+        "if": { "properties": { "author": { "const": "default" } }, "required": ["author"] },
+        "then": {},
+        "else": { "required": ["file", "sha256"] }
+      }
+    },
+    "run": {
+      "type": "object",
+      "description": "How an interpreter ran the operations of the model: the options of the run and the injections it holds scheduled. With the model, the recipe, the stubs and the reader's inputs, what makes a replay append the same log.",
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "type": "object",
+          "description": "The options of the run; each left out takes its default.",
+          "additionalProperties": false,
+          "properties": {
+            "reactionLatency": { "$ref": "#/$defs/duration", "description": "A reaction's command is due this long after its event. Default 0s." },
+            "deliveryLatency": { "$ref": "#/$defs/duration", "description": "An event reaches another bounded context this long after it was raised. Default 0s." },
+            "refresh": {
+              "type": "object",
+              "description": "When each asynchronous projection is refreshed, by read-only entity as the model names it (Context.Entity when two contexts declare one). A projection left out is refreshed on change, with no lag.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "every": { "type": "string", "description": "A cron expression, in UTC: the copies are refreshed at each tick. Left out: after each step that changes a source instance." },
+                  "lag": { "$ref": "#/$defs/duration", "description": "How long after the change, or the tick, the refresh is due. Default 0s." }
+                }
+              }
+            },
+            "horizon": { "type": "string", "format": "date-time", "description": "No tick and no deadline beyond it is executed. Default the recipe's horizon.to." },
+            "stepBudget": { "type": "integer", "minimum": 1, "description": "The steps one run command may append. Default 1000." },
+            "causalDepth": { "type": "integer", "minimum": 1, "description": "The longest chain of causes a run follows. Default 64." },
+            "inlineCallDepth": { "type": "integer", "minimum": 1, "description": "How deep operations may call operations inline. Default 32." },
+            "stubTimeBudget": { "$ref": "#/$defs/duration", "description": "How long one stub call may take. Default 100ms." },
+            "disabledRecurringEvents": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Recurring temporal events this run does not raise, by name." }
+          }
+        },
+        "injections": {
+          "type": "array",
+          "description": "External events scheduled to arrive at a later instant, in the order they are due. An injection that came due is a step of kind event and is no longer listed.",
+          "items": {
+            "type": "object",
+            "required": ["at", "event"],
+            "additionalProperties": false,
+            "properties": {
+              "at": { "type": "string", "format": "date-time", "description": "When it arrives, on the generation's clock." },
+              "event": { "type": "string", "description": "The external event, as the model declares it." },
+              "context": { "type": "string", "description": "Its bounded context, when two contexts declare an event of that name." },
+              "about": { "$ref": "#/$defs/ref", "description": "The instance it is about, when the event declares one." },
+              "payload": { "type": "object", "description": "Its fields, by name." }
+            }
+          }
         }
       }
     },
@@ -99,6 +152,19 @@
   },
   "$defs": {
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "duration": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?(ms|s|min|h|d|w)$", "description": "A duration as the model writes it compactly: 0s, 100ms, 30min, 4h, 2d, 1w." },
+    "transition": {
+      "type": "object",
+      "description": "A transition taken: the machine, the state it left ([*] for the creation) and the state it reached.",
+      "required": ["machine", "from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "machine": { "type": "string" },
+        "from": { "type": "string", "description": "A state, or [*] for the creation." },
+        "to": { "type": "string" },
+        "about": { "$ref": "#/$defs/ref", "description": "The instance whose machine it is, when it is not the step's about (an operation called inline on another instance)." }
+      }
+    },
     "model": {
       "type": "object",
       "description": "The model the instances are instances of. A generation whose model no longer has this digest is stale.",
@@ -154,6 +220,16 @@
           "type": "object",
           "description": "What else the tool was given that changes what it writes, in the tool's own words (for specy-synthy: which checks it writes). A tool that produces the generation again reads them back."
         }
+      }
+    },
+    "wholeClass": {
+      "type": "object",
+      "description": "Every instance of an entity, read as one: the range of a quantifier, a count, a population, a repository finder.",
+      "required": ["all"],
+      "additionalProperties": false,
+      "properties": {
+        "all": { "type": "string", "description": "The entity, as the model names it." },
+        "$context": { "type": "string", "description": "Its bounded context, when two contexts declare an entity of that name." }
       }
     },
     "ref": {
@@ -212,7 +288,7 @@
     },
     "step": {
       "type": "object",
-      "description": "One thing that happened. An operation run on an instance (kind command), accepted or rejected, with what it caused; an event that no command of this generation raised (temporal, external); a projection refreshed from its source; a hand edit.",
+      "description": "One thing that happened. An operation run on an instance (kind command), accepted or rejected, with what it caused; an event that no command of this generation raised (temporal, external); a projection refreshed from its source, or a refresh its projection stub rejected as a whole; a hand edit.",
       "required": ["step", "at", "kind"],
       "additionalProperties": false,
       "properties": {
@@ -245,27 +321,52 @@
             "arguments": { "type": "object", "description": "The command's fields. Absent when the generator did not record them." }
           }
         },
-        "outcome": { "enum": ["accepted", "rejected"], "description": "For a command." },
+        "outcome": { "enum": ["accepted", "rejected"], "description": "For a command: accepted or rejected. For a refresh: rejected when its projection stub failed or broke its contract, the refresh then rejected as a whole and changing nothing; left out, a refresh is accepted." },
         "rejection": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "kind": {
+              "enum": ["malformed", "no-target", "not-found", "not-in-state", "precondition", "transition-precondition", "invariant", "constraint", "callee", "service-failure", "stub-error"],
+              "description": "Why the command was refused: an argument missing or of the wrong kind, no target designated, an instance that does not exist, no transition from the current state, a precondition (of the operation, of every candidate transition), a rejection-level invariant, a field constraint, an operation called inline that was refused, a failure a stub declared, a stub that broke its contract. A refresh is rejected by its projection stub only: service-failure or stub-error."
+            },
             "precondition": { "type": "string" },
             "condition": { "type": "string" },
             "state": { "type": "string", "description": "The state the instance stood in." },
-            "reason": { "type": "string", "description": "The model's `rejects` text." },
+            "machine": { "type": "string", "description": "For kind not-in-state: the machine that refused, the first of them when several did." },
+            "from": { "type": "array", "items": { "type": "string" }, "description": "For kind not-in-state: the states of that machine from which a transition names the operation." },
+            "reason": { "type": "string", "description": "The model's `rejects` text for a precondition; for the other kinds, the tool's words." },
+            "unknown": { "type": "boolean", "description": "True when the precondition was neither true nor false: a value it reads is not known, which the model's reason may not describe." },
+            "unresolved": { "type": "array", "items": { "type": "string" }, "description": "The bindings that could not be resolved, which left the precondition unknown (Customer)." },
+            "notHeld": { "type": "array", "items": { "type": "string" }, "description": "The paths the precondition reads that the document does not hold, which left it unknown, as the condition writes them (Customer.status)." },
+            "invariant": { "type": "string", "description": "For kind invariant: the invariant that does not hold, by its name in the model; a tool may qualify it with its class (Order.orderTotalPositive)." },
+            "field": { "type": "string", "description": "For kind constraint or malformed: the field whose value breaks a constraint, a slot path of the instance or a field of the command." },
+            "constraint": { "type": "string", "description": "For kind constraint or malformed: the constraint broken, as the model spells it (max(1000), required, pattern(…))." },
+            "also": {
+              "type": "array",
+              "description": "The other preconditions that failed, in textual order: every precondition is evaluated, and the first that fails is the rejection.",
+              "items": {
+                "type": "object",
+                "required": ["precondition"],
+                "additionalProperties": false,
+                "properties": {
+                  "precondition": { "type": "string" },
+                  "condition": { "type": "string" },
+                  "reason": { "type": "string" },
+                  "unknown": { "type": "boolean" },
+                  "unresolved": { "type": "array", "items": { "type": "string" } },
+                  "notHeld": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            },
             "errorEvent": { "type": "string" }
           }
         },
-        "transition": {
-          "type": "object",
-          "required": ["machine", "from", "to"],
-          "additionalProperties": false,
-          "properties": {
-            "machine": { "type": "string" },
-            "from": { "type": "string", "description": "A state, or [*] for the creation." },
-            "to": { "type": "string" }
-          }
+        "transition": { "$ref": "#/$defs/transition" },
+        "transitions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/transition" },
+          "description": "The transitions a step took when it took several: one in each machine of the instance the operation takes part in, and those of the operations it called inline on other instances. A step has transition or transitions, not both."
         },
         "created": { "type": "array", "items": { "$ref": "#/$defs/ref" }, "description": "Instances that exist from this step on." },
         "removed": { "type": "array", "items": { "$ref": "#/$defs/individual" }, "description": "Instances of their own that no longer exist from this step on, as they were just before it. An owned instance that is deleted is a change of the collection slot of its owner instead." },
@@ -280,7 +381,9 @@
               "target": { "$ref": "#/$defs/ref" },
               "path": { "type": "string", "description": "Slot path, dotted for a member of a value." },
               "from": { "$ref": "#/$defs/value" },
-              "to": { "$ref": "#/$defs/value" }
+              "to": { "$ref": "#/$defs/value" },
+              "by": { "type": "string", "description": "Who gave a value the model did not compute: default, the value a creation gives a required slot it leaves unassigned (the step's instant for a datetime), or the operation of the stub that gave it, as stubs names it." },
+              "stubSha256": { "$ref": "#/$defs/sha256", "description": "With a by naming a stub: The digest (sha256 in stubs) of the written version that answered; left out, the operation's default stub answered." }
             }
           }
         },
@@ -302,7 +405,7 @@
         "patch": { "type": "integer", "minimum": 0, "description": "For a step of kind edit: the index of the patch in `patches`." },
         "projection": {
           "type": "object",
-          "description": "For a step of kind refresh: the read-only entity brought up to date, and the entity it copies. Such a step is about a whole projection, not one instance: it has no `about`, and says what it did in `created`, `removed` and `changes`.",
+          "description": "For a step of kind refresh: the read-only entity brought up to date, and the entity it copies. Such a step is about a whole projection, not one instance: it has no `about`, and says what it did in `created`, `removed` and `changes`; a rejected one (`outcome`) did nothing, every copy keeping what it had.",
           "required": ["entity"],
           "additionalProperties": false,
           "properties": {
@@ -321,7 +424,62 @@
             }
           }
         },
-        "stub": { "type": "string", "description": "The stub that acted in the step, by its `operation`." }
+        "stub": { "type": "string", "description": "The stub that acted in the step, by its `operation`, when one did. A step in which several acted lists them in calls." },
+        "stubSha256": { "$ref": "#/$defs/sha256", "description": "With stub: The digest (sha256 in stubs) of the written version that answered; left out, the operation's default stub answered." },
+        "calls": {
+          "type": "array",
+          "description": "Each call the step made to an operation the model gives no body, in the order made: what it received, what it returned, and the stub that answered.",
+          "items": {
+            "type": "object",
+            "required": ["target"],
+            "additionalProperties": false,
+            "properties": {
+              "target": { "type": "string", "description": "The operation called, as the model names it (NotificationService.notifyCustomer)." },
+              "arguments": { "type": ["object", "array"], "description": "Its arguments by parameter name; a list when the model declares no parameters for it." },
+              "result": { "$ref": "#/$defs/value", "description": "What it returned. Left out for an operation that returns nothing." },
+              "stub": { "type": "string", "description": "The stub that answered, by its operation in stubs. Left out for a call that was only recorded." },
+              "stubSha256": { "$ref": "#/$defs/sha256", "description": "With stub: The digest (sha256 in stubs) of the written version that answered; left out, the operation's default stub answered." }
+            }
+          }
+        },
+        "reads": {
+          "type": "array",
+          "description": "What the step read, in the order first read: each instance its operation read (its target, what a resolves, a path, a precondition, a rule, a guard or a stub's state view reached; a path reading only a reference's identity, `Order.customer.id`, does not read the instance referenced), and a whole class (`all`) it ranged over: a quantifier, a count, a population, a repository operation other than getById, a resolves that looks for the instances pointing at one, even when it finds none. An instance of a class read whole is not listed apart. Left out when not recorded. On an exact step only.",
+          "items": { "anyOf": [{ "$ref": "#/$defs/ref" }, { "$ref": "#/$defs/wholeClass" }] }
+        },
+        "returned": { "$ref": "#/$defs/value", "description": "What the operation returned (its returns clause), for an accepted command." },
+        "defects": {
+          "type": "array",
+          "description": "Where the model contradicts itself in what the step ran (a transition at odds with an assignment, a postcondition that is false), with the rule that was applied. The step stands as recorded.",
+          "items": {
+            "type": "object",
+            "required": ["code", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "code": { "type": "string", "description": "OPS-D01 …" },
+              "message": { "type": "string" }
+            }
+          }
+        },
+        "alerts": {
+          "type": "array",
+          "description": "The invariants declared with enforcement alert that do not hold after this accepted step: the step stands, and the checks record each as a failing check about its instance.",
+          "items": {
+            "type": "object",
+            "required": ["invariant", "about"],
+            "additionalProperties": false,
+            "properties": {
+              "invariant": { "type": "string", "description": "The invariant, by its name in the model." },
+              "about": { "$ref": "#/$defs/ref" },
+              "description": { "type": "string", "description": "Its description in the model." }
+            }
+          }
+        },
+        "probe": { "const": true, "description": "A refused command a generator made to test a precondition. It has no consequences: no error event, no reaction, and a replay applies nothing of it." },
+        "origin": {
+          "enum": ["recipe", "invocation", "agenda", "injection", "edit"],
+          "description": "What added the step. recipe (when left out): the generator, from the recipe. The others are a reader's, by the action that executed the step: invocation, a command the reader invoked, accepted or refused; agenda, an item a run executed (a reaction's or a call's command, a deadline, a tick, a delivery, a refresh); injection, an external event the reader raised, now or when its scheduled time came; edit, a hand edit (every edit step, written or not). The recipe's steps come first. A generation is produced again from its recipe, its patches replayed, when its log holds no invocation, agenda or injection step."
+        }
       }
     },
     "check": {

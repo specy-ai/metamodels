@@ -44,3 +44,15 @@ export {
     type GenerationFormat,
     type GenerationReadResult,
 } from './generation/document.js';
+// Acceptance tests: a run as given, when, then (ACCEPTANCE-METAMODEL.md); a JSON document, like a generation.
+export {
+    ACCEPTANCE_SCHEMA,
+    detectAcceptance,
+    isAcceptanceFileName,
+    looksLikeAcceptance,
+    readAcceptance,
+    validateAcceptance,
+    type AcceptanceFormat,
+    type AcceptanceReadResult,
+} from './acceptance/document.js';
+export { acceptanceTests, acceptanceFileName, type AcceptanceOptions, type AcceptanceProblem, type AcceptanceResult } from './acceptance/export.js';

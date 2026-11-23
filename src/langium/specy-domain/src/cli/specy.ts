@@ -8,6 +8,7 @@
  *   specy validate catalogue.synth.yaml                   # schema + grammar + references
  *   specy validate orders.generation.json                 # a generation: schema + document rules
  *   specy instances orders.domain.md --seed 42 -o orders.generation.json   # through synthy
+ *   specy run orders.generation.json --until-idle                          # synthy's interpreter
  *   specy formats                                         # the matrix
  *
  * The language comes from the file name (`<name>.<domain|prd|sysreq|arch|synth>[.json|.yaml|.md]`),
@@ -23,8 +24,13 @@ import { Command, Option } from 'commander';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PARSER_VERSION } from './version.js';
-import { FORMATS, LANGUAGES, codecFor, convert, detect, detectGeneration, formatDiagnostics, normalizeFormat, read, readGeneration, type Format, type Language } from '../formats/index.js';
+import { FORMATS, LANGUAGES, codecFor, convert, detect, detectAcceptance, detectGeneration, formatDiagnostics, normalizeFormat, read, readAcceptance, readGeneration, type Format, type Language } from '../formats/index.js';
 import { EXIT, runInstances } from './instances.js';
+import { runRun } from './run.js';
+import { runReport } from './report.js';
+import { runStubTypes } from './stub-types.js';
+import { runTests } from './tests.js';
+import { organizationSiblings } from './organization.js';
 import { runRdf } from './rdf.js';
 import { stringify as yamlStringify } from 'yaml';
 
@@ -80,6 +86,10 @@ program
     .option('--strict', 'Exit 1 and write nothing on any error (default: best-effort output + diagnostics on stderr)')
     .action(async (file: string, options: { to: string; from?: string; language?: string; output?: string | boolean; pretty?: boolean; strict?: boolean }) => {
         const { text, filePath } = readInput(file);
+        if (!options.language && detectAcceptance({ text, fileName: filePath, from: options.from })) {
+            convertDocument('acceptance tests', readAcceptance, text, filePath, options);
+            return;
+        }
         if (!options.language && detectGeneration({ text, fileName: filePath, from: options.from })) {
             convertGeneration(text, filePath, options);
             return;
@@ -93,6 +103,7 @@ program
             pretty: options.pretty,
             strict: options.strict,
             resolve: resolver(filePath),
+            siblings: organizationSiblings(filePath, text),
         });
         report(filePath, result.diagnostics);
         if (result.output === '' && !result.ok) {
@@ -118,6 +129,14 @@ program
     .option('--dsl', 'Also print the DSL the document was checked as (json/yaml/markdown inputs)')
     .action(async (file: string, options: { from?: string; language?: string; dsl?: boolean }) => {
         const { text, filePath } = readInput(file);
+        if (!options.language && detectAcceptance({ text, fileName: filePath, from: options.from })) {
+            const result = readAcceptance({ text, fileName: filePath, from: options.from });
+            report(filePath, result.diagnostics);
+            const errors = result.diagnostics.filter(d => d.severity === 'error').length;
+            const warnings = result.diagnostics.filter(d => d.severity === 'warning').length;
+            console.log(`${display(filePath)}: acceptance tests (${result.from}) ${errors ? `${errors} error(s)` : 'OK'}${warnings ? `, ${warnings} warning(s)` : ''}`);
+            process.exit(errors ? 1 : 0);
+        }
         if (!options.language && detectGeneration({ text, fileName: filePath, from: options.from })) {
             const result = readGeneration({ text, fileName: filePath, from: options.from });
             report(filePath, result.diagnostics);
@@ -126,7 +145,7 @@ program
             console.log(`${display(filePath)}: generation (${result.from}) ${errors ? `${errors} error(s)` : 'OK'}${warnings ? `, ${warnings} warning(s)` : ''}`);
             process.exit(errors ? 1 : 0);
         }
-        const result = await read({ text, fileName: filePath, from: options.from, language: options.language, resolve: resolver(filePath) });
+        const result = await read({ text, fileName: filePath, from: options.from, language: options.language, resolve: resolver(filePath), siblings: organizationSiblings(filePath, text) });
         report(filePath, result.diagnostics);
         if (options.dsl && result.from !== 'dsl') process.stdout.write(result.dsl);
         const errors = result.diagnostics.filter(d => d.severity === 'error').length;
@@ -141,6 +160,11 @@ program
     .argument('<file>', 'Input file')
     .action((file: string) => {
         const { text, filePath } = readInput(file);
+        const a = detectAcceptance({ text, fileName: filePath });
+        if (a) {
+            console.log(`${display(filePath)}: document=acceptance format=${a.from}${a.error ? ` (${a.error})` : ''}`);
+            return;
+        }
         const g = detectGeneration({ text, fileName: filePath });
         if (g) {
             console.log(`${display(filePath)}: document=generation format=${g.from}${g.error ? ` (${g.error})` : ''}`);
@@ -166,12 +190,14 @@ program
         console.log('documents:  generation  <name>.generation.json (YAML read too)  instances of a domain model');
         console.log('            not a language: no DSL or Markdown form; validate checks the schema and the');
         console.log('            document rules, convert goes between json and yaml, specy instances writes one');
+        console.log('            acceptance  <name>.acceptance.json (YAML read too)  a run as tests: given, when, then');
+        console.log('            validate and convert (json, yaml) as a generation; specy tests writes one');
     });
 
 program
     .command('instances')
     .description('Generate instances of a domain model (any encoding) as a generation document, through synthy')
-    .argument('<model>', 'A .domain model: DSL, .domain.json, .domain.yaml or .domain.md')
+    .argument('<model>', 'A .domain model: DSL, .domain.json, .domain.yaml or .domain.md. A DSL file is read with the other files of its organization beside it (same folder, same organization, and files of contexts alone), as one model')
     .option('-s, --scenario <file>', 'A scenario synthy reads (.synth, .synth.json, .synth.yaml); default: a starter scenario derived from the model')
     .option('--seed <seed>', 'Seed of the generation')
     .option('-n, --name <name>', 'Name of the generation (default: the stem of --out, else of the scenario, else of the model)')
@@ -181,7 +207,7 @@ program
     .option('--reference-count <n>', 'Starter scenario: instances of reference data (entities others point at)')
     .option('--months <n>', 'Starter scenario: months of history')
     .option('--created-at <instant>', 'createdAt of the document (ISO 8601 with an offset), for a reproducible file')
-    .option('--synthy <path>', "synthy's dist/cli.js or a synthy executable (default: $SYNTHY_CLI, synthy on the PATH, ../synthy/dist/cli.js)")
+    .option('--synthy <path>', "synthy's dist/cli.js or a synthesis executable (default: $SYNTHY_CLI, synthesis on the PATH, ../synthesis/dist/cli.js)")
     .addHelpText(
         'after',
         '\nExit codes (synthy\'s): 0 done, 1 the declarations cannot all hold, 2 usage or input (synthy not found included), 3 unexpected.\n' +
@@ -206,6 +232,126 @@ program
     });
 
 program
+    .command('run')
+    .description("Run the model's operations on a generation through synthy's interpreter, and append the steps to its log")
+    .argument('<generation>', 'A generation: <name>.generation.json (YAML read too), in the carried form')
+    .option('-m, --model <file>', "The domain model in any encoding (default: the generation's model.file); a DSL file is read with the other files of its organization beside it, as one model")
+    .option('-c, --command <json>', 'Run one command, as JSON or @file: { "command": "ConfirmOrder", "arguments": { "orderId": "…" }, "operation"?: "<label>", "from"?: { "$ref": "Order", "id": "…" } }')
+    .option('--steps <n>', 'Run what is due, at most n steps')
+    .option('--until-idle', 'Run what is due until nothing is')
+    .option('--at <instant>', 'Move the clock to this instant first, running what falls due up to it (ISO 8601 with an offset; never before the clock)')
+    .option('-o, --out <file>', 'Write the generation there instead of back to its file; - for stdout')
+    .option('--stubs <dir>', "The folder that holds the model's <stem>.stubs/ folder, or that folder itself; default: the generation's folder")
+    .option('--synthy <path>', "synthy's dist/cli.js or a synthesis executable (default: $SYNTHY_CLI, synthesis on the PATH, ../synthesis/dist/cli.js)")
+    .addHelpText(
+        'after',
+        '\nExit codes (synthy\'s): 0 done (a refused command is a step too), 1 the run could not be made (a stale generation, a command no operation handles or several do), 2 usage or input (synthy not found included), 3 unexpected.\n' +
+            'What synthy writes is validated, and must keep the steps the generation had, before anything is written.',
+    )
+    .exitOverride(err => process.exit(err.exitCode === 0 ? 0 : EXIT.usage))
+    .action(async (generation: string, options: { model?: string; command?: string; steps?: string; untilIdle?: boolean; at?: string; out?: string; stubs?: string; synthy?: string }) => {
+        try {
+            process.exitCode = await runRun(
+                { generation, ...options },
+                {
+                    stdout: chunk => process.stdout.write(chunk),
+                    stderr: chunk => process.stderr.write(chunk),
+                    cwd: process.cwd(),
+                    env: process.env,
+                },
+            );
+        } catch (e) {
+            console.error(`specy run: ${(e as Error).stack ?? String(e)}`);
+            process.exitCode = EXIT.unexpected;
+        }
+    });
+
+program
+    .command('tests')
+    .description('A run exported as acceptance tests (given, when, then): <name>.acceptance.json, read from the exact steps of a generation')
+    .argument('<generation>', 'A generation: <name>.generation.json (YAML read too), with the steps of a run')
+    .option('--from <k>', 'The first step exported (default: the step after a fork\'s point, else the first step a reader added, else 1)')
+    .option('--to <n>', 'The last step exported (default: the last step)')
+    .option('--sequence', 'One test whose steps follow on, instead of one test per step')
+    .option('--whole-state', 'The given holds the whole state before the step, not only the neighbourhood of what the steps touch')
+    .option('-m, --model <file>', "The domain model in any encoding (default: the generation's model.file), for the command identities it draws")
+    .option('-o, --out <file>', 'Write the tests there (default: <stem>.acceptance.json next to the generation; .yaml writes YAML); - for stdout')
+    .addHelpText(
+        'after',
+        '\nExit codes: 0 written (a step that cannot be run again is named and passed over), 1 no step left to export (nothing written), 2 usage or input, 3 unexpected.\n' +
+            'No interpreter runs: the exact steps say what the model decided. What is written is validated first (specy validate reads it too).',
+    )
+    .exitOverride(err => process.exit(err.exitCode === 0 ? 0 : EXIT.usage))
+    .action(async (generation: string, options: { from?: string; to?: string; sequence?: boolean; wholeState?: boolean; model?: string; out?: string }) => {
+        try {
+            process.exitCode = await runTests(
+                { generation, ...options },
+                {
+                    stdout: chunk => process.stdout.write(chunk),
+                    stderr: chunk => process.stderr.write(chunk),
+                    cwd: process.cwd(),
+                    env: process.env,
+                },
+            );
+        } catch (e) {
+            console.error(`specy tests: ${(e as Error).stack ?? String(e)}`);
+            process.exitCode = EXIT.unexpected;
+        }
+    });
+
+program
+    .command('stub-types')
+    .description('The TypeScript types a stub of a domain model is written against (<model>.stub-types.ts, never edited), through synthy')
+    .argument('<model>', 'A .domain model: DSL, .domain.json, .domain.yaml or .domain.md. A DSL file is read with the other files of its organization beside it, as one model')
+    .option('-o, --out <file>', 'Where the types go (default: <stem>.stub-types.ts next to the model)')
+    .option('--synthy <path>', "synthy's dist/cli.js or a synthesis executable (default: $SYNTHY_CLI, synthesis on the PATH, ../synthesis/dist/cli.js)")
+    .addHelpText('after', "\nExit codes (synthy's): 0 done, 2 usage or input (synthy not found included), 3 unexpected.")
+    .exitOverride(err => process.exit(err.exitCode === 0 ? 0 : EXIT.usage))
+    .action(async (model: string, options: { out?: string; synthy?: string }) => {
+        try {
+            process.exitCode = await runStubTypes(
+                { model, ...options },
+                {
+                    stdout: chunk => process.stdout.write(chunk),
+                    stderr: chunk => process.stderr.write(chunk),
+                    cwd: process.cwd(),
+                    env: process.env,
+                },
+            );
+        } catch (e) {
+            console.error(`specy stub-types: ${(e as Error).stack ?? String(e)}`);
+            process.exitCode = EXIT.unexpected;
+        }
+    });
+
+program
+    .command('report')
+    .description("The executability report of a domain model, through synthy: each operation, reaction, event, projection, invariant and machine, executable, with a stub, or not, and why")
+    .argument('<model>', 'A .domain model: DSL, .domain.json, .domain.yaml or .domain.md. A DSL file is read with the other files of its organization beside it, as one model')
+    .option('--stubs <dir>', "The folder that holds the model's <stem>.stubs/ folder, or that folder itself; default: the model's folder")
+    .option('--all', 'List the elements that carry no code too')
+    .option('--json', 'The report as one JSON document: { command, ok, counts, elements }')
+    .option('--synthy <path>', "synthy's dist/cli.js or a synthesis executable (default: $SYNTHY_CLI, synthesis on the PATH, ../synthesis/dist/cli.js)")
+    .addHelpText('after', "\nExit codes (synthy's): 0 done, 2 usage or input (synthy not found included), 3 unexpected.")
+    .exitOverride(err => process.exit(err.exitCode === 0 ? 0 : EXIT.usage))
+    .action(async (model: string, options: { stubs?: string; all?: boolean; json?: boolean; synthy?: string }) => {
+        try {
+            process.exitCode = await runReport(
+                { model, ...options },
+                {
+                    stdout: chunk => process.stdout.write(chunk),
+                    stderr: chunk => process.stderr.write(chunk),
+                    cwd: process.cwd(),
+                    env: process.env,
+                },
+            );
+        } catch (e) {
+            console.error(`specy report: ${(e as Error).stack ?? String(e)}`);
+            process.exitCode = EXIT.unexpected;
+        }
+    });
+
+program
     .command('rdf')
     .description('Project .domain files onto the Specy RDF vocabulary (src/rdf/specy.ttl): Turtle, TriG or JSON-LD, to validate with src/rdf/specy.shacl.ttl')
     .argument('<files...>', 'One or more .domain files (DSL), projected as one model: names resolve across them')
@@ -224,12 +370,23 @@ program
 
 /** A generation between JSON and YAML; it has no DSL or Markdown form. */
 function convertGeneration(text: string, filePath: string, options: { to: string; from?: string; output?: string | boolean; pretty?: boolean }): void {
+    convertDocument('generation', readGeneration, text, filePath, options);
+}
+
+/** A JSON document that is not a language (a generation, acceptance tests) between JSON and YAML. */
+function convertDocument(
+    kind: string,
+    readDocument: (req: { text: string; fileName?: string; from?: string }) => { from: string; document?: Record<string, unknown>; diagnostics: Parameters<typeof report>[1]; ok: boolean },
+    text: string,
+    filePath: string,
+    options: { to: string; from?: string; output?: string | boolean; pretty?: boolean },
+): void {
     const to = normalizeFormat(options.to);
     if (to !== 'json' && to !== 'yaml') {
-        console.error(`${display(filePath)} is a generation: a JSON document (YAML read too), not one of the five languages. It has no ${to ?? options.to} form; convert it --to json or --to yaml.`);
+        console.error(`${display(filePath)} is ${kind === 'generation' ? 'a generation' : kind}: a JSON document (YAML read too), not one of the five languages. It has no ${to ?? options.to} form; convert it --to json or --to yaml.`);
         process.exit(1);
     }
-    const result = readGeneration({ text, fileName: filePath, from: options.from });
+    const result = readDocument({ text, fileName: filePath, from: options.from });
     report(filePath, result.diagnostics);
     if (!result.document) process.exit(1);
     const output = to === 'json' ? JSON.stringify(result.document, null, options.pretty ? 2 : undefined) + (options.pretty ? '\n' : '') : yamlStringify(result.document, { version: '1.2' });
@@ -240,7 +397,7 @@ function convertGeneration(text: string, filePath: string, options: { to: string
             process.exit(1);
         }
         fs.writeFileSync(out, output);
-        console.error(`generation ${result.from} -> ${to}: ${display(out)}`);
+        console.error(`${kind} ${result.from} -> ${to}: ${display(out)}`);
     } else {
         process.stdout.write(output);
     }

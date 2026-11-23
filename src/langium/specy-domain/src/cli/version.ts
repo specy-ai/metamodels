@@ -15,10 +15,20 @@
  * through one declared reference, `source` in the JSON), and conditions and
  * grammar `by` that read through one declared reference; 1.10.0: a scenario's
  * `pins` (the individuals a story is about) and `copies` (projections and
- * re-entries between contexts), and a locale spelled like any identifier).
+ * re-entries between contexts), and a locale spelled like any identifier;
+ * 2.0.0, breaking for consumers that read expressions: a quoted text in an
+ * expression is `{ kind: 'string', value }`, never a one-segment `{ path }` (and
+ * `true`, `false`, `null` are literals, never paths), a
+ * named argument is `{ kind: 'named', name, value }` among a call's `args`,
+ * never a comparison, and a compact duration (`24h`) is one token, so that `d`,
+ * `h`, `s`, `w`, `y` and `ms` are names; every model's digest changes; 2.1.0:
+ * the language of operation semantics, additive: a precondition's `raising`, a
+ * reaction's `arguments`, a read-only entity's `sourceEntity`, `sourceMap` and
+ * `refresh`, a transition's `emits`, a decimal's `scale(n)`; `specy-domain parse`
+ * of several files writes the files of one organization as one model).
  * Consumers such as synthy pin the minimum they accept.
  */
-export const PARSER_VERSION = '1.10.0';
+export const PARSER_VERSION = '2.1.0';
 
 /**
  * The JSON Schema of the scenario document (`src/schemas/synth-scenario.schema.json`
@@ -38,3 +48,9 @@ export const ARCHITECTURE_SCHEMA = 'https://specy.ai/schemas/architecture/1.json
  * GENERATION-METAMODEL.md). A JSON document, not one of the five languages.
  */
 export const GENERATION_SCHEMA = 'https://specy.ai/schemas/generation/1.json';
+
+/**
+ * The JSON Schema of acceptance tests exported from a run (`src/schemas/acceptance.schema.json`,
+ * described in ACCEPTANCE-METAMODEL.md): given, when, then. A JSON document, not a language.
+ */
+export const ACCEPTANCE_SCHEMA = 'https://specy.ai/schemas/acceptance/1.json';

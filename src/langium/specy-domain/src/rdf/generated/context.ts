@@ -150,6 +150,9 @@ export const CONTEXT: { '@context': Record<string, unknown> } = {
         "projectedBy": {
             "@type": "@vocab"
         },
+        "raises": {
+            "@type": "@vocab"
+        },
         "reactionGuard": {
             "@type": "@vocab"
         },
@@ -183,6 +186,9 @@ export const CONTEXT: { '@context': Record<string, unknown> } = {
         "sets": {
             "@type": "@vocab"
         },
+        "sourceEntity": {
+            "@type": "@vocab"
+        },
         "sourcedFrom": {
             "@type": "@vocab"
         },
@@ -207,6 +213,7 @@ export const CONTEXT: { '@context': Record<string, unknown> } = {
         "when": {
             "@type": "@vocab"
         },
+        "argumentMap": "specy:argumentMap",
         "body": "specy:body",
         "cardinality": "specy:cardinality",
         "code": {
@@ -260,6 +267,10 @@ export const CONTEXT: { '@context': Record<string, unknown> } = {
         "readOnly": {
             "@type": "xsd:boolean"
         },
+        "refreshOnChange": {
+            "@type": "xsd:boolean"
+        },
+        "refreshSchedule": "specy:refreshSchedule",
         "regex": "specy:regex",
         "required": {
             "@type": "xsd:boolean"
@@ -267,9 +278,13 @@ export const CONTEXT: { '@context': Record<string, unknown> } = {
         "requirementsSource": "specy:requirementsSource",
         "returnTypeExpression": "specy:returnTypeExpression",
         "satisfies": "specy:satisfies",
+        "scale": {
+            "@type": "xsd:integer"
+        },
         "schedule": "specy:schedule",
         "scopePath": "specy:scopePath",
         "shortname": "specy:shortname",
+        "sourceMap": "specy:sourceMap",
         "sourceReference": "specy:sourceReference",
         "typeExpression": "specy:typeExpression",
         "unclear": "specy:unclear",

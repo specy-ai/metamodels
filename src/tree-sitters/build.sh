@@ -23,6 +23,7 @@ EXAMPLES=(
   "examples/conformance/all-constructs.domain"
   "examples/conformance/operation-labels.domain"
   "examples/conformance/bakery.domain"
+  "examples/conformance/lending.domain"
   "examples/conformance/bakery-story.synth"
   "examples/business-loan/business-loan.prd"
   "examples/business-loan/business-loan.sysreq"

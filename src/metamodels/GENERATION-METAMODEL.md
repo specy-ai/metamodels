@@ -56,7 +56,8 @@ the three that holds values.
 | `checks` | Rules evaluated on instances: see Check |
 | `sameValues` | Values held as copies rather than through a reference: see Same value |
 | `patches` | Hand edits: see Patch |
-| `stubs` | Code that stood in for what the model does not express |
+| `stubs` | Code that stood in for what the model does not express: see Stub |
+| `run` | How an interpreter ran the operations: its options and its scheduled injections; see Run |
 | `view` | How it is displayed: see View |
 
 ## Provenance
@@ -109,7 +110,8 @@ An individual is one instance of an entity, an aggregate or a read-only entity.
   "cancelledAt": null,
   "customer": { "$ref": "Customer", "id": "7a7cd291-8f4e-4a2b-b6d1-3c5e9f0a7d82" },
   "lines": [
-    { "productId": "67f14a04-3b2c-4d9e-8f1a-5c6b7d8e9f01", "quantity": 2,
+    { "$entity": "OrderLine", "$id": "0c5e8b31-9d2a-4f6e-a1b7-3e8d5c2f9a40", "quantity": 2,
+      "product": { "$ref": "Product", "id": "67f14a04-3b2c-4d9e-8f1a-5c6b7d8e9f01" },
       "productPrice": { "amount": 690.23, "currency": "EUR" },
       "total": { "amount": 1380.46, "currency": "EUR" } }
   ]
@@ -117,7 +119,10 @@ An individual is one instance of an entity, an aggregate or a read-only entity.
 ```
 
 - `$entity` is the class's name, `$id` the identity value. An identity typed by a value type is written as
-  that value's compact text.
+  that value's compact text: for a value type of one member, that member's value (`"C-1042"` for an
+  identity `number : CustomerNumber` whose one member is `code : string`). The way back holds too: a value
+  of that type names the same instance as its compact text, so `{ "code": "C-1042" }` and `"C-1042"` are one
+  identity, for a reference, a same value, and a slot or a command field that designates the entity.
 - `$context` names the bounded context. It is required when two contexts declare an entity of that name,
   and may be left out otherwise. A reference and an individual name the same instance when their entity and
   identity are equal and their `$context` are equal or one of them is left out.
@@ -166,7 +171,7 @@ The log is what happened, in order. Each entry is a **step**; `step` numbers sta
 |---|---|
 | `command` | An operation run on an instance, `accepted` or `rejected` (`outcome`), with what it caused |
 | `event` | An event no command of this generation raised: a temporal event falling due, an external event arriving |
-| `refresh` | A read-only projection brought up to date from its source: `projection` names the read-only entity and the entity it copies |
+| `refresh` | A read-only projection brought up to date from its source: `projection` names the read-only entity and the entity it copies; `rejected` (`outcome`) when its projection stub fails |
 | `edit` | A hand edit: `patch` is its index in `patches` |
 
 A step says when it happened (`at`, on the generation's clock), which instance it is about (`about`) and,
@@ -179,6 +184,24 @@ and, in `by`, the service the model names as projecting it), and says what the r
 `removed` and `changes`. Until the step that creates it, an instance of a projection does not exist in its context,
 whatever its source holds.
 
+A refresh is accepted: it leaves `outcome` out, or says `accepted`. No rule of the copies rejects it, since the
+source has decided; the copies' invariants, and the agreements that read them, are evaluated as checks. Only a
+projection stub (Stub) can reject one: a stub that fails or breaks its contract rejects the refresh **as a
+whole**. The step then records `outcome: rejected`, its `rejection` (kind `service-failure` when the stub
+declared the failure, `stub-error` when it broke its contract) and its `calls`, and changes nothing: no
+`created`, `removed` or `changes` entry, every copy keeping what it had. The next change of a source makes
+another refresh due.
+
+```json
+{ "step": 7, "at": "2026-03-02T09:00:00Z", "kind": "refresh", "origin": "agenda",
+  "projection": { "entity": "Product", "context": "Storefront", "source": { "entity": "Product", "context": "Ordering" } },
+  "outcome": "rejected",
+  "rejection": { "kind": "stub-error", "reason": "the stub of Storefront.Product.projection failed: the feed is down" },
+  "calls": [ { "target": "Storefront.Product.projection", "arguments": { "$ref": "Product", "id": "a1" },
+               "stub": "Storefront.Product.projection" } ],
+  "events": [], "causedBy": { "step": 6 } }
+```
+
 A step of kind `command` names the `operation` that ran, by its label or name in the model, and the
 `command` that triggered it when the model declares one. An operation may run without a command: the step
 then has an `operation` and no `command`.
@@ -186,7 +209,7 @@ then has an `operation` and no `command`.
 An accepted step carries what the operation did: the `transition` it took in the instance's state machine,
 the instances it `created`, the slots it set (`changes`), the `events` it emitted. A rejected one carries the
 `rejection`: the precondition, its condition, the state the instance stood in, and the reason the model
-gives.
+gives. A step an interpreter appends says more (Exact steps, below).
 
 ```json
 { "step": 3, "at": "2025-06-08T03:12:14Z", "kind": "command", "outcome": "accepted",
@@ -200,7 +223,8 @@ gives.
   "causedBy": { "step": 2, "event": "PaymentCaptured" } }
 ```
 
-**State as of a step.** The `individuals` are the state after the last step. The state after step *k* is
+**State as of a step.** The `individuals` are the state after the last step, and each step starts where the
+steps before it left its instances (rule 15). The state after step *k* is
 obtained by undoing the steps after *k*, last first: a `changes` entry puts back its `from`, a `created`
 instance does not exist yet, a `removed` instance exists again as the step holds it, a `transition` puts
 back its `from` state. In an exact step, a change without `from` is of a slot the instance did not hold:
@@ -215,6 +239,82 @@ value it has at the end. A step produced by the interpreter is exact.
 Left out, the view looks at the last step, and keeps doing so when the log grows. A rule evaluated at an
 earlier step reads the state as of that step: where a slot's value then is not known (Exactness), the slot
 is not held, and a rule that reads it is not decided.
+
+### Exact steps
+
+An interpreter that runs the model's operations appends exact steps, and records in them what a generator
+reading its own log may not know:
+
+- **Several transitions.** An operation that takes part in several machines of its instance takes a
+  transition in each, and an operation it calls inline on another instance takes that instance's: the step
+  lists them all in `transitions`, each with the `about` of its instance when it is not the step's. A step
+  has `transition` or `transitions`, never both. Undoing the step puts back the `from` of each, on its
+  instance.
+- **Why a command was refused.** `rejection.kind` says which rule refused it: `malformed` (an argument
+  missing, of the wrong type or breaking a constraint), `no-target`, `not-found`, `not-in-state` (no
+  transition leaves the current state on this operation), `precondition`, `transition-precondition` (every
+  candidate transition has a failing precondition), `invariant` (a rejection-level invariant), `constraint`
+  (a value assigned breaks a field constraint), `callee` (an operation called inline was refused),
+  `service-failure` (a stub declared that the capability failed) and `stub-error` (a stub broke its
+  contract). Only a precondition's `reason` is the model's `rejects` text; for the other kinds the tool
+  writes it. A precondition that was neither true nor false refuses the command too: `unknown: true` says
+  so, since the model's reason may not describe that case, `unresolved` names the bindings that could
+  not be resolved (`Customer`, for a command naming a customer no instance has) and `notHeld` the paths it
+  read that the document does not hold (`Customer.status`). A refusal by an invariant names it
+  (`invariant`); one by a field constraint, of a value assigned or of an argument, names the `field` and the
+  `constraint` as the model spells it (`max(1000)`). One by the machine (`not-in-state`) names the
+  `machine` that refused, the first when several did, and the states it leaves `from` on this operation,
+  beside the `state` the instance stood in: a reader words the refusal from them, not from the `reason`. Every precondition is
+  evaluated: the first that fails is the rejection, and `also` lists the others that failed, in the order
+  they are written.
+- **What the model contradicts.** `defects` lists, by code and message, where the model contradicts itself
+  in what the step ran (a transition at odds with an assignment, a postcondition that turns out false), and
+  the rule that was applied: the step stands as recorded.
+- **Alerts.** An invariant declared with enforcement `alert` that does not hold after an accepted step is
+  listed in its `alerts` (the invariant and its instance): the step stands, and the instance's check of that
+  rule is broken.
+- **Calls.** `calls` lists each call the step made to an operation the model gives no body, in the order
+  made: its `target` as the model names it, its `arguments`, its `result` and the `stub` that answered. `stub`
+  on the step names one stub only; `calls` holds them all.
+- **What the operation returned.** `returned` is the value of the operation's `returns` clause, for an
+  accepted command.
+- **What the step read.** `reads` lists, in the order first read, each instance the step read, as a
+  reference: its target, and each instance a `resolves`, a path, a precondition, a rule, a guard or a stub's
+  state view reached; a path reads each instance whose reference it follows, but one that reads only a
+  reference's identity (`Order.customer.id`) does not read the instance referenced, since the reference holds
+  the identity.
+  A class the step ranged over whole is one entry, `{ "all": "Product" }`: a quantifier, a count, a
+  population, a repository operation other than `getById`, a `resolves` that looks for the instances
+  pointing at one, even when it finds none; an instance of such a class is not listed apart. A refused step
+  has one too. It is what an acceptance test's given must hold (ACCEPTANCE-METAMODEL.md); left out, it was
+  not recorded.
+- **Values the model did not compute.** A change's `by` says who gave its value: `default` for the value a
+  creation gives a required slot it leaves unassigned (the step's instant for a `datetime`), or the
+  operation of the stub that did.
+
+### Who added a step
+
+A step says what added it (`origin`). Left out, it is `recipe`: the generator wrote it from the recipe. The
+others are a reader's, named by the action that executed the step:
+
+- `invocation`: a command the reader invoked (from a card, `specy run --command`), accepted or refused;
+- `agenda`: an item a run executed (the next steps, until nothing is due, until an instant): a reaction's or
+  a call's command, a deadline, a tick, a delivery, a refresh;
+- `injection`: an external event the reader raised, now or when its scheduled time came;
+- `edit`: a hand edit. Every step of kind `edit` is one, written or not.
+
+The recipe's steps come first: once a step is a reader's, every later step is one too. A generation can be
+produced again from its recipe, its patches replayed (Patch, Replay), when its log holds no `invocation`,
+`agenda` or `injection` step; one that holds some is extended again by replaying them on what the recipe
+gives, and is kept in the carried form, as Provenance says. A fork keeps the origins of the steps it copies.
+
+### Probes
+
+A generator may refuse commands on purpose, to show that a precondition refuses them: negative fixtures, not
+history. Such a step is a rejected `command` step marked `probe: true`. It has no consequences: it raises no
+error event (`events` is empty), no step is caused by it, and it records nothing a replay would apply (no
+`changes`, `created`, `removed`, `transition` or `transitions`, no `returned`). A replay passes over it, and
+the state as of a probe is the state before it.
 
 ## Check
 
@@ -264,7 +364,8 @@ licence number copied into a result line is the same value as the identity of th
 Two values are **the same** when they are equal as JSON values, decimals at the precision they are written
 with (Check). A copy often changes the kind of a value on its way: a number kept as a text, a date kept as
 a text. So two scalars of different kinds are also the same when they are written the same: `214` and
-`"214"`. `110` and `"110.00"` are not. A number has one writing, the shortest that reads back as that
+`"214"`. A value of one member is the same as a scalar when its member is: `{ "code": "C-1042" }` and
+`"C-1042"`. `110` and `"110.00"` are not. A number has one writing, the shortest that reads back as that
 number (`1.1`, never `1.10`), and `null` is the same as nothing but `null`. The precision of decimals is
 between two numbers only: `"214"` and `214.0000001` are not written the same.
 
@@ -451,6 +552,37 @@ whole of the parent's log, not the log up to the step.
 A `parent` without a `step` names the generation a copy was made from, whole: a story saved under another
 name before it is edited. It is in carried form too.
 
+## Stub
+
+A stub is code standing in for what the model does not express: an operation the domain does not implement,
+a service the loaded model does not declare. `stubs` lists every stub that acted in at least one step:
+the `operation` it stands for, as the model names it, its `author` (`agent`, `human`, or `default`, the stub
+derived from the operation's declared return type) and, for a written stub, its `file` and its `sha256`. A
+default stub has no file. `stubs` lists one entry per version that acted: for an operation, its default stub
+at most once, and each written version once (two digests of one file are two entries). A step names the stubs
+that acted in it (`stub`, `calls[].stub`, `changes[].by`) by their `operation`, and adds `stubSha256`, the
+digest of the version that answered, whenever a written stub did; left out, the operation's default stub
+answered. A history grows (a reader's run, a fork): naming the version on every answer keeps each call's
+provenance when another version is listed later, and a replay runs again a call whose stub's file now has
+another digest. A generation written before `stubSha256` names, for an operation with no default entry, its
+only entry. A projection stub that fails or breaks its contract rejects its refresh as a whole (Log).
+
+## Run
+
+`run` records how an interpreter ran the operations: with the model, the recipe, the stubs and the commands a
+reader invoked, what makes a replay append the same log. Its `options` are those of the run, each left out
+taking its default: `reactionLatency` (a reaction's command is due this long after its event, `0s`),
+`deliveryLatency` (an event reaches another bounded context this long after it was raised, `0s`), `refresh`
+(by read-only entity, when its asynchronous projection is refreshed: `every` a cron expression, else on
+change, after a `lag`), `horizon` (no tick and no deadline beyond it is executed; the recipe's `horizon.to`),
+`stepBudget` (the steps one run command may append, 1000), `causalDepth` (64), `inlineCallDepth` (32),
+`stubTimeBudget` (`100ms`) and `disabledRecurringEvents` (the recurring temporal events not raised, by name).
+A duration is written as the model writes it compactly: `0s`, `100ms`, `30min`, `4h`, `2d`, `1w`.
+
+`injections` are the external events scheduled to arrive at a later instant, in the order they are due: the
+`event`, its `at`, its `payload`, and the instance it is `about` when the event declares one. An injection
+that came due is a step of kind `event` and is no longer listed.
+
 ## View
 
 `view` holds what is about the display and not about the data: the `cursor`, the `lens` (root instances and
@@ -497,3 +629,26 @@ A generation made by a generator has no display text of its own: a view gives it
    `value` of an `add` without `path` is an individual whose `$entity`, `$id` and `$context` are those of
    `target`. This holds for a patch whether or not it is `skipped`.
 9. A document without `individuals` has no `log`, no `checks` and no `sameValues` (recipe form).
+10. A step has `transition` or `transitions`, not both.
+11. A `rejection` is on a rejected step, `returned` and `alerts` on an accepted one; `unresolved` and
+    `notHeld` go with `unknown: true`, in the rejection and in each of its `also`; a rejection names an
+    `invariant` for kind `invariant` only, a `field` and a `constraint` for kinds `constraint` and
+    `malformed` only, a `machine` and its `from` states for kind `not-in-state` only.
+12. A `probe` step is a rejected `command`, with no `events`, no `changes`, `created`, `removed`,
+    `transition`, `transitions` or `returned`, and no step is caused by it.
+13. A step's `stub`, a call's `stub` and a change's `by` other than `default` name a stub of `stubs`: with
+    their `stubSha256`, the entry of that operation and digest; without it, the operation's default entry, or,
+    when the operation has no default entry, its only entry. A stub whose `author` is not `default` has its
+    `file` and its `sha256`. `stubs` lists an operation's default stub at most once, and a version (an
+    operation and a digest) once.
+14. A step's `origin` is `edit` if and only if its kind is `edit`; no `recipe` step follows a reader's step
+    (`invocation`, `agenda`, `injection`, `edit`).
+15. A step starts where the steps before it left its instances. A transition of an accepted step starts in
+    the state the last accepted step on that instance and machine reached, and one from `[*]` comes before
+    any other on the instance; a change's `from` is the last change's `to` on the same slot of the same
+    instance. Refused steps and probes change nothing; what a step that removes the instance, a step that
+    is not exact, or an edit (which may set a state field) leaves is not checked against.
+16. A `refresh` step is accepted unless its `outcome` is `rejected`. A rejected refresh changes nothing (no
+    `created`, `removed` or `changes` entry), and its `rejection`, when it states a kind, is `service-failure`
+    or `stub-error`: only its projection stub rejects a refresh.
+17. `reads` is on an exact step only.

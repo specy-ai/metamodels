@@ -176,8 +176,8 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
                 printInvariantsBlock(w, r.invariants as Rec[] | undefined);
                 break;
             case 'read-only-entity':
-                w.line(`sourced-from ${nameOrString(String(r.sourcedFrom ?? ''))}`);
-                if (r.syncedVia) w.line(`synced-via ${r.syncedVia}`);
+                w.line(sourcedFromLine(r));
+                if (r.syncedVia) w.line(`synced-via ${r.syncedVia}${refreshOf(r.refresh as Rec | undefined)}`);
                 if (r.projectedBy) w.line(`projected-by ${r.projectedBy}`);
                 printIdentity(w, r.identity);
                 printFields(w, c.fields);
@@ -246,7 +246,7 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
             case 'reaction':
                 w.line(`triggered-by ${((r.triggeredBy as string[]) ?? []).join(', ')}`);
                 if (r.guard !== undefined) w.line(`guard { ${printExpression(r.guard)} }`);
-                w.line(`effects ${r.effects}`);
+                printAssignments(w, `effects ${r.effects}`, r.arguments as Rec[] | undefined, false);
                 break;
             case 'invariant':
                 w.line(`on ${r.on}`);
@@ -267,6 +267,20 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
 // ---------------------------------------------------------------------------
 // Members
 // ---------------------------------------------------------------------------
+
+/** `sourced-from Ordering.Product { title = name }`: the source, its entity, the slots it maps. */
+export function sourcedFromLine(r: Rec): string {
+    const map = (r.sourceMap as { slot: string; field: string }[] | undefined) ?? [];
+    return `sourced-from ${nameOrString(String(r.sourcedFrom ?? ''))}${r.sourceEntity ? `.${r.sourceEntity}` : ''}${map.length ? ` { ${map.map(m => `${m.slot} = ${m.field}`).join(', ')} }` : ''}`;
+}
+
+/** ` on change`, ` every "0 6 * * *"`, or nothing: when an asynchronous projection is refreshed. */
+export function refreshOf(refresh: Rec | undefined): string {
+    if (!refresh) return '';
+    if (refresh.mode === 'on-change') return ' on change';
+    if (refresh.mode === 'every') return ` every ${quote(String(refresh.schedule ?? ''))}`;
+    return '';
+}
 
 function printIdentity(w: IndentWriter, identity: unknown): void {
     const id = identity as { name: string; type: string } | undefined;
@@ -354,7 +368,10 @@ function identOrString(s: string): string {
  * identifier and quoted otherwise.
  */
 function triggerOf(on: string, operations: OperationModel[] | undefined): string {
-    return operations?.some(op => op.on && op.name === on) ? quote(on) : identOrString(on);
+    if (operations?.some(op => op.on && op.name === on)) return quote(on);
+    // the command a command-triggered operation handles, by its name
+    if (operations?.some(op => op.on === on) && /^[A-Z][a-zA-Z0-9]*$/.test(on)) return on;
+    return identOrString(on);
 }
 
 function opHead(op: OperationModel): string {
@@ -421,7 +438,7 @@ export function printClause(w: IndentWriter, c: Rec): void {
             w.block(h, () => {
                 satisfiesLine(w, idsOf(c.satisfies));
                 for (const e of (c.exprs as unknown[]) ?? []) w.line(printExpression(e));
-            }, ` rejects ${quote(String(c.reason ?? ''))}`);
+            }, ` rejects ${quote(String(c.reason ?? ''))}${c.raising ? ` raising ${c.raising}` : ''}`);
             return;
         }
         case 'postcondition': {
@@ -511,11 +528,13 @@ export function printStates(w: IndentWriter, machines: Rec[] | undefined, operat
                 for (const t of (m.transitions as Rec[]) ?? []) {
                     const h = `${t.from} --> ${t.to} on ${triggerOf(String(t.on), operations)}${describe(t.description as string | undefined)}${metaHead(t.metadata as Record<string, unknown> | undefined)}`;
                     const conds = t.conditions as Rec[] | undefined;
+                    const emits = t.emits as Rec[] | undefined;
                     const sat = t.satisfies as string[] | undefined;
-                    if (conds?.length || sat?.length) {
+                    if (conds?.length || emits?.length || sat?.length) {
                         w.block(h, () => {
                             satisfiesLine(w, sat);
                             for (const c of conds ?? []) printClause(w, c);
+                            for (const e of emits ?? []) printClause(w, e);
                         });
                     } else {
                         w.line(h);

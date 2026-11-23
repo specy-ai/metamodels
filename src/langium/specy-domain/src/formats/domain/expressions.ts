@@ -17,14 +17,17 @@
  *   { kind: 'in' | 'notIn', path, values: { values } }
  *   { kind: 'matches', left, pattern: { value } }
  *   { kind: 'contains', left, target, negated? }
- *   { kind: 'duration', amount, unit }
- *   { kind: 'call', path, args? }
+ *   { kind: 'duration', amount, unit }      30 minutes, 24h (a short unit adjacent to its number)
+ *   { kind: 'call', path, args? }           args: { args: [expression | { kind: 'named', name, value }] }
+ *   { kind: 'string', value }               a quoted text
  *   { kind: 'null' } | { value: string | number | boolean }   literals
  *   { path }                                a dot path
  *   { first, more? }                        [ array literal ]
  */
 
 type Node = Record<string, unknown>;
+
+const SPACED_UNITS = new Set(['months', 'days', 'years', 'hours', 'minutes', 'seconds', 'weeks']);
 
 export function printExpression(e: unknown): string {
     if (e === undefined || e === null) return '';
@@ -66,7 +69,10 @@ export function printExpression(e: unknown): string {
         case 'contains':
             return `${p(n.left)} ${n.negated ? 'does not contain' : 'contains'} ${n.target}`;
         case 'duration':
-            return `${n.amount} ${n.unit}`;
+            // the long units have a spaced form; the others are written adjacent to their number
+            return SPACED_UNITS.has(String(n.unit)) ? `${n.amount} ${n.unit}` : `${n.amount}${n.unit}`;
+        case 'named':
+            return `${n.name} = ${p(n.value)}`;
         case 'call':
             return `${p(n.path)}(${printArgs(n.args)})`;
         case 'null':
@@ -119,7 +125,11 @@ function printValueList(values: unknown): string {
     return list.map(printExpression).join(', ');
 }
 
-/** `{ args: [...] }` (positional) or `{ namedArgs: { args: [{ name, value }] } }`. */
+/**
+ * `{ args: [...] }`, positional expressions or `{ kind: 'named', name, value }`
+ * (parser 2.0.0); `{ namedArgs: { args: [{ name, value }] } }` as parser 1.x wrote
+ * a named list whose values were not all expressions.
+ */
 export function printArgs(args: unknown): string {
     if (!args || typeof args !== 'object') return '';
     const a = args as Node;

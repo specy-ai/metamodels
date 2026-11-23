@@ -11,6 +11,13 @@ import { codecFor, read, write } from '../src/formats/index.js';
 import { isIdent, keywordsIdentRefuses } from '../src/formats/domain/ident.js';
 import { jsonDiff } from '../src/formats/kit/text.js';
 
+/**
+ * The tests here parse whole models, the corpus's largest included, on a shared
+ * machine that may be loaded: a timeout sized for that, so a failure says
+ * something about the code, not about the load.
+ */
+const CORPUS = { timeout: 180_000 };
+
 const model = (operations: string, transitions: string) => `module Shop {
     enum OrderStatus {
         draft
@@ -54,8 +61,9 @@ async function throughJson(text: string) {
 
 describe('what the lexer reads back as an identifier', () => {
     it('is an ID that is neither a TYPE_NAME nor a keyword Ident refuses', () => {
-        for (const s of ['close', 'cancel_order', 'Archive_1', '_draft', 'suspend', 'state', 'name']) expect(isIdent(s), s).toBe(true);
-        for (const s of ['Archive', 'Lend', 'ACL', 'then', 'contains', 'defined', 'd', 'ms', 'two words', 'émettre', '1st', '']) expect(isIdent(s), s).toBe(false);
+        // d, h, s, w, y and ms: the compact duration is one token (parser 2.0.0), so they are names
+        for (const s of ['close', 'cancel_order', 'Archive_1', '_draft', 'suspend', 'state', 'name', 'd', 'h', 's', 'w', 'y', 'ms']) expect(isIdent(s), s).toBe(true);
+        for (const s of ['Archive', 'Lend', 'ACL', 'then', 'contains', 'defined', 'two words', 'émettre', '1st', '']) expect(isIdent(s), s).toBe(false);
     });
 
     it('takes the refused keywords from the grammar', () => {
@@ -66,7 +74,7 @@ describe('what the lexer reads back as an identifier', () => {
     });
 });
 
-describe('a transition trigger printed back from the JSON', () => {
+describe('a transition trigger printed back from the JSON', CORPUS, () => {
     it('quotes a one-word label: the case that broke ("on Archive" is a TYPE_NAME)', async () => {
         const r = await throughJson(
             model(

@@ -45,7 +45,7 @@ while IFS= read -r f; do
         FAIL=$((FAIL + 1))
     fi
     unset rc
-done < <(find "$EXAMPLES_DIR" -type f \( -name '*.domain' -o -name '*.prd' -o -name '*.sysreq' -o -name '*.arch' -o -name '*.synth' \) | sort)
+done < <(find "$EXAMPLES_DIR" -type f \( -name '*.domain' -o -name '*.prd' -o -name '*.sysreq' -o -name '*.arch' -o -name '*.synth' -o -name '*.generation.json' -o -name '*.acceptance.json' \) | sort)
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

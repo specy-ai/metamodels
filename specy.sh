@@ -13,8 +13,11 @@
 #   ./specy.sh validate orders.generation.json        # a generation: schema + document rules
 #   ./specy.sh instances examples/ecommerce/v2/orders.domain --seed 42 -o orders.generation.json
 #                                                     # instances of a model (any encoding), through synthy:
-#                                                     # --synthy <cli.js>, $SYNTHY_CLI, synthy on the PATH,
-#                                                     # or ../synthy/dist/cli.js next to this repository
+#                                                     # --synthy <cli.js>, $SYNTHY_CLI, synthesis on the PATH,
+#                                                     # or ../synthesis/dist/cli.js next to this repository
+#   ./specy.sh run orders.generation.json --until-idle  # run the model's operations on a generation, through synthy
+#   ./specy.sh report examples/ecommerce/v2/orders.domain  # the executability report of a model, through synthy
+#   ./specy.sh stub-types examples/ecommerce/v2/orders.domain  # the types its stubs are written against
 #   ./specy.sh formats
 set -euo pipefail
 

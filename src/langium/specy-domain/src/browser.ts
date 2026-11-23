@@ -133,3 +133,9 @@ export type { ConvertRequest, ConvertResult, ReadResult, Diagnostic, Format, Lan
 // or `validateGeneration(doc)` give the schema's and the document rules' diagnostics.
 export { readGeneration, validateGeneration, detectGeneration, GENERATION_SCHEMA } from './formats/index.js';
 export type { GenerationReadResult } from './formats/index.js';
+
+// Acceptance tests (ACCEPTANCE-METAMODEL.md): `acceptanceTests(generation, { from, to, sequence,
+// wholeState, model, stateAt })` exports a run's exact steps as given, when, then; `validateAcceptance`
+// and `readAcceptance` check a document.
+export { acceptanceTests, readAcceptance, validateAcceptance, detectAcceptance, ACCEPTANCE_SCHEMA } from './formats/index.js';
+export type { AcceptanceOptions, AcceptanceResult, AcceptanceProblem, AcceptanceReadResult } from './formats/index.js';

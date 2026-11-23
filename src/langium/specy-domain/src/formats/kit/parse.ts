@@ -96,6 +96,14 @@ export async function parseText<T extends AstNode>(
         }
     }
 
+    // the other files of the same model, beside it, built with it
+    for (const sibling of ctx.siblings ?? []) {
+        const uri = URI.parse(folder + memoryPath(folderOf(mainPath) + sibling.fileName.split('/').pop()));
+        if (uris.some(u => u.toString() === uri.toString())) continue;
+        docs.push(shared.workspace.LangiumDocumentFactory.fromString(sibling.text, uri));
+        uris.push(uri);
+    }
+
     for (const d of docs) shared.workspace.LangiumDocuments.addDocument(d);
     try {
         await shared.workspace.DocumentBuilder.build(docs, { validation: true });

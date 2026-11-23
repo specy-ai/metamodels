@@ -15,6 +15,7 @@ export const SpecyDomainTerminals = {
     TYPE_NAME: /[A-Z][a-zA-Z0-9]*(?!\w)/,
     ID: /[a-zA-Z_][a-zA-Z0-9_]*/,
     STRING: /"[^"]*"/,
+    COMPACT_DURATION: /-?\d+(\.\d+)?(businessDays|businessDay|seconds|minutes|months|hours|weeks|years|days|min|ms|s|h|d|w|y)(?![A-Za-z0-9_])/,
     NUMBER: /-?\d+(\.\d+)?/,
     REGEX: /\[[^\]]*[a-z][^\]]*\][*+?]/,
     DATE_TIME: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?/,
@@ -111,6 +112,7 @@ export type SpecyDomainKeywordNames =
     | "cancelled"
     | "carries"
     | "caused-by"
+    | "change"
     | "channel"
     | "choreography"
     | "clock"
@@ -147,7 +149,6 @@ export type SpecyDomainKeywordNames =
     | "current-satisfaction"
     | "curve"
     | "customer-feedback"
-    | "d"
     | "daily"
     | "date"
     | "datetime"
@@ -237,7 +238,6 @@ export type SpecyDomainKeywordNames =
     | "goals"
     | "grammar"
     | "guard"
-    | "h"
     | "handles"
     | "high"
     | "history"
@@ -313,7 +313,6 @@ export type SpecyDomainKeywordNames =
     | "module"
     | "month"
     | "months"
-    | "ms"
     | "must"
     | "name"
     | "neutral"
@@ -377,6 +376,7 @@ export type SpecyDomainKeywordNames =
     | "quarter"
     | "query"
     | "question"
+    | "raising"
     | "range"
     | "rate"
     | "reaction"
@@ -414,12 +414,12 @@ export type SpecyDomainKeywordNames =
     | "role"
     | "rollup"
     | "rows"
-    | "s"
     | "safe"
     | "satisfaction"
     | "satisfied-by"
     | "satisfied-by-infrastructure"
     | "satisfies"
+    | "scale"
     | "scenario"
     | "schedule"
     | "scope"
@@ -515,7 +515,6 @@ export type SpecyDomainKeywordNames =
     | "vision"
     | "vocabulary"
     | "void"
-    | "w"
     | "weak"
     | "web"
     | "week"
@@ -526,7 +525,6 @@ export type SpecyDomainKeywordNames =
     | "with-effects"
     | "wont"
     | "words"
-    | "y"
     | "year"
     | "years"
     | "zipf"
@@ -846,10 +844,10 @@ export function isDurationText(item: unknown): item is DurationText {
     return (typeof item === 'string' && (/\d+(\.\d+)?(ms|min|s|h|d|w)(?!\w)/.test(item) || /"[^"]*"/.test(item)));
 }
 
-export type DurationUnit = 'businessDay' | 'businessDays' | 'd' | 'days' | 'h' | 'hours' | 'min' | 'minutes' | 'months' | 'ms' | 's' | 'seconds' | 'w' | 'weeks' | 'y' | 'years';
+export type DurationUnit = 'businessDay' | 'businessDays' | 'days' | 'hours' | 'min' | 'minutes' | 'months' | 'seconds' | 'weeks' | 'years';
 
 export function isDurationUnit(item: unknown): item is DurationUnit {
-    return item === 'months' || item === 'days' || item === 'years' || item === 'hours' || item === 'minutes' || item === 'seconds' || item === 'weeks' || item === 'ms' || item === 's' || item === 'min' || item === 'h' || item === 'd' || item === 'w' || item === 'y' || item === 'businessDay' || item === 'businessDays';
+    return item === 'months' || item === 'days' || item === 'years' || item === 'hours' || item === 'minutes' || item === 'seconds' || item === 'weeks' || item === 'min' || item === 'businessDay' || item === 'businessDays';
 }
 
 export type Expression = BinaryExpr | BooleanLiteralExpr | CallExpr | ConditionalExpr | ContainsExpr | DotPathExpr | DurationLiteral | EveryExpr | IfExpr | InExpr | IsDefinedExpr | IsNotDefinedExpr | IsNotNullExpr | IsNullExpr | MatchesExpr | NotInExpr | NullLiteralExpr | NumberLiteralExpr | ParenExpr | QuantifierExpr | StringLiteralExpr | UnaryExpr;
@@ -900,10 +898,10 @@ export function isInterfaceRole(item: unknown): item is InterfaceRole {
     return item === 'api' || item === 'spi';
 }
 
-export type KeywordAsIdent = 'about' | 'action' | 'aggregate' | 'agreement' | 'alert' | 'and' | 'api' | 'application' | 'as' | 'boolean' | 'calls' | 'choreography' | 'code' | 'command' | 'compensate' | 'compensation' | 'context' | 'coordination' | 'core' | 'creates' | 'date' | 'datetime' | 'days' | 'decimal' | 'default' | 'depends' | 'describes' | 'detection' | 'domain' | 'downstream' | 'duration' | 'emits' | 'enforcement' | 'entities' | 'entity' | 'enum' | 'error' | 'escalation' | 'event' | 'every' | 'exists' | 'exposes' | 'external' | 'false' | 'fields' | 'final' | 'for' | 'forall' | 'foreach' | 'from' | 'future' | 'futureOrPresent' | 'generic' | 'guard' | 'hours' | 'id' | 'idempotent' | 'identity' | 'if' | 'immutable' | 'in' | 'infrastructure' | 'instant' | 'int' | 'integer' | 'interface' | 'invariant' | 'invariants' | 'is' | 'list' | 'long' | 'machine' | 'manual' | 'map' | 'max' | 'maxLength' | 'message' | 'meta' | 'min' | 'minLength' | 'minutes' | 'models' | 'module' | 'months' | 'must' | 'name' | 'not' | 'null' | 'of' | 'offset' | 'on' | 'operations' | 'optional' | 'or' | 'orchestration' | 'ordered' | 'organization' | 'participants' | 'past' | 'pastOrPresent' | 'pattern' | 'postcondition' | 'precondition' | 'predicate' | 'query' | 'range' | 'reaction' | 'reconciliation' | 'reference' | 'references' | 'rejection' | 'rejects' | 'repository' | 'required' | 'requires' | 'resolves' | 'retry' | 'returns' | 'safe' | 'satisfies' | 'schedule' | 'seconds' | 'service' | 'set' | 'sets' | 'spi' | 'state' | 'states' | 'status' | 'step' | 'string' | 'subdomain' | 'supporting' | 'suspend' | 'symmetric' | 'temporal' | 'time' | 'trigger' | 'true' | 'type' | 'unique' | 'unsafe' | 'upstream' | 'uuid' | 'value' | 'void' | 'weeks' | 'when' | 'where' | 'years';
+export type KeywordAsIdent = 'about' | 'action' | 'aggregate' | 'agreement' | 'alert' | 'and' | 'api' | 'application' | 'as' | 'boolean' | 'calls' | 'change' | 'choreography' | 'code' | 'command' | 'compensate' | 'compensation' | 'context' | 'coordination' | 'core' | 'creates' | 'date' | 'datetime' | 'days' | 'decimal' | 'default' | 'depends' | 'describes' | 'detection' | 'domain' | 'downstream' | 'duration' | 'emits' | 'enforcement' | 'entities' | 'entity' | 'enum' | 'error' | 'escalation' | 'event' | 'every' | 'exists' | 'exposes' | 'external' | 'false' | 'fields' | 'final' | 'for' | 'forall' | 'foreach' | 'from' | 'future' | 'futureOrPresent' | 'generic' | 'guard' | 'hours' | 'id' | 'idempotent' | 'identity' | 'if' | 'immutable' | 'in' | 'infrastructure' | 'instant' | 'int' | 'integer' | 'interface' | 'invariant' | 'invariants' | 'is' | 'list' | 'long' | 'machine' | 'manual' | 'map' | 'max' | 'maxLength' | 'message' | 'meta' | 'min' | 'minLength' | 'minutes' | 'models' | 'module' | 'months' | 'must' | 'name' | 'not' | 'null' | 'of' | 'offset' | 'on' | 'operations' | 'optional' | 'or' | 'orchestration' | 'ordered' | 'organization' | 'participants' | 'past' | 'pastOrPresent' | 'pattern' | 'postcondition' | 'precondition' | 'predicate' | 'query' | 'raising' | 'range' | 'reaction' | 'reconciliation' | 'reference' | 'references' | 'rejection' | 'rejects' | 'repository' | 'required' | 'requires' | 'resolves' | 'retry' | 'returns' | 'safe' | 'satisfies' | 'scale' | 'schedule' | 'seconds' | 'service' | 'set' | 'sets' | 'spi' | 'state' | 'states' | 'status' | 'step' | 'string' | 'subdomain' | 'supporting' | 'suspend' | 'symmetric' | 'temporal' | 'time' | 'trigger' | 'true' | 'type' | 'unique' | 'unsafe' | 'upstream' | 'uuid' | 'value' | 'void' | 'weeks' | 'when' | 'where' | 'years';
 
 export function isKeywordAsIdent(item: unknown): item is KeywordAsIdent {
-    return item === 'value' || item === 'type' || item === 'status' || item === 'id' || item === 'code' || item === 'name' || item === 'message' || item === 'required' || item === 'optional' || item === 'unique' || item === 'immutable' || item === 'ordered' || item === 'state' || item === 'final' || item === 'event' || item === 'command' || item === 'query' || item === 'entity' || item === 'aggregate' || item === 'enum' || item === 'module' || item === 'context' || item === 'organization' || item === 'interface' || item === 'service' || item === 'domain' || item === 'application' || item === 'infrastructure' || item === 'repository' || item === 'reaction' || item === 'invariant' || item === 'agreement' || item === 'reconciliation' || item === 'escalation' || item === 'step' || item === 'machine' || item === 'states' || item === 'fields' || item === 'entities' || item === 'operations' || item === 'invariants' || item === 'references' || item === 'identity' || item === 'satisfies' || item === 'meta' || item === 'map' || item === 'api' || item === 'spi' || item === 'exposes' || item === 'requires' || item === 'describes' || item === 'depends' || item === 'about' || item === 'schedule' || item === 'reference' || item === 'offset' || item === 'instant' || item === 'guard' || item === 'trigger' || item === 'detection' || item === 'compensation' || item === 'coordination' || item === 'participants' || item === 'predicate' || item === 'action' || item === 'when' || item === 'must' || item === 'enforcement' || item === 'rejects' || item === 'precondition' || item === 'postcondition' || item === 'safe' || item === 'unsafe' || item === 'idempotent' || item === 'creates' || item === 'sets' || item === 'emits' || item === 'resolves' || item === 'returns' || item === 'foreach' || item === 'from' || item === 'on' || item === 'as' || item === 'of' || item === 'for' || item === 'calls' || item === 'where' || item === 'upstream' || item === 'downstream' || item === 'symmetric' || item === 'external' || item === 'error' || item === 'temporal' || item === 'subdomain' || item === 'models' || item === 'core' || item === 'supporting' || item === 'generic' || item === 'not' || item === 'and' || item === 'or' || item === 'in' || item === 'is' || item === 'if' || item === 'every' || item === 'exists' || item === 'forall' || item === 'true' || item === 'false' || item === 'null' || item === 'alert' || item === 'suspend' || item === 'manual' || item === 'retry' || item === 'compensate' || item === 'rejection' || item === 'choreography' || item === 'orchestration' || item === 'string' || item === 'int' || item === 'integer' || item === 'long' || item === 'decimal' || item === 'boolean' || item === 'date' || item === 'datetime' || item === 'time' || item === 'duration' || item === 'uuid' || item === 'void' || item === 'list' || item === 'set' || item === 'default' || item === 'min' || item === 'max' || item === 'range' || item === 'minLength' || item === 'maxLength' || item === 'pattern' || item === 'past' || item === 'future' || item === 'pastOrPresent' || item === 'futureOrPresent' || item === 'months' || item === 'days' || item === 'years' || item === 'hours' || item === 'minutes' || item === 'seconds' || item === 'weeks';
+    return item === 'value' || item === 'type' || item === 'status' || item === 'id' || item === 'code' || item === 'name' || item === 'message' || item === 'required' || item === 'optional' || item === 'unique' || item === 'immutable' || item === 'ordered' || item === 'state' || item === 'final' || item === 'event' || item === 'command' || item === 'query' || item === 'entity' || item === 'aggregate' || item === 'enum' || item === 'module' || item === 'context' || item === 'organization' || item === 'interface' || item === 'service' || item === 'domain' || item === 'application' || item === 'infrastructure' || item === 'repository' || item === 'reaction' || item === 'invariant' || item === 'agreement' || item === 'reconciliation' || item === 'escalation' || item === 'step' || item === 'machine' || item === 'states' || item === 'fields' || item === 'entities' || item === 'operations' || item === 'invariants' || item === 'references' || item === 'identity' || item === 'satisfies' || item === 'meta' || item === 'map' || item === 'api' || item === 'spi' || item === 'exposes' || item === 'requires' || item === 'describes' || item === 'depends' || item === 'about' || item === 'schedule' || item === 'reference' || item === 'offset' || item === 'instant' || item === 'guard' || item === 'trigger' || item === 'detection' || item === 'compensation' || item === 'coordination' || item === 'participants' || item === 'predicate' || item === 'action' || item === 'when' || item === 'must' || item === 'enforcement' || item === 'rejects' || item === 'precondition' || item === 'postcondition' || item === 'safe' || item === 'unsafe' || item === 'idempotent' || item === 'creates' || item === 'sets' || item === 'emits' || item === 'resolves' || item === 'returns' || item === 'foreach' || item === 'from' || item === 'on' || item === 'as' || item === 'of' || item === 'for' || item === 'calls' || item === 'where' || item === 'upstream' || item === 'downstream' || item === 'symmetric' || item === 'external' || item === 'error' || item === 'temporal' || item === 'subdomain' || item === 'models' || item === 'core' || item === 'supporting' || item === 'generic' || item === 'not' || item === 'and' || item === 'or' || item === 'in' || item === 'is' || item === 'if' || item === 'every' || item === 'exists' || item === 'forall' || item === 'true' || item === 'false' || item === 'null' || item === 'alert' || item === 'suspend' || item === 'manual' || item === 'retry' || item === 'compensate' || item === 'rejection' || item === 'choreography' || item === 'orchestration' || item === 'string' || item === 'int' || item === 'integer' || item === 'long' || item === 'decimal' || item === 'boolean' || item === 'date' || item === 'datetime' || item === 'time' || item === 'duration' || item === 'uuid' || item === 'void' || item === 'list' || item === 'set' || item === 'default' || item === 'min' || item === 'max' || item === 'range' || item === 'minLength' || item === 'maxLength' || item === 'pattern' || item === 'past' || item === 'future' || item === 'pastOrPresent' || item === 'futureOrPresent' || item === 'months' || item === 'days' || item === 'years' || item === 'hours' || item === 'minutes' || item === 'seconds' || item === 'weeks' || item === 'raising' || item === 'change' || item === 'scale';
 }
 
 export type LiteralValue = BooleanLiteral | NumberLiteral | StringLiteral;
@@ -936,10 +934,10 @@ export function isOperationDef(item: unknown): item is OperationDef {
     return reflection.isInstance(item, OperationDef);
 }
 
-export type OperationRef = Ident | string;
+export type OperationRef = Ident | TypeName | string;
 
 export function isOperationRef(item: unknown): item is OperationRef {
-    return isIdent(item) || (typeof item === 'string' && (/"[^"]*"/.test(item)));
+    return isIdent(item) || isTypeName(item) || (typeof item === 'string' && (/"[^"]*"/.test(item)));
 }
 
 export type OptionEntry = AlphaOption | DecimalsOption | DefaultDwellOption | DwellBlock | NullRateOption | ReactionLatencyOption | RecurringEventsOption | RejectionsOption;
@@ -1224,6 +1222,12 @@ export type ScenarioName = string;
 
 export function isScenarioName(item: unknown): item is ScenarioName {
     return (typeof item === 'string' && (/[a-zA-Z_][a-zA-Z0-9_]*/.test(item) || /[A-Z][a-zA-Z0-9]*(?!\w)/.test(item)));
+}
+
+export type SourceField = string;
+
+export function isSourceField(item: unknown): item is SourceField {
+    return typeof item === 'string';
 }
 
 export type StateName = KeywordAsIdent | string;
@@ -2357,8 +2361,7 @@ export function isArchUsedByClause(item: unknown): item is ArchUsedByClause {
 export interface ArgList extends langium.AstNode {
     readonly $container: CallExpr | ServiceCallClause;
     readonly $type: 'ArgList';
-    args: Array<Expression>;
-    namedArgs?: NamedArgList;
+    args: Array<Expression | NamedArg>;
 }
 
 export const ArgList = 'ArgList';
@@ -2405,7 +2408,7 @@ export function isAsOfDecl(item: unknown): item is AsOfDecl {
 }
 
 export interface AssignmentClause extends langium.AstNode {
-    readonly $container: CreatesClause | EmitsClause | SetsClause;
+    readonly $container: CreatesClause | EffectsClause | EmitsClause | SetsClause;
     readonly $type: 'AssignmentClause';
     field: Ident;
     value: ValueExpr;
@@ -2569,7 +2572,7 @@ export interface Constraint extends langium.AstNode {
     readonly $container: FieldDecl;
     readonly $type: 'Constraint';
     high?: string;
-    kind?: 'code' | 'default' | 'future' | 'futureOrPresent' | 'immutable' | 'max' | 'maxLength' | 'min' | 'minLength' | 'optional' | 'ordered' | 'past' | 'pastOrPresent' | 'pattern' | 'range' | 'required' | 'unique';
+    kind?: 'code' | 'default' | 'future' | 'futureOrPresent' | 'immutable' | 'max' | 'maxLength' | 'min' | 'minLength' | 'optional' | 'ordered' | 'past' | 'pastOrPresent' | 'pattern' | 'range' | 'required' | 'scale' | 'unique';
     low?: string;
     numValue?: string;
     strValue?: string;
@@ -2689,7 +2692,7 @@ export interface CopyDecl extends langium.AstNode {
     description?: Description;
     fields: Array<CopyField>;
     refresh?: CopyRefresh;
-    source: langium.Reference<DomainRef>;
+    source?: langium.Reference<DomainRef>;
     target: langium.Reference<DomainRef>;
     where?: CopyWhere;
 }
@@ -2716,7 +2719,7 @@ export function isCopyDrift(item: unknown): item is CopyDrift {
 export interface CopyField extends langium.AstNode {
     readonly $container: CopyDecl;
     readonly $type: 'CopyField';
-    drift?: CopyDrift;
+    drift: CopyDrift;
     from?: CopyPath;
     omitted: boolean;
     rate?: Fraction;
@@ -3009,8 +3012,9 @@ export function isDuplicateDetection(item: unknown): item is DuplicateDetection 
 export interface DurationLiteral extends langium.AstNode {
     readonly $container: ArgList | ArrayIndex | ArrayLiteral | AssignmentClause | BinaryExpr | ConditionalExpr | ContainsExpr | DuplicateDetection | EscalationStep | EveryExpr | GuardBlock | IfExpr | MatchesExpr | MustBlock | NamedArg | ParenExpr | PostconditionClause | PreconditionClause | PredicateBlock | QuantifierExpr | RelativeAnchor | ReturnsClause | ScopedInvariantDef | UnaryExpr | ValueList;
     readonly $type: 'DurationLiteral';
-    amount: string;
-    unit: DurationUnit;
+    amount?: string;
+    compact?: string;
+    unit?: DurationUnit;
 }
 
 export const DurationLiteral = 'DurationLiteral';
@@ -3048,6 +3052,7 @@ export function isDwellEntry(item: unknown): item is DwellEntry {
 export interface EffectsClause extends langium.AstNode {
     readonly $container: ReactionDef;
     readonly $type: 'EffectsClause';
+    assignments: Array<AssignmentClause>;
     command: TypeName;
 }
 
@@ -3058,7 +3063,7 @@ export function isEffectsClause(item: unknown): item is EffectsClause {
 }
 
 export interface EmitsClause extends langium.AstNode {
-    readonly $container: ForeachClause | OperationBody;
+    readonly $container: ForeachClause | OperationBody | TransitionDef;
     readonly $type: 'EmitsClause';
     assignments: Array<AssignmentClause>;
     event: TypeName;
@@ -3730,7 +3735,7 @@ export function isMustBlock(item: unknown): item is MustBlock {
 }
 
 export interface NamedArg extends langium.AstNode {
-    readonly $container: NamedArgList;
+    readonly $container: ArgList;
     readonly $type: 'NamedArg';
     name: Ident;
     value: ValueExpr;
@@ -3740,18 +3745,6 @@ export const NamedArg = 'NamedArg';
 
 export function isNamedArg(item: unknown): item is NamedArg {
     return reflection.isInstance(item, NamedArg);
-}
-
-export interface NamedArgList extends langium.AstNode {
-    readonly $container: ArgList;
-    readonly $type: 'NamedArgList';
-    args: Array<NamedArg>;
-}
-
-export const NamedArgList = 'NamedArgList';
-
-export function isNamedArgList(item: unknown): item is NamedArgList {
-    return reflection.isInstance(item, NamedArgList);
 }
 
 export interface NotInExpr extends langium.AstNode {
@@ -4793,6 +4786,7 @@ export interface PreconditionClause extends langium.AstNode {
     exprs: Array<Expression>;
     metadata?: MetadataBlock;
     name: ConditionName;
+    raising?: TypeName;
     reason: string;
     satisfies?: SatisfiesDecl;
 }
@@ -5672,6 +5666,8 @@ export function isSignatureOperationsBlock(item: unknown): item is SignatureOper
 export interface SourcedFromClause extends langium.AstNode {
     readonly $container: ReadOnlyEntityDef;
     readonly $type: 'SourcedFromClause';
+    entity?: TypeName;
+    map: Array<SourceMapEntry>;
     source: TypeName | string;
 }
 
@@ -5679,6 +5675,19 @@ export const SourcedFromClause = 'SourcedFromClause';
 
 export function isSourcedFromClause(item: unknown): item is SourcedFromClause {
     return reflection.isInstance(item, SourcedFromClause);
+}
+
+export interface SourceMapEntry extends langium.AstNode {
+    readonly $container: SourcedFromClause;
+    readonly $type: 'SourceMapEntry';
+    field: SourceField;
+    slot: FieldName;
+}
+
+export const SourceMapEntry = 'SourceMapEntry';
+
+export function isSourceMapEntry(item: unknown): item is SourceMapEntry {
+    return reflection.isInstance(item, SourceMapEntry);
 }
 
 export interface StateDef extends langium.AstNode {
@@ -5781,7 +5790,9 @@ export function isSymmetricRelation(item: unknown): item is SymmetricRelation {
 export interface SyncedViaClause extends langium.AstNode {
     readonly $container: ReadOnlyEntityDef;
     readonly $type: 'SyncedViaClause';
+    onChange: boolean;
     pattern: SyncPattern;
+    schedule?: string;
 }
 
 export const SyncedViaClause = 'SyncedViaClause';
@@ -5867,6 +5878,7 @@ export interface TransitionDef extends langium.AstNode {
     readonly $type: 'TransitionDef';
     conditions: Array<ConditionClause>;
     description?: Description;
+    emits: Array<EmitsClause>;
     metadata?: MetadataBlock;
     satisfies?: SatisfiesDecl;
     source: TransitionSource;
@@ -6259,7 +6271,6 @@ export type SpecyDomainAstType = {
     ModuleDef: ModuleDef
     MustBlock: MustBlock
     NamedArg: NamedArg
-    NamedArgList: NamedArgList
     NotInExpr: NotInExpr
     NullLiteralExpr: NullLiteralExpr
     NullRateOption: NullRateOption
@@ -6414,6 +6425,7 @@ export type SpecyDomainAstType = {
     ShareOutcome: ShareOutcome
     Shortname: Shortname
     SignatureOperationsBlock: SignatureOperationsBlock
+    SourceMapEntry: SourceMapEntry
     SourcedFromClause: SourcedFromClause
     StateDef: StateDef
     StateMachineDef: StateMachineDef
@@ -6447,7 +6459,7 @@ export type SpecyDomainAstType = {
 export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
 
     getAllTypes(): string[] {
-        return [AboutClause, AbsoluteAnchor, AggregateDef, AggregateEntitiesDecl, AgreementDef, AlphaOption, AmongValue, ApplicationServiceDef, ArchArchitectureDef, ArchArchitectureMember, ArchAreaDef, ArchAreaRef, ArchArgDecl, ArchBooleanLiteral, ArchBoundedContextDecl, ArchBoundedContextRef, ArchCarriedConcept, ArchChannelDef, ArchCollectionType, ArchComponentClause, ArchComponentDef, ArchConceptRef, ArchConcernRef, ArchConnectorDef, ArchConnectorRef, ArchConsumesClause, ArchContainerClause, ArchContainerDef, ArchDependencyDef, ArchDeployClause, ArchDetailedInDecl, ArchDomainSourceDecl, ArchEnumDef, ArchEnumMember, ArchEnvironmentDef, ArchEnvironmentMember, ArchExceptionDef, ArchExternalSystemClause, ArchExternalSystemDef, ArchFieldDef, ArchFieldType, ArchFile, ArchFlowConcern, ArchFlowDef, ArchHandlesClause, ArchHotspotDef, ArchImportDecl, ArchInterfaceDef, ArchLevel0Clause, ArchLiteral, ArchMastersClause, ArchMechanism, ArchMetadataBlock, ArchMetadataEntry, ArchNamedType, ArchNamedTypeDef, ArchNodeAttribute, ArchNodeDef, ArchNodeMember, ArchNullLiteral, ArchNumberLiteral, ArchOperationDef, ArchOrgExternalSystemClause, ArchOrgExternalSystemDef, ArchOrgSystemDef, ArchOrganizationDef, ArchOrganizationMember, ArchPersonDef, ArchPhaseDef, ArchPhasedMechanism, ArchPrimitiveType, ArchProvidesClause, ArchPublishesClause, ArchRealizesDecl, ArchRealizesRef, ArchRequirementsSourceDecl, ArchRequiresClause, ArchResourceDef, ArchRoot, ArchStringLiteral, ArchStructDef, ArchSubscribesClause, ArchSystemDef, ArchSystemMember, ArchTechnologyDecl, ArchTypedefDef, ArchUnionDef, ArchUnionMember, ArchUsedByClause, ArgList, ArrayIndex, ArrayLiteral, AsOfDecl, AssignmentClause, BinaryExpr, BindingDecl, BooleanLiteral, BooleanLiteralExpr, CallExpr, CallsBlock, CausedByClause, CollectionType, CommandDef, CommandTriggeredOp, CompensationClause, ConditionClause, ConditionalExpr, Constraint, ContainsExpr, ContextDef, ContextMapBlock, ContextRelation, CopiesBlock, CopyAfter, CopyBinary, CopyCondition, CopyDecl, CopyDrift, CopyField, CopyNot, CopyPath, CopyRefresh, CopyWhere, CreatesClause, CurveOutcome, CurvePoint, DecimalsOption, DefaultDwellOption, Definition, DependsBlock, DescribedByClause, DescribesClause, Description, DistributionDecl, DistributionsBlock, DomainFile, DomainRef, DomainServiceDef, DomainSourceDecl, DotPath, DotPathExpr, DownstreamRelation, DuplicateDetection, DurationLiteral, DwellBlock, DwellEntry, EffectsClause, EmitsClause, EnforcementStrategy, EntityDef, EnumDef, EnumValue, ErrorEventDef, EscalationAction, EscalationChainDef, EscalationStep, EventDef, EveryExpr, ExposedByClause, ExposesBlock, ExposesClause, Expression, ExternalEventDef, FieldDecl, FieldType, FieldsBlock, ForeachClause, Fraction, GenericType, GivenColumn, GivenDecl, GivenTarget, GivensBlock, GrammarDecl, GuardBlock, HorizonDecl, IdentityDecl, IfExpr, InExpr, InfrastructureServiceDef, InterfaceDef, InterfaceMember, InternalOp, InvariantDef, InvariantsBlock, IsDefinedExpr, IsNotDefinedExpr, IsNotNullExpr, IsNullExpr, LiteralValue, MatchPattern, MatchesExpr, MetadataBlock, MetadataEntry, MixEntry, MixOutcome, ModelsClause, ModuleDef, MustBlock, NamedArg, NamedArgList, NotInExpr, NullLiteralExpr, NullRateOption, NumberLiteral, NumberLiteralExpr, OperationBody, OperationClause, OperationDef, OperationSignature, OperationsBlock, OptionEntry, OptionsBlock, OrganizationDef, OutcomeDecl, OutcomesBlock, ParamDecl, ParamList, ParenExpr, ParticipantsClause, PathSegment, PinBoolean, PinDecl, PinEntry, PinHistory, PinId, PinLink, PinList, PinMove, PinNote, PinNull, PinNumber, PinObject, PinTemporal, PinText, PinValue, PinValueExpr, PinWord, PinsBlock, PopulationDecl, PopulationsBlock, PostconditionClause, PrdAcceptanceCriterion, PrdAssumptionDef, PrdConstraintDef, PrdDependsOnDecl, PrdDesignReference, PrdDesignReferencesBlock, PrdDesiredOutcome, PrdDesiredOutcomesBlock, PrdEntryCriteriaBlock, PrdEvidenceDef, PrdExitCriteriaBlock, PrdFeatureDef, PrdFile, PrdGoalDef, PrdHypothesisDef, PrdIncludesBlock, PrdJobDef, PrdJourneyDef, PrdMember, PrdMetricBlock, PrdNonGoalsBlock, PrdOpenQuestionDef, PrdPersonaDef, PrdProblemBlock, PrdProductDef, PrdReleaseDef, PrdReleaseMember, PrdReleaseStatusDecl, PrdRiskDef, PrdScopeBlock, PrdStepActionDecl, PrdStepChannelDecl, PrdStepDef, PrdStepMember, PrdStepOrderDecl, PrdStepSystemResponseDecl, PrdStepToneDecl, PrdStepsBlock, PrdStoriesBlock, PrdStoryDef, PrdTargetDateDecl, PrdThemeDecl, PrdVisionDecl, PreconditionClause, PredicateBlock, PrimitiveType, ProjectedByClause, QuantifierExpr, QueryDef, RateBinary, RateExpr, RateNot, RateOutcome, RatePoint, RatePredicate, ReactionDef, ReactionLatencyOption, ReadOnlyEntityDef, ReadsFromClause, ReconciliationDef, ReconciliationTrigger, RecurringAnchor, RecurringEventsOption, ReferenceDecl, ReferencesBlock, RejectionsOption, RelativeAnchor, RepositoryDef, ReqClause, ReqConflictsWith, ReqDecomposedInto, ReqDependsOn, ReqDomainRef, ReqFile, ReqModuleBlock, ReqPrdSourceDecl, ReqRationale, ReqRequirementDef, ReqSatisfactionLink, ReqSatisfiedBy, ReqSetDef, ReqSetMember, ReqSourceDecl, ReqTraceClause, RequirementsSourceDecl, RequiresBlock, ResolvesClause, ReturnsClause, RollupOutcome, RowArray, RowBoolean, RowEntry, RowLiteral, RowNull, RowNumber, RowString, RowValue, SafeForeachClause, SafeOpDef, SafeOperationClause, SafeOperationsBlock, SatisfiesDecl, ScalarValue, ScenarioDef, ScopedInvariantDef, SeedDecl, ServiceCallClause, SetsClause, ShareEntry, ShareGroup, ShareOutcome, Shortname, SignatureOperationsBlock, SourcedFromClause, StateDef, StateMachineDef, StatesBlock, StringLiteral, StringLiteralExpr, SubdomainDecl, SymmetricRelation, SyncedViaClause, SynthFile, SynthPath, SynthPathStep, TemporalAnchor, TemporalEventDef, TopLevelElement, TotalOutcome, TransitionDef, TriggeredByClause, UnaryExpr, UpstreamRelation, ValueDef, ValueExpr, ValueList, ValueOpDef, ValueOperationsBlock, VocabularyBlock, WhenClause, WordListDecl];
+        return [AboutClause, AbsoluteAnchor, AggregateDef, AggregateEntitiesDecl, AgreementDef, AlphaOption, AmongValue, ApplicationServiceDef, ArchArchitectureDef, ArchArchitectureMember, ArchAreaDef, ArchAreaRef, ArchArgDecl, ArchBooleanLiteral, ArchBoundedContextDecl, ArchBoundedContextRef, ArchCarriedConcept, ArchChannelDef, ArchCollectionType, ArchComponentClause, ArchComponentDef, ArchConceptRef, ArchConcernRef, ArchConnectorDef, ArchConnectorRef, ArchConsumesClause, ArchContainerClause, ArchContainerDef, ArchDependencyDef, ArchDeployClause, ArchDetailedInDecl, ArchDomainSourceDecl, ArchEnumDef, ArchEnumMember, ArchEnvironmentDef, ArchEnvironmentMember, ArchExceptionDef, ArchExternalSystemClause, ArchExternalSystemDef, ArchFieldDef, ArchFieldType, ArchFile, ArchFlowConcern, ArchFlowDef, ArchHandlesClause, ArchHotspotDef, ArchImportDecl, ArchInterfaceDef, ArchLevel0Clause, ArchLiteral, ArchMastersClause, ArchMechanism, ArchMetadataBlock, ArchMetadataEntry, ArchNamedType, ArchNamedTypeDef, ArchNodeAttribute, ArchNodeDef, ArchNodeMember, ArchNullLiteral, ArchNumberLiteral, ArchOperationDef, ArchOrgExternalSystemClause, ArchOrgExternalSystemDef, ArchOrgSystemDef, ArchOrganizationDef, ArchOrganizationMember, ArchPersonDef, ArchPhaseDef, ArchPhasedMechanism, ArchPrimitiveType, ArchProvidesClause, ArchPublishesClause, ArchRealizesDecl, ArchRealizesRef, ArchRequirementsSourceDecl, ArchRequiresClause, ArchResourceDef, ArchRoot, ArchStringLiteral, ArchStructDef, ArchSubscribesClause, ArchSystemDef, ArchSystemMember, ArchTechnologyDecl, ArchTypedefDef, ArchUnionDef, ArchUnionMember, ArchUsedByClause, ArgList, ArrayIndex, ArrayLiteral, AsOfDecl, AssignmentClause, BinaryExpr, BindingDecl, BooleanLiteral, BooleanLiteralExpr, CallExpr, CallsBlock, CausedByClause, CollectionType, CommandDef, CommandTriggeredOp, CompensationClause, ConditionClause, ConditionalExpr, Constraint, ContainsExpr, ContextDef, ContextMapBlock, ContextRelation, CopiesBlock, CopyAfter, CopyBinary, CopyCondition, CopyDecl, CopyDrift, CopyField, CopyNot, CopyPath, CopyRefresh, CopyWhere, CreatesClause, CurveOutcome, CurvePoint, DecimalsOption, DefaultDwellOption, Definition, DependsBlock, DescribedByClause, DescribesClause, Description, DistributionDecl, DistributionsBlock, DomainFile, DomainRef, DomainServiceDef, DomainSourceDecl, DotPath, DotPathExpr, DownstreamRelation, DuplicateDetection, DurationLiteral, DwellBlock, DwellEntry, EffectsClause, EmitsClause, EnforcementStrategy, EntityDef, EnumDef, EnumValue, ErrorEventDef, EscalationAction, EscalationChainDef, EscalationStep, EventDef, EveryExpr, ExposedByClause, ExposesBlock, ExposesClause, Expression, ExternalEventDef, FieldDecl, FieldType, FieldsBlock, ForeachClause, Fraction, GenericType, GivenColumn, GivenDecl, GivenTarget, GivensBlock, GrammarDecl, GuardBlock, HorizonDecl, IdentityDecl, IfExpr, InExpr, InfrastructureServiceDef, InterfaceDef, InterfaceMember, InternalOp, InvariantDef, InvariantsBlock, IsDefinedExpr, IsNotDefinedExpr, IsNotNullExpr, IsNullExpr, LiteralValue, MatchPattern, MatchesExpr, MetadataBlock, MetadataEntry, MixEntry, MixOutcome, ModelsClause, ModuleDef, MustBlock, NamedArg, NotInExpr, NullLiteralExpr, NullRateOption, NumberLiteral, NumberLiteralExpr, OperationBody, OperationClause, OperationDef, OperationSignature, OperationsBlock, OptionEntry, OptionsBlock, OrganizationDef, OutcomeDecl, OutcomesBlock, ParamDecl, ParamList, ParenExpr, ParticipantsClause, PathSegment, PinBoolean, PinDecl, PinEntry, PinHistory, PinId, PinLink, PinList, PinMove, PinNote, PinNull, PinNumber, PinObject, PinTemporal, PinText, PinValue, PinValueExpr, PinWord, PinsBlock, PopulationDecl, PopulationsBlock, PostconditionClause, PrdAcceptanceCriterion, PrdAssumptionDef, PrdConstraintDef, PrdDependsOnDecl, PrdDesignReference, PrdDesignReferencesBlock, PrdDesiredOutcome, PrdDesiredOutcomesBlock, PrdEntryCriteriaBlock, PrdEvidenceDef, PrdExitCriteriaBlock, PrdFeatureDef, PrdFile, PrdGoalDef, PrdHypothesisDef, PrdIncludesBlock, PrdJobDef, PrdJourneyDef, PrdMember, PrdMetricBlock, PrdNonGoalsBlock, PrdOpenQuestionDef, PrdPersonaDef, PrdProblemBlock, PrdProductDef, PrdReleaseDef, PrdReleaseMember, PrdReleaseStatusDecl, PrdRiskDef, PrdScopeBlock, PrdStepActionDecl, PrdStepChannelDecl, PrdStepDef, PrdStepMember, PrdStepOrderDecl, PrdStepSystemResponseDecl, PrdStepToneDecl, PrdStepsBlock, PrdStoriesBlock, PrdStoryDef, PrdTargetDateDecl, PrdThemeDecl, PrdVisionDecl, PreconditionClause, PredicateBlock, PrimitiveType, ProjectedByClause, QuantifierExpr, QueryDef, RateBinary, RateExpr, RateNot, RateOutcome, RatePoint, RatePredicate, ReactionDef, ReactionLatencyOption, ReadOnlyEntityDef, ReadsFromClause, ReconciliationDef, ReconciliationTrigger, RecurringAnchor, RecurringEventsOption, ReferenceDecl, ReferencesBlock, RejectionsOption, RelativeAnchor, RepositoryDef, ReqClause, ReqConflictsWith, ReqDecomposedInto, ReqDependsOn, ReqDomainRef, ReqFile, ReqModuleBlock, ReqPrdSourceDecl, ReqRationale, ReqRequirementDef, ReqSatisfactionLink, ReqSatisfiedBy, ReqSetDef, ReqSetMember, ReqSourceDecl, ReqTraceClause, RequirementsSourceDecl, RequiresBlock, ResolvesClause, ReturnsClause, RollupOutcome, RowArray, RowBoolean, RowEntry, RowLiteral, RowNull, RowNumber, RowString, RowValue, SafeForeachClause, SafeOpDef, SafeOperationClause, SafeOperationsBlock, SatisfiesDecl, ScalarValue, ScenarioDef, ScopedInvariantDef, SeedDecl, ServiceCallClause, SetsClause, ShareEntry, ShareGroup, ShareOutcome, Shortname, SignatureOperationsBlock, SourceMapEntry, SourcedFromClause, StateDef, StateMachineDef, StatesBlock, StringLiteral, StringLiteralExpr, SubdomainDecl, SymmetricRelation, SyncedViaClause, SynthFile, SynthPath, SynthPathStep, TemporalAnchor, TemporalEventDef, TopLevelElement, TotalOutcome, TransitionDef, TriggeredByClause, UnaryExpr, UpstreamRelation, ValueDef, ValueExpr, ValueList, ValueOpDef, ValueOperationsBlock, VocabularyBlock, WhenClause, WordListDecl];
     }
 
     protected override computeIsSubtype(subtype: string, supertype: string): boolean {
@@ -7544,8 +7556,7 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                 return {
                     name: ArgList,
                     properties: [
-                        { name: 'args', defaultValue: [] },
-                        { name: 'namedArgs' }
+                        { name: 'args', defaultValue: [] }
                     ]
                 };
             }
@@ -8006,6 +8017,7 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                     name: DurationLiteral,
                     properties: [
                         { name: 'amount' },
+                        { name: 'compact' },
                         { name: 'unit' }
                     ]
                 };
@@ -8032,6 +8044,7 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                 return {
                     name: EffectsClause,
                     properties: [
+                        { name: 'assignments', defaultValue: [] },
                         { name: 'command' }
                     ]
                 };
@@ -8527,14 +8540,6 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                     properties: [
                         { name: 'name' },
                         { name: 'value' }
-                    ]
-                };
-            }
-            case NamedArgList: {
-                return {
-                    name: NamedArgList,
-                    properties: [
-                        { name: 'args', defaultValue: [] }
                     ]
                 };
             }
@@ -9279,6 +9284,7 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                         { name: 'exprs', defaultValue: [] },
                         { name: 'metadata' },
                         { name: 'name' },
+                        { name: 'raising' },
                         { name: 'reason' },
                         { name: 'satisfies' }
                     ]
@@ -9907,7 +9913,18 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                 return {
                     name: SourcedFromClause,
                     properties: [
+                        { name: 'entity' },
+                        { name: 'map', defaultValue: [] },
                         { name: 'source' }
+                    ]
+                };
+            }
+            case SourceMapEntry: {
+                return {
+                    name: SourceMapEntry,
+                    properties: [
+                        { name: 'field' },
+                        { name: 'slot' }
                     ]
                 };
             }
@@ -9984,7 +10001,9 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                 return {
                     name: SyncedViaClause,
                     properties: [
-                        { name: 'pattern' }
+                        { name: 'onChange', defaultValue: false },
+                        { name: 'pattern' },
+                        { name: 'schedule' }
                     ]
                 };
             }
@@ -10047,6 +10066,7 @@ export class SpecyDomainAstReflection extends langium.AbstractAstReflection {
                     properties: [
                         { name: 'conditions', defaultValue: [] },
                         { name: 'description' },
+                        { name: 'emits', defaultValue: [] },
                         { name: 'metadata' },
                         { name: 'satisfies' },
                         { name: 'source' },

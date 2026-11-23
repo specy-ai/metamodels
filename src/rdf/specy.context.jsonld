@@ -148,6 +148,9 @@
     "projectedBy": {
       "@type": "@vocab"
     },
+    "raises": {
+      "@type": "@vocab"
+    },
     "reactionGuard": {
       "@type": "@vocab"
     },
@@ -181,6 +184,9 @@
     "sets": {
       "@type": "@vocab"
     },
+    "sourceEntity": {
+      "@type": "@vocab"
+    },
     "sourcedFrom": {
       "@type": "@vocab"
     },
@@ -205,6 +211,7 @@
     "when": {
       "@type": "@vocab"
     },
+    "argumentMap": "specy:argumentMap",
     "body": "specy:body",
     "cardinality": "specy:cardinality",
     "code": {
@@ -258,6 +265,10 @@
     "readOnly": {
       "@type": "xsd:boolean"
     },
+    "refreshOnChange": {
+      "@type": "xsd:boolean"
+    },
+    "refreshSchedule": "specy:refreshSchedule",
     "regex": "specy:regex",
     "required": {
       "@type": "xsd:boolean"
@@ -265,9 +276,13 @@
     "requirementsSource": "specy:requirementsSource",
     "returnTypeExpression": "specy:returnTypeExpression",
     "satisfies": "specy:satisfies",
+    "scale": {
+      "@type": "xsd:integer"
+    },
     "schedule": "specy:schedule",
     "scopePath": "specy:scopePath",
     "shortname": "specy:shortname",
+    "sourceMap": "specy:sourceMap",
     "sourceReference": "specy:sourceReference",
     "typeExpression": "specy:typeExpression",
     "unclear": "specy:unclear",

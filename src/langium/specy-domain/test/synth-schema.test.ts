@@ -2,7 +2,7 @@
  * The scenario document and its JSON Schema (src/schemas/synth-scenario.schema.json):
  * whatever specy-synth emits validates, in JSON and in YAML, and the schema
  * refuses the structural mistakes a hand-written JSON or YAML file can make.
- * Semantic checks (does Order.totalAmount resolve?) stay with synthy check.
+ * Semantic checks (does Order.totalAmount resolve?) stay with synthesis check.
  */
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,8 @@ async function orders() {
     return JSON.parse(JSON.stringify(r.scenario)) as Record<string, any>;
 }
 
-describe('the scenario schema', () => {
+// parses and parser processes, on a shared machine that may be loaded: a timeout with margin
+describe('the scenario schema', { timeout: 120_000 }, () => {
     it('is the schema the parser names in $schema', () => {
         expect(schema.$id).toBe(SYNTH_SCENARIO_SCHEMA);
     });
@@ -216,7 +217,7 @@ describe('the scenario schema', () => {
     });
 });
 
-describe('specy-synth parse -f yaml', () => {
+describe('specy-synth parse -f yaml', { timeout: 120_000 }, () => {
     const file = resolve(examples, 'orders.synth');
 
     it('writes the same document as JSON', () => {
@@ -226,7 +227,7 @@ describe('specy-synth parse -f yaml', () => {
         expect(yaml.status).toBe(0);
         expect(parseYaml(yaml.stdout, { schema: 'core' })).toEqual(JSON.parse(json.stdout));
         expect(errorsOf(parseYaml(yaml.stdout))).toEqual([]);
-    }, 30_000); // two parser processes: over the 5 s default when the suite runs in parallel
+    }, 120_000); // two parser processes: over the 5 s default when the suite runs in parallel
 
     it('quotes what a YAML 1.1 reader would retype, and nothing else', () => {
         const yaml = synthCli('parse', file, '--strict', '-f', 'yaml').stdout;

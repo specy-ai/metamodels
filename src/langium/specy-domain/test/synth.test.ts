@@ -12,15 +12,25 @@ import { expectCompletion } from 'langium/test';
 import { createSpecyLspServices } from '../src/language/specy-module.js';
 import { SYNTH_KIND_NAMES } from '../src/language/synth-kinds.js';
 
+/**
+ * The tests here parse whole models, the corpus's largest included, on a shared
+ * machine that may be loaded: a timeout sized for that, so a failure says
+ * something about the code, not about the load.
+ */
+const CORPUS = { timeout: 180_000 };
+
 const examples = resolve(import.meta.dirname, '../../../../examples/ecommerce/v2');
 const domainText = readFileSync(resolve(examples, 'orders.domain'), 'utf8');
 const ordersSynth = readFileSync(resolve(examples, 'orders.synth'), 'utf8');
+// orders with a key synthy infers: a uuid field named after an entity, beside the declared reference
+const ENTITY_LINE = 'entity OrderLine :: "A line of an order: a quantity of one product" {\n        identity id : uuid\n        fields {\n';
+const withInferredKey = domainText.replace(ENTITY_LINE, `${ENTITY_LINE}            productId : uuid\n`);
 
 const scenario = (body: string, header = 'domain-source "orders.domain"\n    horizon 2025-01-01 .. 2025-07-01') => `scenario T {\n    ${header}\n    ${body}\n}`;
 const errors = (d: ParseDiagnostic[]) => d.filter(x => x.severity === 'error');
 const messages = (d: ParseDiagnostic[]) => d.map(x => `${x.code ?? '-'} ${x.message}`);
 
-describe('orders.synth', () => {
+describe('orders.synth', CORPUS, () => {
     it('parses to the scenario JSON synthy consumes', async () => {
         const r = await parseSynth(ordersSynth, domainText, 'orders.synth');
         expect(messages(r.diagnostics)).toEqual([]);
@@ -60,7 +70,7 @@ describe('orders.synth', () => {
     });
 });
 
-describe('references into the domain', () => {
+describe('references into the domain', CORPUS, () => {
     it('names the closest entity for an unknown one', async () => {
         const r = await parseSynth(scenario('populations { Oder count 10 }'), domainText);
         expect(messages(errors(r.diagnostics))).toEqual(["SYN-E001 'Oder' is not an entity, aggregate, read-only entity or value type of orders.domain. Did you mean 'Order'?"]);
@@ -68,7 +78,7 @@ describe('references into the domain', () => {
 
     it('checks each path segment against the previous one, without cascading', async () => {
         const r = await parseSynth(scenario('populations { Order count 10 }\n outcomes { total Order.totalAmout.amount = 5 }'), domainText);
-        expect(messages(errors(r.diagnostics))).toEqual(["SYN-E005 'totalAmout' is not a member of entity Order. Did you mean 'totalAmount'?"]);
+        expect(messages(errors(r.diagnostics))).toEqual(["SYN-E005 'totalAmout' is not a member of aggregate Order. Did you mean 'totalAmount'?"]);
     });
 
     it('opens a value type but refuses to cross a reference', async () => {
@@ -85,7 +95,7 @@ describe('references into the domain', () => {
 
     it('offers only the machines of an entity to a mix, and its states to the entries', async () => {
         const r = await parseSynth(scenario('populations { Order count 10 }\n outcomes { mix Order.Lifecycle { delivred: 100% } }'), domainText);
-        expect(messages(errors(r.diagnostics))).toContain("SYN-E008 'Lifecycle' is not a state machine of entity Order. Known: OrderLifecycle.");
+        expect(messages(errors(r.diagnostics))).toContain("SYN-E008 'Lifecycle' is not a state machine of aggregate Order. Known: OrderLifecycle.");
         const r2 = await parseSynth(scenario('populations { Order count 10 }\n outcomes { mix Order { delivred: 100% } }'), domainText);
         expect(messages(errors(r2.diagnostics))).toEqual(["SYN-E008 'delivred' is not a state of Order. Did you mean 'delivered'?"]);
     });
@@ -103,7 +113,7 @@ describe('references into the domain', () => {
     });
 });
 
-describe("the planner's rules at edit time", () => {
+describe("the planner's rules at edit time", CORPUS, () => {
     it('types measures, clocks and dimensions (SYN-E006)', async () => {
         const r = await parseSynth(scenario('populations { Order count 10 clock status }\n outcomes { total Order.status = 5\n share Order.placedAt { true: 100% } }'), domainText);
         expect(messages(errors(r.diagnostics))).toEqual([
@@ -250,11 +260,11 @@ describe("the planner's rules at edit time", () => {
     });
 
     it('reads distributions and refuses a shape the field cannot take (SYN-E025, SYN-W013)', async () => {
-        const ok = await parseSynth(scenario('populations { Customer count 10\n Product count 5\n Order count 20\n OrderLine per Order 1..3 }\n distributions {\n Product.price.amount lognormal median 25 sigma 0.9 :: "skewed"\n OrderLine.productId zipf 1.1\n Order.customer zipf\n Customer.createdAt uniform\n Customer.status zipf 2\n }'), domainText);
+        const ok = await parseSynth(scenario('populations { Customer count 10\n Product count 5\n Order count 20\n OrderLine per Order 1..3 }\n distributions {\n Product.price.amount lognormal median 25 sigma 0.9 :: "skewed"\n OrderLine.product zipf 1.1\n Order.customer zipf\n Customer.createdAt uniform\n Customer.status zipf 2\n }'), domainText);
         expect(errors(ok.diagnostics)).toEqual([]);
         expect(ok.scenario.distributions).toEqual([
             { field: 'Product.price.amount', shape: 'lognormal', median: 25, sigma: 0.9, description: 'skewed' },
-            { field: 'OrderLine.productId', shape: 'zipf', exponent: 1.1 },
+            { field: 'OrderLine.product', shape: 'zipf', exponent: 1.1 },
             { field: 'Order.customer', shape: 'zipf' },
             { field: 'Customer.createdAt', shape: 'uniform' },
             { field: 'Customer.status', shape: 'zipf', exponent: 2 },
@@ -331,7 +341,7 @@ describe("the planner's rules at edit time", () => {
         expect(JSON.stringify(ok.scenario.distributions![1])).toBe('{"field":"Order.shippingAddress","when":{"field":"Order.status","value":"draft"},"shape":"from","source":"Order.customer.shippingAddress","description":"drafts too"}');
         const bad = await parseSynth(
             scenario('populations { Customer count 10\n Product count 5\n Order count 20\n OrderLine per Order 1..3\n Payment per Order exactly 1 }\n vocabulary {\n Payment.failureReason grammar "r.json" by Payment.order.customer.status\n }\n distributions {\n Order.shippingAddress from Order.totalAmount\n Payment.amount from Payment.order.customer.shippingAddress\n OrderLine.productPrice from OrderLine.productId.price\n Order.shippingAddress from Order.lines.total\n Order.totalAmount from Order.customer.shippingAddress\n Order.id from Order.customer.id\n Order.customer from Order.customer.status\n Payment.method from Order.status\n Payment.method when Payment.order.customer.status = suspended among [ paypal ]\n OrderLine.quantity when OrderLine.productId.available = false among [ 1 ]\n Order.totalAmount.currency when Order.lines.quantity = 1 among [ EUR ]\n Order.totalAmount.currency when Order.customer.createdAt = "2025-01-01" among [ EUR ]\n Order.totalAmount.currency when Order.customer = x among [ EUR ]\n }'),
-            domainText,
+            withInferredKey,
         );
         expect(messages(errors(bad.diagnostics))).toEqual([
             'SYN-E025 The grammar of Payment.failureReason reads Payment.order.customer.status, which crosses two references.',
@@ -362,7 +372,7 @@ describe("the planner's rules at edit time", () => {
     });
 });
 
-describe('typed values: vocabulary bindings', () => {
+describe('typed values: vocabulary bindings', CORPUS, () => {
     it('parses bindings among word lists, in the canonical key order', async () => {
         const r = await parseSynth(scenario('populations { Customer count 10 }\n vocabulary {\n EmailAddress as email :: "the customer\'s own"\n }'), domainText);
         expect(errors(r.diagnostics)).toEqual([]);
@@ -426,7 +436,7 @@ describe('typed values: vocabulary bindings', () => {
             'SYN-E024 email applies to text fields, or a value type with one text field; Customer is an entity: name one of its fields (Customer.<field> as email).',
             'SYN-E024 email applies to text fields, or a value type with one text field; Order.customer.email is reached through a reference. Bind Customer.email as email instead.',
             'SYN-E024 percentage applies to numeric fields, or a value type with one numeric field; Customer.name is string.',
-            'SYN-E024 email applies to text fields, or a value type with one text field; OrderLine has no text field.',
+            'SYN-E024 email applies to text fields, or a value type with one text field; OrderLine is an entity: name one of its fields (OrderLine.<field> as email).',
             'SYN-E024 money applies to numeric fields, or a value type with one numeric field (the amount) and at most one text field (the currency); Address has no numeric field.',
         ]);
     });

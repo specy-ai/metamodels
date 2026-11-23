@@ -362,9 +362,27 @@ module.exports = grammar({
       '}',
     ),
 
-    sourced_from_clause: $ => seq('sourced-from', choice($.type_name, $.string_literal)),
+    // The source context or system, the entity of it the copy is of, and the map of
+    // slots to source fields (`sourced-from Ordering.Product { title = name }`).
+    sourced_from_clause: $ => seq(
+      'sourced-from',
+      field('source', choice($.type_name, $.string_literal)),
+      optional(seq('.', field('entity', $.type_name))),
+      optional(seq('{', optional(seq($.source_map_entry, repeat(seq(optional(','), $.source_map_entry)))), '}')),
+    ),
 
-    synced_via_clause: $ => seq('synced-via', $.sync_pattern),
+    source_map_entry: $ => seq(
+      field('slot', $.identifier),
+      '=',
+      field('field', seq($.identifier, repeat(seq('.', $.identifier)))),
+    ),
+
+    // An asynchronous projection is refreshed on change, or on a schedule.
+    synced_via_clause: $ => seq(
+      'synced-via',
+      $.sync_pattern,
+      optional(choice(seq('on', 'change'), seq('every', field('schedule', $.string_literal)))),
+    ),
 
     sync_pattern: $ => choice('synchronous-query', 'asynchronous-projection'),
 
@@ -490,6 +508,7 @@ module.exports = grammar({
       seq('minLength', '(', $.number, ')'),
       seq('maxLength', '(', $.number, ')'),
       seq('pattern', '(', $.string_literal, ')'),
+      seq('scale', '(', $.number, ')'),
       'past',
       'future',
       'pastOrPresent',
@@ -556,13 +575,15 @@ module.exports = grammar({
         '{',
         optional($.satisfies_decl),
         repeat($._condition_clause),
+        repeat($.emits_clause),
         '}',
       )),
     ),
 
     transition_source: $ => choice('[*]', $.identifier),
 
-    operation_ref: $ => choice($.identifier, $.string_literal),
+    // an operation's label or name, or the command a command-triggered operation handles
+    operation_ref: $ => choice($.identifier, $.type_name, $.string_literal),
 
     // =========================================================================
     // Operations
@@ -644,6 +665,7 @@ module.exports = grammar({
       '}',
       'rejects',
       field('reason', $.string_literal),
+      optional(seq('raising', field('raising', $.type_name))),
     ),
 
     postcondition_clause: $ => seq(
@@ -933,7 +955,12 @@ module.exports = grammar({
       repeat(seq(',', $.type_name)),
     ),
 
-    effects_clause: $ => seq('effects', field('command', $.type_name)),
+    // The command's fields mapped from the event and its about instance.
+    effects_clause: $ => seq(
+      'effects',
+      field('command', $.type_name),
+      optional(seq('{', repeat($.assignment_clause), '}')),
+    ),
 
     // =========================================================================
     // Invariant — EVERY invariant declares its enforcement strategy.

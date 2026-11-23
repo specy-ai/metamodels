@@ -230,6 +230,37 @@ describe('the rules of the document', () => {
         expect(messages(validateGeneration(refresh({ projection: { by: 'CatalogueFeed' } }))).join('\n')).toMatch(/projection must have required property 'entity'/);
     });
 
+    it('takes a refresh as accepted unless rejected, and a rejected one as changing nothing, rejected by its projection stub (rule 16)', () => {
+        const projection = { entity: 'Product', context: 'Storefront', source: { entity: 'Product', context: 'Ordering' } };
+        const stub = 'Storefront.Product.projection';
+        const stubs = [{ operation: stub, author: 'agent', file: `shop.stubs/${stub}.ts`, sha256: 'a'.repeat(64) }];
+        const call = { target: stub, arguments: { $ref: 'Product', id: 'a1' }, stub };
+        const refresh = (more: Record<string, unknown>) => minimal({ individuals: [], stubs, log: [step(1, '2026-03-02T09:00:00Z', { kind: 'refresh', origin: 'agenda', projection, events: [], ...more })] });
+        const rejected = (more: Record<string, unknown> = {}) => refresh({ outcome: 'rejected', rejection: { kind: 'stub-error', reason: `the stub of ${stub} failed: the feed is down` }, calls: [call], changes: [], ...more });
+        const said = (doc: Record<string, unknown>) => validateGeneration(doc).filter(d => d.code === 'GEN-REFRESH' || d.code === 'GEN-OUTCOME').map(d => `${d.severity} ${d.message}`);
+        // the page's example: a projection stub that throws; one that declares the failure
+        expect(messages(validateGeneration(rejected()))).toEqual([]);
+        expect(messages(validateGeneration(rejected({ rejection: { kind: 'service-failure', reason: 'the feed is down' } })))).toEqual([]);
+        // it changes nothing, every copy keeping what it had
+        const product = { $ref: 'Product', $context: 'Storefront', id: 'a1' };
+        expect(said(rejected({ changes: [{ target: product, path: 'stockQuantity', from: 10, to: 12 }], created: [product] }))).toEqual([
+            'error /log/0/created is on a rejected refresh: a refresh rejected by its projection stub is rejected as a whole and changes nothing, every copy keeping what it had',
+            'error /log/0/changes is on a rejected refresh: a refresh rejected by its projection stub is rejected as a whole and changes nothing, every copy keeping what it had',
+        ]);
+        // no rule of the copies rejects it; and it names the stub that did
+        expect(said(rejected({ rejection: { kind: 'invariant', invariant: 'Product.stockNotNegative' } }))).toEqual([
+            'error /log/0/rejection/kind is invariant on a refresh: only its projection stub rejects a refresh (service-failure, stub-error); no rule of the copies does, the source having decided',
+        ]);
+        expect(said(rejected({ calls: [{ target: stub, arguments: call.arguments }] }))).toEqual([
+            'warning /log/0 is a rejected refresh that names no stub: the projection stub that rejected it is named in stub or in its calls',
+        ]);
+        expect(said(rejected({ calls: undefined, stub }))).toEqual([]);
+        // a refresh that states no outcome is accepted: a rejection needs outcome rejected, an alert none
+        expect(said(refresh({ changes: [{ target: product, path: 'stockQuantity', from: 10, to: 12 }] }))).toEqual([]);
+        expect(said(refresh({ rejection: { kind: 'stub-error' } }))).toEqual(['error /log/0/rejection is on a step whose outcome is accepted: a rejection is on a rejected step']);
+        expect(said(refresh({ alerts: [{ invariant: 'Product.priceShown', about: product }] }))).toEqual([]);
+    });
+
     it('warns of a cursor past the last step, in the carried form', () => {
         const log = [step(1, '2026-01-01T00:00:00Z')];
         expect(rule(minimal({ individuals: [], log, view: { cursor: 1 } }), 'GEN-CURSOR')).toEqual([]);
@@ -454,7 +485,7 @@ describe('the rules of hand edits', () => {
             expect(messages(validateGeneration(byPatch))).toEqual([]);
             const byStep = carried(
                 [m2],
-                [edit(1, 0, ref('Member', 'm-1'), joined), { step: 2, at, kind: 'command', outcome: 'accepted', operation: 'Close a membership', about: ref('Member', 'm-1'), removed: [member('m-1')] }],
+                [edit(1, 0, ref('Member', 'm-1'), joined), { step: 2, at, kind: 'command', origin: 'invocation', outcome: 'accepted', operation: 'Close a membership', about: ref('Member', 'm-1'), removed: [member('m-1')] }],
                 [patch('set', ref('Member', 'm-1'), { path: 'joinedOn', value: '2026-01-01' })],
             );
             expect(messages(validateGeneration(byStep))).toEqual([]);
@@ -681,6 +712,269 @@ describe('the rules of hand edits', () => {
             );
             expect(messages(validateGeneration(replaced))).toEqual([]);
         });
+    });
+});
+
+describe('exact steps: what an interpreter records (Log, Exact steps, Probes, Stub, Run; rules 10 to 13)', () => {
+    const rule = (doc: Record<string, unknown>, code: string) => validateGeneration(doc).filter(d => d.code === code).map(d => d.message);
+    const order = { $ref: 'Order', id: 'o-1' };
+    const at = '2026-03-02T09:00:00Z';
+    const run = {
+        options: {
+            reactionLatency: '0s',
+            deliveryLatency: '2min',
+            refresh: { ListedProduct: { every: '0 6 * * *' }, 'Storefront.Customer': { lag: '30s' } },
+            horizon: '2026-04-01T00:00:00Z',
+            stepBudget: 1000,
+            causalDepth: 64,
+            inlineCallDepth: 32,
+            stubTimeBudget: '100ms',
+            disabledRecurringEvents: ['DailyReview'],
+        },
+        injections: [{ at: '2026-03-03T10:00:00Z', event: 'ParcelDelivered', about: order, payload: { orderId: 'o-1', deliveredAt: '2026-03-03T10:00:00Z' } }],
+    };
+    const stubs = [
+        { operation: 'NotificationService.notifyCustomer', author: 'default' },
+        { operation: 'PaymentGateway.authorise', author: 'agent', file: 'stubs/payment-gateway.ts', sha256: 'a'.repeat(64) },
+    ];
+    // a fresh copy each time: the tests below break it
+    const exact = () => structuredClone(minimal({
+        individuals: [],
+        stubs,
+        run,
+        log: [
+            step(1, at, {
+                outcome: 'accepted', about: order, operation: 'Place a new order', command: { name: 'PlaceOrder', arguments: { customerId: 'c-1' } },
+                transitions: [
+                    { machine: 'OrderLifecycle', from: '[*]', to: 'draft' },
+                    { machine: 'StockLifecycle', from: 'available', to: 'reserved', about: { $ref: 'Product', id: 'p-1' } },
+                ],
+                created: [order],
+                changes: [{ target: order, path: 'createdAt', to: at, by: 'default' }, { target: order, path: 'risk', to: 'low', by: 'PaymentGateway.authorise' }],
+                calls: [
+                    { target: 'NotificationService.notifyCustomer', arguments: { customerId: 'c-1', message: 'Your order has been placed' }, stub: 'NotificationService.notifyCustomer' },
+                    { target: 'Shipping.PrepareShipment', arguments: ['o-1'] },
+                ],
+                stub: 'PaymentGateway.authorise',
+                returned: { amount: 47.8, currency: 'EUR' },
+                defects: [{ code: 'OPS-D05', message: '"Place a new order" creates Order but names no start transition of StockLifecycle' }],
+                alerts: [{ invariant: 'StockWithinShelf', about: { $ref: 'Product', id: 'p-1' }, description: 'Stock above 500 units goes back to the warehouse' }],
+            }),
+            step(2, at, {
+                outcome: 'rejected', about: order, operation: 'Confirm an order after payment', command: { name: 'ConfirmOrder' },
+                rejection: {
+                    kind: 'precondition', precondition: 'paymentCaptured', condition: 'exists p in Payment where p.order = Order and p.status = captured',
+                    reason: 'An order is confirmed once its payment is captured', unknown: true, unresolved: ['Payment'],
+                    also: [{ precondition: 'hasLines', condition: 'isNotEmpty(lines)', reason: 'An order has lines' }],
+                },
+            }),
+            step(3, at, { outcome: 'rejected', about: order, operation: 'Ship a confirmed order', command: { name: 'ShipOrder' }, probe: true, events: [], rejection: { kind: 'not-in-state', state: 'draft', reason: 'Ship a confirmed order is not possible from draft; it is from confirmed' } }),
+        ],
+    }));
+
+    it('accepts every member an exact step, a default stub and a run may hold', () => {
+        expect(messages(validateGeneration(exact()))).toEqual([]);
+    });
+
+    it('refuses what the schema can tell: an unknown rejection kind, a written stub without its file, a duration in other words', () => {
+        const kind = exact();
+        (kind.log as any)[1].rejection.kind = 'refused';
+        expect(errors(validateGeneration(kind)).length).toBeGreaterThan(0);
+        const fileless = exact();
+        delete (fileless.stubs as any)[1].file;
+        expect(errors(validateGeneration(fileless)).length).toBeGreaterThan(0);
+        const spelled = exact();
+        (spelled.run as any).options.reactionLatency = '5 minutes';
+        expect(errors(validateGeneration(spelled)).length).toBeGreaterThan(0);
+        const probeFalse = exact();
+        (probeFalse.log as any)[2].probe = false;
+        expect(errors(validateGeneration(probeFalse)).length).toBeGreaterThan(0);
+    });
+
+    it('rule 10: transition or transitions, not both', () => {
+        const both = exact();
+        (both.log as any)[0].transition = { machine: 'OrderLifecycle', from: '[*]', to: 'draft' };
+        expect(rule(both, 'GEN-TRANSITIONS')).toEqual(['/log/0/transitions is on a step that has a transition: a step has transition, or transitions when it took several, not both']);
+    });
+
+    it('rule 11: a rejection on a rejected step, returned and alerts on an accepted one, unresolved with unknown', () => {
+        const doc = exact();
+        (doc.log as any)[0].rejection = { kind: 'invariant' };
+        (doc.log as any)[1].returned = 3;
+        (doc.log as any)[1].alerts = [];
+        expect(rule(doc, 'GEN-OUTCOME')).toEqual([
+            '/log/0/rejection is on a step whose outcome is accepted: a rejection is on a rejected step',
+            '/log/1/returned is on a step whose outcome is rejected: returned is on an accepted step',
+            '/log/1/alerts is on a step whose outcome is rejected: alerts is on an accepted step',
+        ]);
+        const known = exact();
+        delete (known.log as any)[1].rejection.unknown;
+        (known.log as any)[1].rejection.also[0].unresolved = ['Customer'];
+        expect(rule(known, 'GEN-UNKNOWN')).toEqual([
+            '/log/1/rejection/unresolved names unresolved bindings, and unknown is not true: a precondition with an unresolved binding is unknown, and says so',
+            '/log/1/rejection/also/0/unresolved names unresolved bindings, and unknown is not true: a precondition with an unresolved binding is unknown, and says so',
+        ]);
+        const held = exact();
+        (held.log as any)[1].rejection.notHeld = ['Payment.status'];
+        expect(rule(held, 'GEN-UNKNOWN')).toEqual([]);
+        delete (held.log as any)[1].rejection.unknown;
+        expect(rule(held, 'GEN-UNKNOWN')).toContain('/log/1/rejection/notHeld names paths the document does not hold, and unknown is not true: a precondition that reads what is not held is unknown, and says so');
+    });
+
+    it('rule 11: a rejection names the invariant or the constraint that refused it, for its kind', () => {
+        const doc = exact();
+        Object.assign((doc.log as any)[1].rejection, { kind: 'invariant', invariant: 'Order.orderTotalPositive' });
+        delete (doc.log as any)[1].rejection.unknown;
+        delete (doc.log as any)[1].rejection.unresolved;
+        expect(messages(validateGeneration(doc))).toEqual([]);
+        Object.assign((doc.log as any)[2].rejection, { field: 'trackingNumber', constraint: 'maxLength(100)' });
+        expect(rule(doc, 'GEN-REJECTION')).toEqual([
+            '/log/2/rejection/field is on a rejection of kind not-in-state: a rejection names the field and the constraint it broke for kinds constraint and malformed only',
+            '/log/2/rejection/constraint is on a rejection of kind not-in-state: a rejection names the field and the constraint it broke for kinds constraint and malformed only',
+        ]);
+        (doc.log as any)[2].rejection.kind = 'constraint';
+        expect(rule(doc, 'GEN-REJECTION')).toEqual([]);
+        (doc.log as any)[1].rejection.kind = 'precondition';
+        expect(rule(doc, 'GEN-REJECTION')).toEqual(['/log/1/rejection/invariant is on a rejection of kind precondition: a rejection names the invariant that refused it for kind invariant only']);
+    });
+
+    it('rule 11: a rejection by the machine names the machine and the states it leaves from', () => {
+        const doc = exact();
+        Object.assign((doc.log as any)[2].rejection, { machine: 'OrderLifecycle', from: ['confirmed'] });
+        expect(messages(validateGeneration(doc))).toEqual([]);
+        (doc.log as any)[2].rejection.kind = 'precondition';
+        expect(rule(doc, 'GEN-REJECTION')).toEqual([
+            '/log/2/rejection/machine is on a rejection of kind precondition: a rejection names the machine that refused and the states it leaves from for kind not-in-state only',
+            '/log/2/rejection/from is on a rejection of kind precondition: a rejection names the machine that refused and the states it leaves from for kind not-in-state only',
+        ]);
+    });
+
+    it('rule 12: a probe is a rejected command with no consequences, and causes nothing', () => {
+        expect(rule(exact(), 'GEN-PROBE')).toEqual([]);
+        const doc = exact();
+        Object.assign((doc.log as any)[2], { events: [{ name: 'ShipmentRefused' }], changes: [{ target: order, path: 'status', to: 'shipped' }] });
+        (doc.log as any).push(step(4, at, { outcome: 'accepted', causedBy: { step: 3, event: 'ShipmentRefused' } }));
+        (doc.log as any)[0].probe = true;
+        expect(rule(doc, 'GEN-PROBE')).toEqual([
+            '/log/0/probe is on a command whose outcome is accepted: a probe is a command refused on purpose, to test a precondition',
+            '/log/0/changes is on a probe: a probe has no consequences, no error event and nothing a replay would apply',
+            '/log/0/created is on a probe: a probe has no consequences, no error event and nothing a replay would apply',
+            '/log/0/transitions is on a probe: a probe has no consequences, no error event and nothing a replay would apply',
+            '/log/0/returned is on a probe: a probe has no consequences, no error event and nothing a replay would apply',
+            '/log/2/events is on a probe: a probe has no consequences, no error event and nothing a replay would apply',
+            '/log/2/changes is on a probe: a probe has no consequences, no error event and nothing a replay would apply',
+            '/log/3/causedBy/step is 3, a probe: a probe has no consequences, and causes no step',
+        ]);
+        const event = exact();
+        (event.log as any)[2].kind = 'event';
+        expect(rule(event, 'GEN-PROBE')).toEqual(['/log/2/probe is on a step of kind event: a probe is a command refused on purpose, to test a precondition']);
+    });
+
+    it('rule 13: the stubs a step names are listed in stubs', () => {
+        const doc = exact();
+        doc.stubs = [stubs[1]];
+        (doc.log as any)[0].changes[1].by = 'Pricing.discount';
+        expect(rule(doc, 'GEN-STUB')).toEqual([
+            '/log/0/calls/0/stub is "NotificationService.notifyCustomer", and stubs lists no stub for it: a call\'s stub names a stub of stubs, by its operation',
+            '/log/0/changes/1/by is "Pricing.discount", and stubs lists no stub for it: a change\'s by, unless it is default, names a stub of stubs, by its operation',
+        ]);
+        doc.stubs = [];
+        expect(rule(doc, 'GEN-STUB')[0]).toBe('/log/0/stub is "PaymentGateway.authorise", and stubs lists no stub for it: a step\'s stub names a stub of stubs, by its operation');
+    });
+
+    it('rule 13: one entry per version that acted, and an answer from a written stub names its version', () => {
+        const op = 'NotificationService.notifyCustomer';
+        const written = (sha: string) => ({ operation: op, author: 'agent', file: `orders.stubs/${op}.ts`, sha256: sha });
+        const answered = (calls: Record<string, unknown>[], stubs: unknown[]) => {
+            const doc = minimal({ individuals: [], stubs, log: [step(1, '2026-03-02T09:00:00Z', { outcome: 'accepted', calls })] });
+            return rule(doc, 'GEN-STUB');
+        };
+        const def = { operation: op, author: 'default' };
+        // the default answered first, the written version later: both listed, the later call naming its digest
+        expect(answered([{ target: op, stub: op }, { target: op, stub: op, stubSha256: 'a'.repeat(64) }], [def, written('a'.repeat(64))])).toEqual([]);
+        // a digest no entry has; a written answer without its digest where several versions and no default are listed
+        expect(answered([{ target: op, stub: op, stubSha256: 'c'.repeat(64) }, { target: op, stub: op }], [written('a'.repeat(64)), written('b'.repeat(64))])).toEqual([
+            `/log/0/calls/0/stubSha256 is ${'c'.repeat(64)}, and stubs lists no version of ${op} with that digest: a call's stub's stubSha256 names the written version that answered`,
+            `/log/0/calls/1/stub is "${op}" without stubSha256, and stubs lists 2 written versions of it and no default: an answer from a written stub names its version by stubSha256`,
+        ]);
+        // written before stubSha256: an operation's only entry is the one its answers name
+        expect(answered([{ target: op, stub: op }], [written('a'.repeat(64))])).toEqual([]);
+        // a version, and a default, listed once
+        expect(answered([], [def, def, written('a'.repeat(64)), written('a'.repeat(64))])).toEqual([
+            `/stubs/1 is a second default stub of ${op}: stubs lists an operation's default stub once`,
+            `/stubs/3 lists ${op} with digest ${'a'.repeat(64)} again: stubs lists a version of a stub once`,
+        ]);
+    });
+});
+
+describe('who added a step (Log, Who added a step; rule 14)', () => {
+    const rule = (doc: Record<string, unknown>) => validateGeneration(doc).filter(d => d.code === 'GEN-ORIGIN').map(d => d.message);
+    const at = '2026-03-02T09:00:00Z';
+    const patch = { op: 'set', target: { $ref: 'Order', id: 'o-1' }, path: 'status', value: 'confirmed', at };
+    const carried = (log: unknown[]) => minimal({ individuals: [], log, patches: [patch] });
+
+    it('reads a step without origin as the recipe\'s, an edit step as the reader\'s edit', () => {
+        expect(rule(carried([step(1, at), step(2, at, { kind: 'edit', patch: 0, about: { $ref: 'Order', id: 'o-1' }, changes: [{ target: { $ref: 'Order', id: 'o-1' }, path: 'status', from: 'draft', to: 'confirmed' }] }), step(3, at, { origin: 'invocation', outcome: 'accepted' }), step(4, at, { origin: 'agenda', causedBy: { step: 3 } })]))).toEqual([]);
+    });
+
+    it('refuses edit on a step that is no edit, and another origin on an edit step', () => {
+        const edit = { kind: 'edit', patch: 0, about: { $ref: 'Order', id: 'o-1' }, changes: [{ target: { $ref: 'Order', id: 'o-1' }, path: 'status', from: 'draft', to: 'confirmed' }] };
+        expect(rule(carried([step(1, at, { origin: 'edit' })]))).toEqual(['/log/0/origin is edit on a step of kind command: origin edit is a hand edit\'s, on an edit step']);
+        expect(rule(carried([step(1, at, { ...edit, origin: 'invocation' })]))).toEqual(['/log/0/origin is invocation on an edit step: an edit step is the reader\'s edit, origin edit']);
+    });
+
+    it('keeps the recipe\'s steps first: once a step is a reader\'s, every later step is one', () => {
+        expect(rule(carried([step(1, at), step(2, at, { origin: 'injection', kind: 'event' }), step(3, at, { causedBy: { step: 2 } })]))).toEqual([
+            '/log/2/origin is recipe (or left out), after step 2, a reader\'s: the recipe\'s steps come first, and once a step is a reader\'s every later step is one too',
+        ]);
+        expect(rule(carried([step(1, at, { origin: 'agenda' }), step(2, at)]))).toEqual(['/log/1/origin is recipe (or left out), after step 1, a reader\'s: the recipe\'s steps come first, and once a step is a reader\'s every later step is one too']);
+    });
+
+    it('is a member the schema knows, with its five values', () => {
+        expect(errors(validateGeneration(carried([step(1, at, { origin: 'reader' })]))).length).toBeGreaterThan(0);
+        expect(errors(validateGeneration(carried([step(1, at, { origin: 'run' })]))).length).toBeGreaterThan(0);
+    });
+});
+
+describe('a step starts where the steps before it left its instances (rule 15)', () => {
+    const rule = (log: unknown[]) => validateGeneration(minimal({ individuals: [], log })).filter(d => d.code === 'GEN-FOLLOW').map(d => d.message);
+    const at = '2026-03-02T09:00:00Z';
+    const doc = { $ref: 'Order', id: 'o-1' };
+    const move = (n: number, from: string, to: string, more: Record<string, unknown> = {}) => step(n, at, { outcome: 'accepted', about: doc, transition: { machine: 'OrderLifecycle', from, to }, ...more });
+
+    it('follows the transitions of one instance, machine by machine', () => {
+        expect(rule([move(1, '[*]', 'draft'), move(2, 'draft', 'confirmed'), move(3, 'confirmed', 'shipped')])).toEqual([]);
+        // two transitions written in the wrong order, each consistent on its own: the order confirmed, then placed
+        expect(rule([move(1, 'draft', 'confirmed'), move(2, '[*]', 'draft')])).toEqual([
+            '/log/1/transition/from is [*], and step 1 had already put Order:o-1 in confirmed: an instance is created once, before any other transition of it',
+        ]);
+        expect(rule([move(1, '[*]', 'draft'), move(2, 'confirmed', 'shipped'), move(3, 'draft', 'confirmed')])).toEqual([
+            '/log/1/transition/from is confirmed, and step 1 left Order:o-1 in draft on OrderLifecycle: a transition starts where the step before it on the same instance left it',
+            '/log/2/transition/from is draft, and step 2 left Order:o-1 in shipped on OrderLifecycle: a transition starts where the step before it on the same instance left it',
+        ]);
+        // an instance the log first meets in a state, and a transition on another instance, in transitions
+        const other = { $ref: 'Payment', id: 'p-1' };
+        expect(rule([move(1, 'confirmed', 'shipped', { transition: undefined, transitions: [{ machine: 'OrderLifecycle', from: 'confirmed', to: 'shipped' }, { machine: 'PaymentLifecycle', from: 'pending', to: 'captured', about: other }] }), step(2, at, { outcome: 'accepted', about: other, transition: { machine: 'PaymentLifecycle', from: 'pending', to: 'refunded' } })])).toEqual([
+            '/log/1/transition/from is pending, and step 1 left Payment:p-1 in captured on PaymentLifecycle: a transition starts where the step before it on the same instance left it',
+        ]);
+    });
+
+    it('passes over refused steps and probes, and starts again after a removal or an edit', () => {
+        expect(rule([move(1, '[*]', 'draft'), step(2, at, { outcome: 'rejected', about: doc, transition: { machine: 'OrderLifecycle', from: 'confirmed', to: 'shipped' } }), move(3, 'draft', 'confirmed')])).toEqual([]);
+        expect(rule([move(1, '[*]', 'draft'), move(2, 'draft', 'cancelled', { removed: [{ $entity: 'Order', $id: 'o-1' }] }), move(3, '[*]', 'draft')])).toEqual([]);
+        // a hand edit may set the state field: what it leaves is not checked against
+        expect(rule([move(1, '[*]', 'draft'), step(2, at, { kind: 'edit', about: doc }), move(3, 'confirmed', 'shipped')])).toEqual([]);
+    });
+
+    it('follows the changes of one slot, where both values are known', () => {
+        const change = (n: number, from: unknown, to: unknown, more: Record<string, unknown> = {}) => step(n, at, { outcome: 'accepted', about: doc, changes: [{ target: doc, path: 'trackingNumber', ...(from === undefined ? {} : { from }), to }], ...more });
+        expect(rule([change(1, undefined, 'a'), change(2, 'a', 'b'), change(3, 'b', 'c')])).toEqual([]);
+        expect(rule([change(1, undefined, 'a'), change(2, 'z', 'b')])).toEqual(['/log/1/changes/0/from is "z", and step 1 set trackingNumber of Order:o-1 to "a": a change starts from the value the change before it on the same slot left']);
+        // a step that is not exact may have set what it does not list
+        expect(rule([change(1, undefined, 'a'), step(2, at, { outcome: 'accepted', about: doc, exact: false }), change(3, 'z', 'b')])).toEqual([]);
+        // a change of a value makes its members unknown, and the other way round
+        const member = (n: number, path: string, from: unknown, to: unknown) => step(n, at, { outcome: 'accepted', about: doc, changes: [{ target: doc, path, from, to }] });
+        expect(rule([member(1, 'totalAmount.amount', 1, 2), member(2, 'totalAmount', { amount: 9 }, { amount: 3 }), member(3, 'totalAmount.amount', 7, 8)])).toEqual([]);
     });
 });
 

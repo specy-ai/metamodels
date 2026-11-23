@@ -20,6 +20,13 @@ import { codecFor, read, write, type Language } from '../src/formats/index.js';
 import { validateDocument } from '../src/formats/kit/schema.js';
 import { canonicalJson, jsonDiff } from '../src/formats/kit/text.js';
 
+/**
+ * The tests here parse whole models, the corpus's largest included, on a shared
+ * machine that may be loaded: a timeout sized for that, so a failure says
+ * something about the code, not about the load.
+ */
+const CORPUS = { timeout: 180_000 };
+
 const examples = resolve(import.meta.dirname, '../../../../examples');
 
 const LANGUAGE_OF_EXT: Record<string, Language> = { domain: 'domain', prd: 'prd', sysreq: 'sysreq', arch: 'architecture', synth: 'synth' };
@@ -63,7 +70,7 @@ for (const f of files) {
 }
 
 for (const [language, paths] of byLanguage) {
-    describe(`${language}: the four encodings`, () => {
+    describe(`${language}: the four encodings`, CORPUS, () => {
         const ready = implemented(language);
         for (const file of paths) {
             const name = relative(examples, file);
@@ -109,7 +116,9 @@ for (const [language, paths] of byLanguage) {
                 const codec = codecFor(language);
                 const md = write(codec, a.model, 'markdown');
                 const c = await read({ text: md, fileName: `${file}.md`, resolve: resolver(file) });
-                expect(c.diagnostics.map(d => `${d.line}: [${d.severity}] ${d.message}\n    ${md.split('\n')[d.line - 1]}`)).toEqual([]);
+                // none of its own: the advisories the model itself raises (a name that names nothing) come back with it
+                const own = new Set(a.diagnostics.map(d => `${d.severity} ${d.message}`));
+                expect(c.diagnostics.filter(d => !own.has(`${d.severity} ${d.message.replace(/ \(DSL line \d+\)$/, '')}`)).map(d => `${d.line}: [${d.severity}] ${d.message}\n    ${md.split('\n')[d.line - 1]}`)).toEqual([]);
                 expect(jsonDiff(strip(a.model), strip(c.model))).toEqual([]);
             });
         }

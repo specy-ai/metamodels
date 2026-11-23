@@ -14,6 +14,7 @@ import type { Diagnostic } from '../kit/codec.js';
 import { validateDocument } from '../kit/schema.js';
 import { SCHEMAS } from '../generated/schemas.js';
 import { GENERATION_SCHEMA } from '../../cli/version.js';
+import { canonicalJson } from '../kit/text.js';
 
 export { GENERATION_SCHEMA };
 
@@ -159,7 +160,20 @@ const ENDS_WITH_POSITION = /\[[0-9]+\]$/;
  * - every slot path is spelled as the Convention says (positions from 1), and a
  *   patch's path has the shape its op allows;
  * - a document without individuals has no log (rule 9), and a fork is in the
- *   carried form.
+ *   carried form;
+ * - a step has transition or transitions, not both (rule 10); a rejection is on
+ *   a rejected step, returned and alerts on an accepted one, and unresolved
+ *   bindings and paths not held go with unknown: true, an invariant with kind
+ *   invariant, a field and a constraint with kinds constraint and malformed
+ *   (rule 11); a probe is a rejected command with
+ *   no consequences, and causes nothing (rule 12); a step's stub, a call's stub
+ *   and a change's by other than default name a stub of stubs (rule 13); a
+ *   step's origin is edit exactly on an edit step, and no recipe step follows a
+ *   reader's step (rule 14); a step starts where the steps before it left its
+ *   instances: a transition from the state they reached, a change from the value
+ *   they set (rule 15); a refresh is accepted unless rejected, and a rejected one
+ *   changes nothing and is rejected by its projection stub (rule 16); what a step
+ *   read (`reads`) is recorded on an exact step only (rule 17).
  *
  * Errors for what the page states as a rule of the document, or what cannot be
  * true of a document whatever the model; warnings for what a document may
@@ -328,6 +342,39 @@ export function generationRules(doc: Record<string, unknown>): Diagnostic[] {
     // --- the log -----------------------------------------------------------
     let numbered = true;
     let previous: { step: unknown; at: string; time: number } | undefined;
+    /** Step numbers of the probes met so far: a probe causes nothing. */
+    const probes = new Set<number>();
+    /** The first of the reader's steps: the recipe's steps come first. */
+    let firstReader: unknown;
+    /** Where the log has left each instance: its state in each machine, and the slots a step set, by step. */
+    const states = new Map<string, { state: string; step: unknown }>();
+    const slots = new Map<string, Map<string, { value: string; step: unknown }>>();
+    // the stubs by operation: its default entry (no digest), and each written version by its digest
+    const versions = new Map<string, { defaults: number; digests: Map<string, number>; entries: number }>();
+    (Array.isArray(doc.stubs) ? doc.stubs : []).forEach((x, j) => {
+        if (!isObject(x) || typeof x.operation !== 'string') return;
+        const v = versions.get(x.operation) ?? { defaults: 0, digests: new Map<string, number>(), entries: 0 };
+        versions.set(x.operation, v);
+        v.entries += 1;
+        if (x.author === 'default' || typeof x.sha256 !== 'string') {
+            v.defaults += 1;
+            if (v.defaults === 2) report('error', 'GEN-STUB', `/stubs/${j}`, `is a second default stub of ${x.operation}: stubs lists an operation's default stub once`);
+        } else {
+            v.digests.set(x.sha256, (v.digests.get(x.sha256) ?? 0) + 1);
+            if (v.digests.get(x.sha256) === 2) report('error', 'GEN-STUB', `/stubs/${j}`, `lists ${x.operation} with digest ${x.sha256} again: stubs lists a version of a stub once`);
+        }
+    });
+    const namesStub = (name: unknown, sha: unknown, where: string, what: string) => {
+        if (typeof name !== 'string') return;
+        const v = versions.get(name);
+        if (!v) {
+            report('error', 'GEN-STUB', where, `is "${name}", and stubs lists no stub for it: ${what} names a stub of stubs, by its operation`);
+        } else if (typeof sha === 'string') {
+            if (!v.digests.has(sha)) report('error', 'GEN-STUB', where.replace(/\/(stub|by)$/, '/stubSha256'), `is ${sha}, and stubs lists no version of ${name} with that digest: ${what}'s stubSha256 names the written version that answered`);
+        } else if (!v.defaults && v.entries > 1) {
+            report('error', 'GEN-STUB', where, `is "${name}" without stubSha256, and stubs lists ${v.entries} written versions of it and no default: an answer from a written stub names its version by stubSha256`);
+        }
+    };
     /** Patch index -> the log index of the edit step that names it. */
     const stepOfPatch = new Map<number, number>();
     let highest: { patch: number; step: unknown } | undefined;
@@ -353,16 +400,40 @@ export function generationRules(doc: Record<string, unknown>): Diagnostic[] {
         if (typeof cause === 'number' && typeof s.step === 'number' && cause >= s.step) {
             report('error', 'GEN-CAUSE', `${path}/causedBy/step`, `is ${cause}: a step is caused by an earlier step, lower than ${s.step}`);
         }
+        if (typeof cause === 'number' && probes.has(cause)) {
+            report('error', 'GEN-PROBE', `${path}/causedBy/step`, `is ${cause}, a probe: a probe has no consequences, and causes no step`);
+        }
+        exactStep(s, path);
+        originOf(s, path);
+        followsOn(s, path);
 
         (Array.isArray(s.changes) ? s.changes : []).forEach((c, j) => {
             if (isObject(c)) checkPath(c.path, `${path}/changes/${j}/path`);
         });
+
+        // rule 17: a step that does not record everything it set cannot say everything it read
+        if (s.reads !== undefined && s.exact === false) {
+            report('error', 'GEN-READS', `${path}/reads`, 'is on a step that is not exact: what a step read is recorded by an interpreter, on an exact step');
+        }
 
         // a refresh step is about a whole projection, which it names; no operation of the model ran
         if (s.kind === 'refresh') {
             if (!isObject(s.projection)) report('warning', 'GEN-REFRESH', path, 'is a refresh step that names no projection: projection names the read-only entity brought up to date, and the entity it copies');
             if (s.about !== undefined) report('warning', 'GEN-REFRESH', `${path}/about`, 'is on a refresh step: a refresh is about a whole projection, not about one instance');
             if (s.operation !== undefined) report('warning', 'GEN-REFRESH', `${path}/operation`, 'is on a refresh step: no operation of the model ran; the service that projects the entity is projection.by');
+            // rule 16: only a projection stub rejects a refresh, as a whole, every copy keeping what it had (below)
+            if (s.outcome === 'rejected') {
+                for (const member of ['created', 'removed', 'changes'] as const) {
+                    const list = s[member];
+                    if (Array.isArray(list) && list.length) report('error', 'GEN-REFRESH', `${path}/${member}`, `is on a rejected refresh: a refresh rejected by its projection stub is rejected as a whole and changes nothing, every copy keeping what it had`);
+                }
+                const kind = isObject(s.rejection) ? s.rejection.kind : undefined;
+                if (kind !== undefined && kind !== 'service-failure' && kind !== 'stub-error') {
+                    report('error', 'GEN-REFRESH', `${path}/rejection/kind`, `is ${String(kind)} on a refresh: only its projection stub rejects a refresh (service-failure, stub-error); no rule of the copies does, the source having decided`);
+                }
+                const named = typeof s.stub === 'string' || (Array.isArray(s.calls) && s.calls.some(c => isObject(c) && typeof c.stub === 'string'));
+                if (!named) report('warning', 'GEN-REFRESH', path, 'is a rejected refresh that names no stub: the projection stub that rejected it is named in stub or in its calls');
+            }
         } else if (s.projection !== undefined) {
             report('error', 'GEN-REFRESH', `${path}/projection`, `is on a step of kind ${String(s.kind)}: only a refresh step names a projection`);
         }
@@ -422,6 +493,144 @@ export function generationRules(doc: Record<string, unknown>): Diagnostic[] {
         }
         if (isObject(patch) && skipped === undefined) undoOf(s, patch, p, path);
     });
+
+    /**
+     * A step starts where the steps before it left its instances (rule 15): a
+     * transition from the state the last accepted step on that instance and machine
+     * reached, one from [*] before any other on the instance; a change's from, the
+     * last change's to on that slot, where both are known. A refused step changes
+     * nothing; a step that removes an instance ends its history, one that is not
+     * exact may have set what it does not list, and an edit may set a state field,
+     * so what they leave unknown is not checked against.
+     */
+    function followsOn(s: Record<string, unknown>, path: string): void {
+        const about = isObject(s.about) ? s.about : undefined;
+        const instance = (r: unknown) => (isObject(r) ? `${String(r.$ref ?? r.$entity)}\u0000${String('$entity' in r ? r.$id : r.id)}` : undefined);
+        const label = (r: unknown) => (isObject(r) ? labelOf(r) : 'its instance');
+        if (s.outcome === 'rejected' || s.probe === true) return;
+        // the state each transition starts from
+        const taken = Array.isArray(s.transitions) ? s.transitions.map((t, j) => ({ t, at: `${path}/transitions/${j}` })) : isObject(s.transition) ? [{ t: s.transition, at: `${path}/transition` }] : [];
+        for (const { t, at } of taken) {
+            if (!isObject(t) || typeof t.machine !== 'string' || typeof t.from !== 'string' || typeof t.to !== 'string') continue;
+            const on = isObject(t.about) ? t.about : about;
+            const key = instance(on);
+            if (key === undefined) continue;
+            const machine = `${key}\u0000${t.machine}`;
+            const before = states.get(machine);
+            if (t.from === '[*]') {
+                const any = [...states.keys()].find(k => k.startsWith(`${key}\u0000`));
+                if (any) report('error', 'GEN-FOLLOW', `${at}/from`, `is [*], and step ${String(states.get(any)!.step)} had already put ${label(on)} in ${states.get(any)!.state}: an instance is created once, before any other transition of it`);
+            } else if (before && before.state !== t.from) {
+                report('error', 'GEN-FOLLOW', `${at}/from`, `is ${t.from}, and step ${String(before.step)} left ${label(on)} in ${before.state} on ${t.machine}: a transition starts where the step before it on the same instance left it`);
+            }
+            states.set(machine, { state: t.to, step: s.step });
+        }
+        // the value each change starts from
+        const unknownAfter = s.exact === false;
+        for (const [j, c] of (Array.isArray(s.changes) ? s.changes : []).entries()) {
+            if (!isObject(c) || typeof c.path !== 'string') continue;
+            const key = instance(c.target);
+            if (key === undefined) continue;
+            const known = slots.get(key) ?? new Map<string, { value: string; step: unknown }>();
+            slots.set(key, known);
+            const before = known.get(c.path);
+            if (before && 'from' in c && canonicalJson(c.from) !== before.value) {
+                report('error', 'GEN-FOLLOW', `${path}/changes/${j}/from`, `is ${canonicalJson(c.from)}, and step ${String(before.step)} set ${c.path} of ${label(c.target)} to ${before.value}: a change starts from the value the change before it on the same slot left`);
+            }
+            // a slot and its parts: a change of one makes what was known of the other unknown
+            for (const p of [...known.keys()]) if (p.startsWith(`${c.path}.`) || p.startsWith(`${c.path}[`) || c.path.startsWith(`${p}.`) || c.path.startsWith(`${p}[`)) known.delete(p);
+            if ('to' in c) known.set(c.path, { value: canonicalJson(c.to), step: s.step });
+        }
+        // what the step leaves unknown
+        if (unknownAfter) slots.clear();
+        if (s.kind === 'edit') for (const k of [...states.keys()]) if (about && k.startsWith(`${instance(about)}\u0000`)) states.delete(k);
+        for (const r of Array.isArray(s.removed) ? s.removed : []) {
+            const key = instance(r);
+            if (key === undefined) continue;
+            slots.delete(key);
+            for (const k of [...states.keys()]) if (k.startsWith(`${key}\u0000`)) states.delete(k);
+        }
+    }
+
+    /** Who added a step (Log, Who added a step; rule 14). */
+    function originOf(s: Record<string, unknown>, path: string): void {
+        const origin = s.origin ?? (s.kind === 'edit' ? 'edit' : 'recipe');
+        if (s.origin !== undefined && (s.origin === 'edit') !== (s.kind === 'edit')) {
+            report('error', 'GEN-ORIGIN', `${path}/origin`, s.kind === 'edit' ? `is ${String(s.origin)} on an edit step: an edit step is the reader's edit, origin edit` : `is edit on a step of kind ${String(s.kind)}: origin edit is a hand edit's, on an edit step`);
+        }
+        if (origin === 'recipe') {
+            if (firstReader !== undefined) {
+                report('error', 'GEN-ORIGIN', `${path}/origin`, `is recipe (or left out), after step ${String(firstReader)}, a reader's: the recipe's steps come first, and once a step is a reader's every later step is one too`);
+            }
+        } else if (typeof s.step === 'number') {
+            firstReader ??= s.step;
+        }
+    }
+
+    /** What an interpreter's step records (Log, Exact steps and Probes; rules 10 to 13). */
+    function exactStep(s: Record<string, unknown>, path: string): void {
+        if (s.transition !== undefined && s.transitions !== undefined) {
+            report('error', 'GEN-TRANSITIONS', `${path}/transitions`, 'is on a step that has a transition: a step has transition, or transitions when it took several, not both');
+        }
+        // a refresh that states no outcome is accepted (rule 16)
+        const stated = s.outcome ?? (s.kind === 'refresh' ? 'accepted' : undefined);
+        const outcome = stated === undefined ? 'not stated' : String(stated);
+        if (s.rejection !== undefined && stated !== 'rejected') {
+            report('error', 'GEN-OUTCOME', `${path}/rejection`, `is on a step whose outcome is ${outcome}: a rejection is on a rejected step`);
+        }
+        for (const member of ['returned', 'alerts'] as const) {
+            if (s[member] !== undefined && stated !== 'accepted') {
+                report('error', 'GEN-OUTCOME', `${path}/${member}`, `is on a step whose outcome is ${outcome}: ${member} is on an accepted step`);
+            }
+        }
+        if (isObject(s.rejection)) {
+            const unknownFor = (r: Record<string, unknown>, where: string) => {
+                if (Array.isArray(r.unresolved) && r.unresolved.length && r.unknown !== true) {
+                    report('error', 'GEN-UNKNOWN', `${where}/unresolved`, 'names unresolved bindings, and unknown is not true: a precondition with an unresolved binding is unknown, and says so');
+                }
+                if (Array.isArray(r.notHeld) && r.notHeld.length && r.unknown !== true) {
+                    report('error', 'GEN-UNKNOWN', `${where}/notHeld`, 'names paths the document does not hold, and unknown is not true: a precondition that reads what is not held is unknown, and says so');
+                }
+            };
+            const kind = s.rejection.kind;
+            if (s.rejection.invariant !== undefined && kind !== undefined && kind !== 'invariant') {
+                report('error', 'GEN-REJECTION', `${path}/rejection/invariant`, `is on a rejection of kind ${String(kind)}: a rejection names the invariant that refused it for kind invariant only`);
+            }
+            for (const member of ['field', 'constraint'] as const) {
+                if (s.rejection[member] !== undefined && kind !== undefined && kind !== 'constraint' && kind !== 'malformed') {
+                    report('error', 'GEN-REJECTION', `${path}/rejection/${member}`, `is on a rejection of kind ${String(kind)}: a rejection names the field and the constraint it broke for kinds constraint and malformed only`);
+                }
+            }
+            for (const member of ['machine', 'from'] as const) {
+                if (s.rejection[member] !== undefined && kind !== undefined && kind !== 'not-in-state') {
+                    report('error', 'GEN-REJECTION', `${path}/rejection/${member}`, `is on a rejection of kind ${String(kind)}: a rejection names the machine that refused and the states it leaves from for kind not-in-state only`);
+                }
+            }
+            unknownFor(s.rejection, `${path}/rejection`);
+            (Array.isArray(s.rejection.also) ? s.rejection.also : []).forEach((a, j) => {
+                if (isObject(a)) unknownFor(a, `${path}/rejection/also/${j}`);
+            });
+        }
+        if (s.probe === true) {
+            if (s.kind !== 'command' || s.outcome !== 'rejected') {
+                report('error', 'GEN-PROBE', `${path}/probe`, `is on a ${s.kind === 'command' ? `command whose outcome is ${outcome}` : `step of kind ${String(s.kind)}`}: a probe is a command refused on purpose, to test a precondition`);
+            }
+            for (const member of ['events', 'changes', 'created', 'removed', 'transition', 'transitions', 'returned'] as const) {
+                const v = s[member];
+                if (v !== undefined && !(Array.isArray(v) && v.length === 0)) {
+                    report('error', 'GEN-PROBE', `${path}/${member}`, 'is on a probe: a probe has no consequences, no error event and nothing a replay would apply');
+                }
+            }
+            if (typeof s.step === 'number') probes.add(s.step);
+        }
+        namesStub(s.stub, s.stubSha256, `${path}/stub`, "a step's stub");
+        (Array.isArray(s.calls) ? s.calls : []).forEach((c, j) => {
+            if (isObject(c)) namesStub(c.stub, c.stubSha256, `${path}/calls/${j}/stub`, "a call's stub");
+        });
+        (Array.isArray(s.changes) ? s.changes : []).forEach((c, j) => {
+            if (isObject(c) && c.by !== 'default') namesStub(c.by, c.stubSha256, `${path}/changes/${j}/by`, "a change's by, unless it is default,");
+        });
+    }
 
     /**
      * The life of each key as the log tells it: its own events, and, for an owned

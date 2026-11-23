@@ -21,6 +21,7 @@ const LANGUAGE_OF = {
     'architecture.schema.json': 'architecture',
     'synth-scenario.schema.json': 'synth',
     'generation.schema.json': 'generation',
+    'acceptance.schema.json': 'acceptance',
 };
 
 const entries = [];

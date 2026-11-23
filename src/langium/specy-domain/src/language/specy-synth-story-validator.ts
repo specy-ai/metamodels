@@ -31,7 +31,7 @@
  */
 import { AstUtils, type AstNode, type ValidationAcceptor } from 'langium';
 import * as ast from '../generated/ast.js';
-import { NUMERIC_PRIMITIVES, isEntityLike, isRowSource, isSingleCardinality, type DomainAstIndex, type LeafType } from './specy-synth-domain-index.js';
+import { NUMERIC_PRIMITIVES, isEntityLike, isRowSource, isSingleCardinality, modelSourceOf, type DomainAstIndex, type LeafType } from './specy-synth-domain-index.js';
 import { closestName } from './specy-synth-linker.js';
 import { unnamedCollectionHolds } from './owned-collections.js';
 
@@ -159,7 +159,7 @@ function checkCopyPins(index: DomainAstIndex, block: ast.PinsBlock, byKey: Map<s
         const copy = copyInto.get(cls.name);
         const at = (property: 'copyOf' | 'entity' | 'id' | 'owner', message: string, code = 'SYN-E028') => accept('error', message, { node: p, property, code });
         if (p.copyOf === undefined) {
-            if (copy) at('entity', `${cls.name} rows are copies of ${copy.source?.$refText} rows: say which one ${p.key} copies with copy of <key>, a pin of ${copy.source?.$refText}.`);
+            if (copy) at('entity', `${cls.name} rows are copies of ${sourceName(copy)} rows: say which one ${p.key} copies with copy of <key>, a pin of ${sourceName(copy)}.`);
             continue;
         }
         const source = byKey.get(p.copyOf);
@@ -172,8 +172,8 @@ function checkCopyPins(index: DomainAstIndex, block: ast.PinsBlock, byKey: Map<s
             continue;
         }
         const sourceClass = source.entity?.$refText;
-        if (sourceClass && copy.source?.$refText && sourceClass !== copy.source.$refText) {
-            at('copyOf', `${p.copyOf} is a ${sourceClass}, and ${cls.name} copies ${copy.source.$refText}.`);
+        if (sourceClass && sourceName(copy) && sourceClass !== sourceName(copy)) {
+            at('copyOf', `${p.copyOf} is a ${sourceClass}, and ${cls.name} copies ${sourceName(copy)}.`);
         }
         const row = `${cls.name}\u0000${p.copyOf}`;
         const first = copied.get(row);
@@ -189,7 +189,7 @@ function checkCopyPins(index: DomainAstIndex, block: ast.PinsBlock, byKey: Map<s
             }
         }
         if (p.id && isEntityLike(cls) && copy.fields.some(f => f.steps[0]?.target?.ref === cls.identity)) {
-            at('id', `${cls.name}'s identity is copied from ${copy.source?.$refText}: the copy of ${p.copyOf} takes ${p.copyOf}'s, give it no id.`);
+            at('id', `${cls.name}'s identity is copied from ${sourceName(copy)}: the copy of ${p.copyOf} takes ${p.copyOf}'s, give it no id.`);
         }
     }
 }
@@ -471,7 +471,8 @@ function queriedSource(index: DomainAstIndex, at: AstNode, target: string): stri
     const def = index.construct(target);
     if (!ast.isReadOnlyEntityDef(def) || def.syncedVia?.pattern !== 'synchronous-query') return undefined;
     const copies = AstUtils.getContainerOfType(at, ast.isScenarioDef)?.copies?.copies ?? [];
-    return copies.find(c => c.target?.$refText === target)?.source?.$refText;
+    const copy = copies.find(c => c.target?.$refText === target);
+    return copy ? sourceName(copy) : undefined;
 }
 
 function checkHistory(index: DomainAstIndex, cls: AstNode, h: ast.PinHistory, snapshot: string | undefined, accept: ValidationAcceptor): void {
@@ -591,7 +592,10 @@ export function checkCopies(index: DomainAstIndex, s: ast.ScenarioDef, accept: V
 
     // copies that copy each other in a cycle
     const next = new Map<string, string[]>();
-    for (const c of copies) if (c.target && c.source) next.set(c.target.$refText, [...(next.get(c.target.$refText) ?? []), c.source.$refText]);
+    for (const c of copies) {
+        const from = sourceName(c);
+        if (c.target && from) next.set(c.target.$refText, [...(next.get(c.target.$refText) ?? []), from]);
+    }
     for (const c of copies) {
         const start = c.target?.$refText;
         if (!start) continue;
@@ -612,10 +616,32 @@ export function checkCopies(index: DomainAstIndex, s: ast.ScenarioDef, accept: V
 
 function checkCopy(index: DomainAstIndex, c: ast.CopyDecl, populations: Set<string | undefined>, accept: ValidationAcceptor): void {
     const target = c.target?.ref;
-    const source = c.source?.ref;
-    if (!target || !source) return;
+    if (!target) return;
     const t = target.name;
     const at = (property: 'after' | 'refresh' | 'source' | 'target') => ({ node: c, property, code: 'SYN-E029' }) as const;
+    // what the model's read-only entity says of its projection: its source entity, its map, its refresh
+    const modelSource = modelSourceOf(c);
+    const model = ast.isReadOnlyEntityDef(target) ? target : undefined;
+    const named = model?.sourcedFrom.entity !== undefined ? `${model.sourcedFrom.source}.${model.sourcedFrom.entity}` : undefined;
+    if (c.source === undefined && !modelSource) {
+        return void accept('error', `${t} from <Entity>: say which entity ${t} copies${model ? `, or let the model say it, sourced-from <Context>.<Entity> on ${t}` : ''}.`, at('target'));
+    }
+    if (c.source?.ref && modelSource && c.source.ref !== modelSource) {
+        accept('error', `${t} copies ${named} in the model, not ${c.source.ref.name}: write from ${modelSource.name}, or leave from out.`, at('source'));
+    }
+    const source = c.source?.ref ?? modelSource;
+    if (!source) return;
+    const modelRefresh = model?.syncedVia?.onChange ? 'on change' : model?.syncedVia?.schedule !== undefined ? `every "${model.syncedVia.schedule}"` : undefined;
+    if (c.refresh && modelRefresh) {
+        accept('error', `The model refreshes ${t} ${modelRefresh}: the copy keeps its drift, and the schedule is the model's.`, at('refresh'));
+    }
+    /** The source field the model gives a slot: its map's, else the field of its name, once the model names the source entity. */
+    const mapped = (slot: string): string | undefined => {
+        if (!model || !modelSource) return undefined;
+        const entry = model.sourcedFrom.map.find(m => m.slot === slot);
+        if (entry) return entry.field;
+        return index.membersOf(modelSource).some(m => (m as { name?: string }).name === slot) ? slot : undefined;
+    };
     if (c.refresh && c.after) accept('error', `${t} from ${source.name} is refreshed and typed again after a delay: a copy is a projection (refreshed …) or a re-entry (after …), not both.`, at('after'));
     if (!ast.isEntityDef(source) && !ast.isAggregateDef(source)) accept('error', `${source.name} is not an entity or an aggregate: a copy copies the rows of one.`, at('source'));
     if (populations.has(t)) accept('error', `${t} has a population and is the target of a copy: its rows are the copies, one per source row the copy selects.`, at('target'));
@@ -626,7 +652,7 @@ function checkCopy(index: DomainAstIndex, c: ast.CopyDecl, populations: Set<stri
         const from = String(target.sourcedFrom?.source ?? '').split('.')[0];
         if (c.after) accept('error', `${t} is read-only: nobody types its rows again, so it takes no delay; a read-only entity is a projection (refreshed …).`, at('after'));
         if (sync === 'synchronous-query' && c.refresh) accept('error', `${t} is read by synchronous query: it keeps no copy, so it takes no schedule.`, at('refresh'));
-        if (sync !== 'synchronous-query' && !c.refresh && !c.after) {
+        if (sync !== 'synchronous-query' && !c.refresh && !c.after && !modelRefresh) {
             accept('warning', `${t} is a projection without a schedule: it is copied at each change of ${source.name}, with no lag. Say when it runs with refreshed daily at hh:mm or refreshed every <duration>.`, { node: c, property: 'target', code: 'SYN-W019' });
         }
         if (from && contextOf(source) !== undefined && contextOf(source) !== from) {
@@ -660,7 +686,20 @@ function checkCopy(index: DomainAstIndex, c: ast.CopyDecl, populations: Set<stri
         if (f.drift && !(leaf.kind === 'primitive' && (leaf.name === 'string' || NUMERIC_PRIMITIVES.has(leaf.name)))) {
             accept('error', `${f.drift.kind} varies a text or a number; ${t}.${name} is ${leaf.name}.`, { node: f, property: 'drift', code: 'SYN-E029' });
         }
+        const given = mapped(name);
+        if (!f.from && !f.omitted) {
+            // `field drift` alone: the model says which source field
+            if (given === undefined) {
+                const drift = f.drift?.kind ?? 'retyped';
+                accept('error', `${t}.${name} ${drift}: the model maps no source field to ${name}${named ? '' : ` (${t} names no source entity)`}; say which, ${name} = <path> ${drift}.`, { node: f, property: 'steps', code: 'SYN-E029' });
+            }
+            continue;
+        }
         if (!f.from) continue;
+        const written = f.from.steps.map(st => st.target?.$refText).join('.');
+        if (given !== undefined && written !== given) {
+            accept('error', `The model maps ${t}.${name} to ${named}.${given}, not ${written}: write ${name} = ${given}, or ${name}${f.drift ? ` ${f.drift.kind}` : ''} alone.`, { node: f, property: 'from', code: 'SYN-E029' });
+        }
         const nodes = f.from.steps.map(st => st.target?.ref);
         if (nodes.some(n => !n)) continue;
         const crossed = nodes.slice(0, -1).filter(n => referenceTarget(index, n) !== undefined || ast.isReferenceDecl(n)).length;
@@ -675,6 +714,11 @@ function checkCopy(index: DomainAstIndex, c: ast.CopyDecl, populations: Set<stri
         if (!holds(leaf, sourceLeaf)) accept('error', `${t}.${name} is ${leaf.name} and cannot hold ${fromText}, which is ${sourceLeaf.name}.`, { node: f, property: 'from', code: 'SYN-E029' });
     }
     if (c.where) checkCopyWhere(index, c, c.where, accept);
+}
+
+/** The entity a copy copies: its `from`, else the source entity its target names in the model. */
+function sourceName(c: ast.CopyDecl): string | undefined {
+    return c.source?.$refText ?? modelSourceOf(c)?.name;
 }
 
 /** Can a field of type `target` hold a value of type `source`? The same type, a number into a number, anything simple into a text. */

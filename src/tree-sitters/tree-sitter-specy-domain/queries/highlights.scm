@@ -113,6 +113,10 @@
 (synced_via_clause "synced-via" @keyword.operator)
 (projected_by_clause "projected-by" @keyword.operator)
 (sync_pattern) @constant
+(synced_via_clause "on" @keyword.operator)
+(synced_via_clause "change" @keyword.operator)
+(synced_via_clause "every" @keyword.operator)
+(source_map_entry slot: (identifier) @property)
 
 ; ---------------------------------------------------------------------------
 ; Temporal anchors — time is never the cause; these are the domain anchors
@@ -149,6 +153,7 @@
 "precondition" @keyword.operator
 "postcondition" @keyword.operator
 "rejects" @keyword.operator
+"raising" @keyword.operator
 "must" @keyword.operator
 "enforcement" @keyword.operator
 "satisfies" @keyword.operator
@@ -301,6 +306,7 @@
 (constraint "minLength" @attribute)
 (constraint "maxLength" @attribute)
 (constraint "pattern" @attribute)
+(constraint "scale" @attribute)
 (constraint "past" @attribute)
 (constraint "future" @attribute)
 (constraint "pastOrPresent" @attribute)

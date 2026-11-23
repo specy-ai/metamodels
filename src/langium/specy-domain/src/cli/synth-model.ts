@@ -182,6 +182,7 @@ function copy(c: ast.CopyDecl): Record<string, unknown> {
         refresh: c.refresh ? compact({ every: c.refresh.daily ? '1d' : c.refresh.every, at: c.refresh.at }) : undefined,
         after: c.after ? compact({ min: c.after.min, max: c.after.max }) : undefined,
         description: c.description?.text,
+        // always written, empty when the model's read-only entity gives the mapping
         fields: c.fields.map(f =>
             compact({
                 field: f.steps.map(st => st.target?.$refText ?? '').join('.'),

@@ -50,6 +50,12 @@ export interface ParseContext {
     companions?: CompanionDocument[];
     /** Load a companion on demand by the path the document names, relative to `fileName`'s folder. */
     resolve?: (relativePath: string) => string | undefined;
+    /**
+     * The other files of the same model (the files of one organization), by their
+     * names beside `fileName`: parsed in the same build, so that what one declares
+     * is seen from the others. Their own diagnostics are not reported.
+     */
+    siblings?: CompanionDocument[];
 }
 
 export interface ParseResult<M> {

@@ -1040,6 +1040,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "assignment_clause",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -2527,6 +2537,10 @@
         {
           "type": "string_literal",
           "named": true
+        },
+        {
+          "type": "type_name",
+          "named": true
         }
       ]
     }
@@ -2782,6 +2796,16 @@
         "types": [
           {
             "type": "condition_name",
+            "named": true
+          }
+        ]
+      },
+      "raising": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_name",
             "named": true
           }
         ]
@@ -3755,19 +3779,70 @@
     }
   },
   {
+    "type": "source_map_entry",
+    "named": true,
+    "fields": {
+      "field": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": ".",
+            "named": false
+          },
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "slot": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "sourced_from_clause",
     "named": true,
-    "fields": {},
+    "fields": {
+      "entity": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_name",
+            "named": true
+          }
+        ]
+      },
+      "source": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "string_literal",
+            "named": true
+          },
+          {
+            "type": "type_name",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
-      "multiple": false,
-      "required": true,
+      "multiple": true,
+      "required": false,
       "types": [
         {
-          "type": "string_literal",
-          "named": true
-        },
-        {
-          "type": "type_name",
+          "type": "source_map_entry",
           "named": true
         }
       ]
@@ -3959,7 +4034,18 @@
   {
     "type": "synced_via_clause",
     "named": true,
-    "fields": {},
+    "fields": {
+      "schedule": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "string_literal",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": true,
@@ -4154,6 +4240,10 @@
       "types": [
         {
           "type": "description",
+          "named": true
+        },
+        {
+          "type": "emits_clause",
           "named": true
         },
         {
@@ -4655,6 +4745,10 @@
     "named": false
   },
   {
+    "type": "change",
+    "named": false
+  },
+  {
     "type": "choreography",
     "named": false
   },
@@ -5088,6 +5182,10 @@
     "named": false
   },
   {
+    "type": "raising",
+    "named": false
+  },
+  {
     "type": "range",
     "named": false
   },
@@ -5165,6 +5263,10 @@
   },
   {
     "type": "satisfies",
+    "named": false
+  },
+  {
+    "type": "scale",
     "named": false
   },
   {

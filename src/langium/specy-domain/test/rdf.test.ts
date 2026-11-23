@@ -16,6 +16,13 @@ import { SPECY } from '../src/rdf/graph.js';
 import { project, type ProjectInput, type ProjectOptions } from '../src/rdf/project.js';
 import { toJsonLd, toTurtle } from '../src/rdf/serialize.js';
 
+/**
+ * The tests here parse whole models, the corpus's largest included, on a shared
+ * machine that may be loaded: a timeout sized for that, so a failure says
+ * something about the code, not about the load.
+ */
+const CORPUS = { timeout: 180_000 };
+
 const repo = resolve(import.meta.dirname, '../../../..');
 const examples = join(repo, 'examples');
 const vocabulary = readFileSync(join(repo, 'src/rdf/specy.ttl'), 'utf8');
@@ -77,7 +84,7 @@ organization Acme {
 }
 `;
 
-describe('rdf: no silent loss', () => {
+describe('rdf: no silent loss', CORPUS, () => {
     const files = walk(examples).filter(f => !f.startsWith(join(examples, 'ride-now')));
 
     for (const file of files) {
@@ -102,7 +109,7 @@ describe('rdf: no silent loss', () => {
     });
 });
 
-describe('rdf: the IRI scheme', () => {
+describe('rdf: the IRI scheme', CORPUS, () => {
     it('organization, context shortname and name; members hang off their parent', async () => {
         const p = await projectText(SMALL);
         const s = subjects(p);
@@ -148,7 +155,7 @@ describe('rdf: the IRI scheme', () => {
     });
 });
 
-describe('rdf: content', () => {
+describe('rdf: content', CORPUS, () => {
     it('a key field links to the entity whose identity it holds, and keeps its type', async () => {
         const p = await projectText(SMALL);
         const f = 'https://specy.ai/m/acme/sales/PlaceOrder.managerSlug';

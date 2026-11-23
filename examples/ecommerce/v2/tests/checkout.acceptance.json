@@ -1,0 +1,435 @@
+{
+  "$schema": "https://specy.ai/schemas/acceptance/1.json",
+  "name": "checkout, steps 28 to 30",
+  "model": {
+    "id": "orders",
+    "file": "../orders.domain",
+    "sha256": "3fba47cc4d68d5f76eed455a2341bfc2e380fae9045c0f36289e3d3ec2f5422c",
+    "digest": "2bfe58905bacb564c576be6f14bf69482e73790dff39c8e3b01a26ea93b2fa16",
+    "parser": {
+      "name": "specy-domain",
+      "version": "2.1.0"
+    }
+  },
+  "source": {
+    "generation": "checkout.generation.json",
+    "sha256": "34288783311d2b7efcb11164ba1c6aabd74a88fad694ecddb3cc0235a6c2c01d",
+    "from": 28,
+    "to": 30
+  },
+  "tests": [
+    {
+      "name": "Confirm an order after payment: refused (precondition paymentMustBeCaptured)",
+      "given": {
+        "at": "2026-10-31T14:21:52Z",
+        "individuals": [
+          {
+            "$entity": "Customer",
+            "$id": "a93e1be8-b04d-438f-b0b1-0c1fff023d29",
+            "name": "Sample customer 12",
+            "status": "active",
+            "birthDate": null,
+            "shippingAddress": null,
+            "createdAt": "2026-10-03T17:05:33Z"
+          },
+          {
+            "$entity": "Order",
+            "$id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+            "status": "draft",
+            "totalAmount": {
+              "amount": 515.75,
+              "currency": "EUR"
+            },
+            "shippingAddress": {
+              "street": "41 Sample Street",
+              "city": "Sampletown",
+              "zipCode": "00041",
+              "country": "DE"
+            },
+            "estimatedDelivery": null,
+            "requiredDeliveryBy": "2026-11-27",
+            "placedAt": "2026-10-07T06:41:36Z",
+            "confirmedAt": null,
+            "shippedAt": null,
+            "deliveredAt": null,
+            "cancelledAt": null,
+            "createdAt": "2026-10-07T06:41:36Z",
+            "customer": {
+              "$ref": "Customer",
+              "id": "a93e1be8-b04d-438f-b0b1-0c1fff023d29"
+            },
+            "lines": [
+              {
+                "$entity": "OrderLine",
+                "$id": "ab65daee-fc00-4f47-9c79-fac1246955a0",
+                "quantity": 587,
+                "productPrice": {
+                  "amount": 374.4,
+                  "currency": "EUR"
+                },
+                "total": {
+                  "amount": 219772.8,
+                  "currency": "EUR"
+                },
+                "product": {
+                  "$ref": "Product",
+                  "id": "6c80f4e5-7dae-49ab-841b-cb69c547b473"
+                }
+              }
+            ]
+          },
+          {
+            "$entity": "Payment",
+            "$id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89",
+            "amount": {
+              "amount": 515.75,
+              "currency": "EUR"
+            },
+            "method": "paypal",
+            "status": "pending",
+            "processedAt": "2026-10-07T09:44:24Z",
+            "failureReason": "packaging cheers",
+            "createdAt": "2026-10-07T09:44:24Z",
+            "order": {
+              "$ref": "Order",
+              "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+            }
+          },
+          {
+            "$entity": "Product",
+            "$id": "6c80f4e5-7dae-49ab-841b-cb69c547b473",
+            "name": "Kestrel Jacket",
+            "description": "Customer customer product stock update advice packaging",
+            "price": {
+              "amount": 127.05,
+              "currency": "EUR"
+            },
+            "tags": [],
+            "rating": 1,
+            "available": true,
+            "stockQuantity": 16
+          }
+        ],
+        "complete": false
+      },
+      "steps": [
+        {
+          "step": 28,
+          "when": {
+            "command": "ConfirmOrder",
+            "operation": "Confirm an order after payment",
+            "arguments": {
+              "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+            }
+          },
+          "then": {
+            "outcome": "rejected",
+            "rejection": {
+              "kind": "precondition",
+              "precondition": "paymentMustBeCaptured",
+              "reason": "An order is only confirmed once its payment has been captured"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Capture a payment: accepted",
+      "given": {
+        "at": "2026-10-31T14:21:52Z",
+        "individuals": [
+          {
+            "$entity": "Customer",
+            "$id": "a93e1be8-b04d-438f-b0b1-0c1fff023d29",
+            "name": "Sample customer 12",
+            "status": "active",
+            "birthDate": null,
+            "shippingAddress": null,
+            "createdAt": "2026-10-03T17:05:33Z"
+          },
+          {
+            "$entity": "Order",
+            "$id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+            "status": "draft",
+            "totalAmount": {
+              "amount": 515.75,
+              "currency": "EUR"
+            },
+            "shippingAddress": {
+              "street": "41 Sample Street",
+              "city": "Sampletown",
+              "zipCode": "00041",
+              "country": "DE"
+            },
+            "estimatedDelivery": null,
+            "requiredDeliveryBy": "2026-11-27",
+            "placedAt": "2026-10-07T06:41:36Z",
+            "confirmedAt": null,
+            "shippedAt": null,
+            "deliveredAt": null,
+            "cancelledAt": null,
+            "createdAt": "2026-10-07T06:41:36Z",
+            "customer": {
+              "$ref": "Customer",
+              "id": "a93e1be8-b04d-438f-b0b1-0c1fff023d29"
+            },
+            "lines": [
+              {
+                "$entity": "OrderLine",
+                "$id": "ab65daee-fc00-4f47-9c79-fac1246955a0",
+                "quantity": 587,
+                "productPrice": {
+                  "amount": 374.4,
+                  "currency": "EUR"
+                },
+                "total": {
+                  "amount": 219772.8,
+                  "currency": "EUR"
+                },
+                "product": {
+                  "$ref": "Product",
+                  "id": "6c80f4e5-7dae-49ab-841b-cb69c547b473"
+                }
+              }
+            ]
+          },
+          {
+            "$entity": "Payment",
+            "$id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89",
+            "amount": {
+              "amount": 515.75,
+              "currency": "EUR"
+            },
+            "method": "paypal",
+            "status": "pending",
+            "processedAt": "2026-10-07T09:44:24Z",
+            "failureReason": "packaging cheers",
+            "createdAt": "2026-10-07T09:44:24Z",
+            "order": {
+              "$ref": "Order",
+              "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+            }
+          },
+          {
+            "$entity": "Product",
+            "$id": "6c80f4e5-7dae-49ab-841b-cb69c547b473",
+            "name": "Kestrel Jacket",
+            "description": "Customer customer product stock update advice packaging",
+            "price": {
+              "amount": 127.05,
+              "currency": "EUR"
+            },
+            "tags": [],
+            "rating": 1,
+            "available": true,
+            "stockQuantity": 16
+          }
+        ],
+        "complete": false
+      },
+      "steps": [
+        {
+          "step": 29,
+          "when": {
+            "command": "CapturePayment",
+            "operation": "Capture a payment",
+            "arguments": {
+              "paymentId": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+            }
+          },
+          "then": {
+            "outcome": "accepted",
+            "transitions": [
+              {
+                "about": {
+                  "$ref": "Payment",
+                  "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+                },
+                "machine": "PaymentLifecycle",
+                "from": "pending",
+                "to": "captured"
+              }
+            ],
+            "changes": [
+              {
+                "target": {
+                  "$ref": "Payment",
+                  "id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89"
+                },
+                "path": "status",
+                "from": "pending",
+                "to": "captured"
+              }
+            ],
+            "events": [
+              {
+                "name": "PaymentCaptured",
+                "payload": {
+                  "paymentId": "ace6fe03-02ed-4417-8b97-2aff6ae91c89",
+                  "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+                  "capturedAt": {
+                    "$now": "+0s"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm an order after payment: accepted",
+      "given": {
+        "at": "2026-10-31T14:21:52Z",
+        "individuals": [
+          {
+            "$entity": "Customer",
+            "$id": "a93e1be8-b04d-438f-b0b1-0c1fff023d29",
+            "name": "Sample customer 12",
+            "status": "active",
+            "birthDate": null,
+            "shippingAddress": null,
+            "createdAt": "2026-10-03T17:05:33Z"
+          },
+          {
+            "$entity": "Order",
+            "$id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+            "status": "draft",
+            "totalAmount": {
+              "amount": 515.75,
+              "currency": "EUR"
+            },
+            "shippingAddress": {
+              "street": "41 Sample Street",
+              "city": "Sampletown",
+              "zipCode": "00041",
+              "country": "DE"
+            },
+            "estimatedDelivery": null,
+            "requiredDeliveryBy": "2026-11-27",
+            "placedAt": "2026-10-07T06:41:36Z",
+            "confirmedAt": null,
+            "shippedAt": null,
+            "deliveredAt": null,
+            "cancelledAt": null,
+            "createdAt": "2026-10-07T06:41:36Z",
+            "customer": {
+              "$ref": "Customer",
+              "id": "a93e1be8-b04d-438f-b0b1-0c1fff023d29"
+            },
+            "lines": [
+              {
+                "$entity": "OrderLine",
+                "$id": "ab65daee-fc00-4f47-9c79-fac1246955a0",
+                "quantity": 587,
+                "productPrice": {
+                  "amount": 374.4,
+                  "currency": "EUR"
+                },
+                "total": {
+                  "amount": 219772.8,
+                  "currency": "EUR"
+                },
+                "product": {
+                  "$ref": "Product",
+                  "id": "6c80f4e5-7dae-49ab-841b-cb69c547b473"
+                }
+              }
+            ]
+          },
+          {
+            "$entity": "Payment",
+            "$id": "ace6fe03-02ed-4417-8b97-2aff6ae91c89",
+            "amount": {
+              "amount": 515.75,
+              "currency": "EUR"
+            },
+            "method": "paypal",
+            "status": "captured",
+            "processedAt": "2026-10-07T09:44:24Z",
+            "failureReason": "packaging cheers",
+            "createdAt": "2026-10-07T09:44:24Z",
+            "order": {
+              "$ref": "Order",
+              "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+            }
+          },
+          {
+            "$entity": "Product",
+            "$id": "6c80f4e5-7dae-49ab-841b-cb69c547b473",
+            "name": "Kestrel Jacket",
+            "description": "Customer customer product stock update advice packaging",
+            "price": {
+              "amount": 127.05,
+              "currency": "EUR"
+            },
+            "tags": [],
+            "rating": 1,
+            "available": true,
+            "stockQuantity": 16
+          }
+        ],
+        "complete": false
+      },
+      "steps": [
+        {
+          "step": 30,
+          "when": {
+            "command": "ConfirmOrder",
+            "operation": "Confirm an order after payment",
+            "arguments": {
+              "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+            }
+          },
+          "then": {
+            "outcome": "accepted",
+            "transitions": [
+              {
+                "about": {
+                  "$ref": "Order",
+                  "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+                },
+                "machine": "OrderLifecycle",
+                "from": "draft",
+                "to": "confirmed"
+              }
+            ],
+            "changes": [
+              {
+                "target": {
+                  "$ref": "Order",
+                  "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+                },
+                "path": "confirmedAt",
+                "from": null,
+                "to": {
+                  "$now": "+0s"
+                }
+              },
+              {
+                "target": {
+                  "$ref": "Order",
+                  "id": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6"
+                },
+                "path": "status",
+                "from": "draft",
+                "to": "confirmed"
+              }
+            ],
+            "events": [
+              {
+                "name": "OrderConfirmed",
+                "payload": {
+                  "orderId": "2758c65d-b1cf-4be1-ac80-8bdbb167edf6",
+                  "confirmedAt": {
+                    "$now": "+0s"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

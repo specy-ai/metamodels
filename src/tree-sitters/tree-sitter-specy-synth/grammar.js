@@ -279,14 +279,16 @@ module.exports = grammar({
 
     copies_block: $ => seq('copies', '{', repeat($.copy_decl), '}'),
 
-    copy_decl: $ => seq(
-      field('target', $.entity_ref), 'from', field('source', $.entity_ref),
+    // Without `from` and a field list: the source entity and map the model's
+    // read-only entity names.
+    copy_decl: $ => prec.right(seq(
+      field('target', $.entity_ref), optional(seq('from', field('source', $.entity_ref))),
       optional(seq('where', field('where', $._copy_condition))),
       optional($.copy_schedule),
       optional($.copy_delay),
       optional($.description),
-      '{', repeat($.copy_field), '}',
-    ),
+      optional(seq('{', repeat($.copy_field), '}')),
+    )),
 
     copy_schedule: $ => seq('refreshed', choice(seq('daily', 'at', $.clock_time), seq('every', $.duration_text, optional(seq('at', $.clock_time))))),
 
@@ -297,6 +299,8 @@ module.exports = grammar({
       prec(2, seq(field('field', $.member_ref), '=', 'omitted', optional($.fraction), optional(','))),
       // prec.right: after the path, `retyped` and `mistyped` are its drift, not the next field's name
       prec.right(seq(field('field', $.member_ref), '=', field('from', $.copy_path), optional($.drift), optional(','))),
+      // the field the model maps, with its drift
+      seq(field('field', $.member_ref), $.drift, optional(',')),
     ),
 
     copy_path: $ => seq($.member_ref, repeat(seq('.', $.member_ref))),
