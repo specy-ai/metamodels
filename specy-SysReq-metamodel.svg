@@ -23,8 +23,8 @@
 <path class="c" stroke-width="2.5" d="M1400.0,319.0 L2302.0,323.0"/>
 <path class="c" stroke-width="2.5" d="M1400.0,499.0 C1800.0,499.0 1800.0,499.0 2200.0,499.0"/>
 <path class="c" stroke-width="2.5" d="M1400.0,499.0 C1800.0,499.0 1800.0,605.0 2200.0,605.0"/>
-<path class="c" stroke-width="2.5" d="M1400.0,824.0 C1845.0,824.0 1845.0,804.0 2290.0,804.0"/>
-<path class="c" stroke-width="2.5" d="M1400.0,824.0 C1710.0,824.0 1710.0,890.0 2020.0,890.0"/>
+<path class="c" stroke-width="2.5" d="M1400.0,824.0 C1872.0,824.0 1872.0,804.0 2344.0,804.0"/>
+<path class="c" stroke-width="2.5" d="M1400.0,824.0 C1764.0,824.0 1764.0,890.0 2128.0,890.0"/>
 <path class="c" stroke-width="2.5" d="M1400.0,1029.0 C1440.0,1029.0 1440.0,1017.0 1480.0,1017.0"/>
 <path class="c" stroke-width="2.5" d="M1400.0,1193.0 C1802.5,1193.0 1802.5,1170.0 2205.0,1170.0"/>
 <path class="c" stroke-width="2.5" d="M1400.0,1193.0 C1732.5,1193.0 1732.5,1256.0 2065.0,1256.0"/>
@@ -188,32 +188,40 @@
 <text class="r" font-size="21.5" text-anchor="middle" x="2370" y="632">While + When | If | Where</text>
 </g>
 <g class="node" data-anchor="nfr-categories-and-their-domain-anchors" data-label="Performance">
-<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1487.5,770 Q1480,770 1480,777.5 L1480,830.5 Q1480,838 1487.5,838 L1722.5,838 Q1730,838 1730,830.5 L1730,777.5 Q1730,770 1722.5,770 Z"/>
-<text class="b" font-size="28.65" text-anchor="middle" x="1605" y="814">Performance</text>
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1487.5,770 Q1480,770 1480,777.5 L1480,830.5 Q1480,838 1487.5,838 L1672.5,838 Q1680,838 1680,830.5 L1680,777.5 Q1680,770 1672.5,770 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="1580" y="814">Performance</text>
 </g>
 <g class="node" data-anchor="nfr-categories-and-their-domain-anchors" data-label="Reliability">
-<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1757.5,770 Q1750,770 1750,777.5 L1750,830.5 Q1750,838 1757.5,838 L1992.5,838 Q2000,838 2000,830.5 L2000,777.5 Q2000,770 1992.5,770 Z"/>
-<text class="b" font-size="28.65" text-anchor="middle" x="1875" y="814">Reliability</text>
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1703.5,770 Q1696,770 1696,777.5 L1696,830.5 Q1696,838 1703.5,838 L1888.5,838 Q1896,838 1896,830.5 L1896,777.5 Q1896,770 1888.5,770 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="1796" y="814">Reliability</text>
 </g>
 <g class="node" data-anchor="nfr-categories-and-their-domain-anchors" data-label="Security">
-<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M2027.5,770 Q2020,770 2020,777.5 L2020,830.5 Q2020,838 2027.5,838 L2262.5,838 Q2270,838 2270,830.5 L2270,777.5 Q2270,770 2262.5,770 Z"/>
-<text class="b" font-size="28.65" text-anchor="middle" x="2145" y="814">Security</text>
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1919.5,770 Q1912,770 1912,777.5 L1912,830.5 Q1912,838 1919.5,838 L2104.5,838 Q2112,838 2112,830.5 L2112,777.5 Q2112,770 2104.5,770 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="2012" y="814">Security</text>
 </g>
 <g class="node" data-anchor="nfr-categories-and-their-domain-anchors" data-label="Operability">
-<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M2297.5,770 Q2290,770 2290,777.5 L2290,830.5 Q2290,838 2297.5,838 L2532.5,838 Q2540,838 2540,830.5 L2540,777.5 Q2540,770 2532.5,770 Z"/>
-<text class="b" font-size="28.65" text-anchor="middle" x="2415" y="814">Operability</text>
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M2135.5,770 Q2128,770 2128,777.5 L2128,830.5 Q2128,838 2135.5,838 L2320.5,838 Q2328,838 2328,830.5 L2328,777.5 Q2328,770 2320.5,770 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="2228" y="814">Operability</text>
 </g>
 <g class="node" data-anchor="nfr-categories-and-their-domain-anchors" data-label="Scalability">
-<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1487.5,856 Q1480,856 1480,863.5 L1480,916.5 Q1480,924 1487.5,924 L1722.5,924 Q1730,924 1730,916.5 L1730,863.5 Q1730,856 1722.5,856 Z"/>
-<text class="b" font-size="28.65" text-anchor="middle" x="1605" y="900">Scalability</text>
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M2351.5,770 Q2344,770 2344,777.5 L2344,830.5 Q2344,838 2351.5,838 L2536.5,838 Q2544,838 2544,830.5 L2544,777.5 Q2544,770 2536.5,770 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="2444" y="814">Scalability</text>
 </g>
 <g class="node" data-anchor="nfr-categories-and-their-domain-anchors" data-label="Compliance">
-<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1757.5,856 Q1750,856 1750,863.5 L1750,916.5 Q1750,924 1757.5,924 L1992.5,924 Q2000,924 2000,916.5 L2000,863.5 Q2000,856 1992.5,856 Z"/>
-<text class="b" font-size="28.65" text-anchor="middle" x="1875" y="900">Compliance</text>
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1487.5,856 Q1480,856 1480,863.5 L1480,916.5 Q1480,924 1487.5,924 L1672.5,924 Q1680,924 1680,916.5 L1680,863.5 Q1680,856 1672.5,856 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="1580" y="900">Compliance</text>
 </g>
 <g class="node" data-anchor="nfr-categories-and-their-domain-anchors" data-label="Resilience">
-<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M2027.5,856 Q2020,856 2020,863.5 L2020,916.5 Q2020,924 2027.5,924 L2262.5,924 Q2270,924 2270,916.5 L2270,863.5 Q2270,856 2262.5,856 Z"/>
-<text class="b" font-size="28.65" text-anchor="middle" x="2145" y="900">Resilience</text>
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1703.5,856 Q1696,856 1696,863.5 L1696,916.5 Q1696,924 1703.5,924 L1888.5,924 Q1896,924 1896,916.5 L1896,863.5 Q1896,856 1888.5,856 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="1796" y="900">Resilience</text>
+</g>
+<g class="node" data-anchor="nfr-categories-and-their-domain-anchors" data-label="Usability">
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1919.5,856 Q1912,856 1912,863.5 L1912,916.5 Q1912,924 1919.5,924 L2104.5,924 Q2112,924 2112,916.5 L2112,863.5 Q2112,856 2104.5,856 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="2012" y="900">Usability</text>
+</g>
+<g class="node" data-anchor="nfr-categories-and-their-domain-anchors" data-label="Portability">
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M2135.5,856 Q2128,856 2128,863.5 L2128,916.5 Q2128,924 2135.5,924 L2320.5,924 Q2328,924 2328,916.5 L2328,863.5 Q2328,856 2320.5,856 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="2228" y="900">Portability</text>
 </g>
 <g class="node" data-anchor="decomposition-into-context-level-obligations" data-label="Context-level Requirement">
 <path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1487.5,960 Q1480,960 1480,967.5 L1480,1066.5 Q1480,1074 1487.5,1074 L1872.5,1074 Q1880,1074 1880,1066.5 L1880,967.5 Q1880,960 1872.5,960 Z"/>

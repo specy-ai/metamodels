@@ -39,9 +39,10 @@ pats = (("ubiquitous", "Ubiquitous", "no keyword", "ubiquitous"),
 for i, (k, label, sub, anchor) in enumerate(pats):
     B(k, 1480 + (i % 3) * 360, 454 + (i // 3) * 106, label, w=340, sub=sub, anchor=anchor)
 # --- NFR categories
-cats = ("Performance", "Reliability", "Security", "Operability", "Scalability", "Compliance", "Resilience")
+cats = ("Performance", "Reliability", "Security", "Operability", "Scalability",
+        "Compliance", "Resilience", "Usability", "Portability")
 for i, c in enumerate(cats):
-    B("cat_" + c.lower(), 1480 + (i % 4) * 270, 770 + (i // 4) * 86, c, w=250, anchor="nfr-categories-and-their-domain-anchors")
+    B("cat_" + c.lower(), 1480 + (i % 5) * 216, 770 + (i // 5) * 86, c, w=200, anchor="nfr-categories-and-their-domain-anchors")
 B("ctxreq", 1480, 960, "Context-level Requirement", w=400, sub="a derived obligation, scoped to its bounded context", anchor="decomposition-into-context-level-obligations")
 # --- satisfaction roles
 roles = ("structured-by", "enforced-by", "implemented-by", "detected-by", "reconciled-by", "quality-constrained-by", "satisfied-by-infrastructure")
@@ -69,8 +70,8 @@ E("requirement", "loop", None, src_t=0.5)
 E("ears", "response", None, straight=True)                  # bus behind the four parts, in sentence order
 E("pattern", "eventdriven", None, dst_t=0.5)                 # bus behind the first row of patterns
 E("pattern", "complex", None, dst_t=0.5)                     # ... and the second
-E("nfr", "cat_operability", None, dst_t=0.5)
-E("nfr", "cat_resilience", None, dst_t=0.5)
+E("nfr", "cat_scalability", None, dst_t=0.5)                 # bus behind the first row of categories
+E("nfr", "cat_portability", None, dst_t=0.5)                 # ... and the second
 E("crosscut", "ctxreq", "1..n")
 E("domain", "role_detected-by", None, dst_t=0.5)
 E("domain", "role_satisfied-by-infrastructure", None, dst_t=0.5)

@@ -88,16 +88,19 @@ A goal has:
 - **statement**: the outcome, measurable (e.g. "Decide 80% of consumer loan applications in under ten minutes").
 - **horizon**: the date or period by which it should be met.
 
-A goal is measured by one or more [metrics](#metric), each with the **target value** to reach by the horizon. Read as an OKR, the goal is the objective and each metric with its target is a key result. A goal refined into sub-goals may be judged through them; any other goal has at least one measure.
+A goal is measured by one or more [metrics](#metric), each with a **baseline value** (the value the metric had when the goal was set, with the date it was taken) and the **target value** to reach by the horizon. Read as an OKR, the goal is the objective and each metric with its baseline and its target is a key result. A target alone says where to arrive, not how far there is to go: without the baseline, the value a milestone contributes cannot be read as progress. A goal refined into sub-goals may be judged through them; any other goal has at least one measure.
+
+A goal is owned like any strategy element: its owner is the team that answers for reaching it. The initiatives that serve it have owners of their own.
 
 An enterprise goal is not a product goal. The `goal` of the PRD metamodel belongs to one product; an enterprise goal spans products, and product goals **contribute to** it. The two keep the same word — the enterprise one is ArchiMate's goal — and are told apart by scope: an enterprise goal is declared in the enterprise model, a product goal in a `.prd`.
 
 Relations:
 - 0..n "refined into" relation with sub-goals
-- 0..n "measured by" relation with metrics, each with a target value (a key result)
+- 0..n "measured by" relation with metrics, each with a baseline value and a target value (a key result)
 - 0..n "requires" relation with capabilities (the capabilities whose creation or improvement the goal depends on)
 - 0..n "contributed to by" relation with product goals (`.prd`)
 - 0..n "served by" relation with initiatives
+- 0..1 "owned by" relation with a team (through an ownership)
 
 ### Capability
 
@@ -148,7 +151,7 @@ A metric has:
 - **kind**: `leading` (moves before the outcome, early enough to act on) or `lagging` (records the outcome once it has happened).
 
 Relations:
-- 0..n "measures" relation with goals, each with a target value (a key result)
+- 0..n "measures" relation with goals, each with a baseline value and a target value (a key result)
 - 0..n "contributed to by" relation with milestones, each with the value expected at the milestone's date
 - 0..n "evaluated by" relation with fitness functions, each with a threshold
 - 1..1 "owned by" relation with a team (through an ownership)
@@ -189,7 +192,7 @@ A first-class link between **one team**, **one element** and **one role**. It is
 | `steward` | accountable for the meaning and quality of data (schemas) |
 | `operator` | runs the element in production |
 
-Governance and strategy elements are owned like any other. The owner of a rule triages its findings, the owner of a fitness function keeps it running and its verdicts trustworthy, the owner of a pattern, a practice or a technology keeps it current, the owner of a metric answers for its values; a decision is usually owned by the team that decided it.
+Governance and strategy elements are owned like any other. The owner of a rule triages its findings, the owner of a fitness function keeps it running and its verdicts trustworthy, the owner of a pattern, a practice or a technology keeps it current, the owner of a goal answers for reaching it, the owner of a metric answers for its values; a decision is usually owned by the team that decided it.
 
 Constraints:
 - An element has at most one `owner`. Two owners is a finding; so is none, for the kinds of element a rule declares must be owned.
@@ -199,7 +202,7 @@ Constraints:
 
 Relations:
 - 1..1 "held by" relation with a team
-- 1..1 "of" relation with an element (capability, value stream, metric, subdomain, bounded context, system, container, API, schema, resource, principle, rule, fitness function, pattern, decision, technology, practice, initiative)
+- 1..1 "of" relation with an element (goal, capability, value stream, metric, subdomain, bounded context, system, container, API, schema, resource, principle, rule, fitness function, pattern, decision, technology, practice, initiative)
 
 ---
 
@@ -303,8 +306,12 @@ The data package is described by `.dataop` files (structs and the lineage betwee
 A named data shape, at rest (a `.dataop` struct, persisted) or in motion (an `.arch` struct or message type, exchanged).
 
 A schema has, at enterprise scope:
-- **classification**: `public`, `internal`, `confidential` or `personal` — the sensitivity of what it holds.
+- **classification**, in two independent parts:
+  - a **sensitivity level**: how much harm disclosure would do. The levels are an enterprise setting, ordered from least to most sensitive. The default ladder is `public`, `internal`, `confidential`, `restricted`; an enterprise bound to another ladder, a government's for instance, declares that one instead.
+  - a **personal** marker: whether the schema holds data about identifiable people. It does not depend on the level: a schema of customer addresses is `personal` and `confidential`, a staff directory `personal` and `internal`.
 - **retention**: how long instances may be kept, when a rule or a regulation says so.
+
+The two parts of the classification answer different rules. Who may read a schema and how it is protected follow its level; where it may be stored and how long it may be kept follow, among other things, its marker. A single scale would force a choice between them: a `personal` schema could not also say how confidential it is.
 
 Relations:
 - 0..1 "masters" relation from an aggregate (the system of record; absent for a derived schema)
@@ -321,7 +328,7 @@ The domain metamodel's read-only entity (master data) is one case of lineage, de
 
 Level 0 states the same kind of fact one grain up. A flow that `carries Account as Customer` says that the ERP's customers are made from the CRM's accounts; a lineage says which schema derives from which, and may name that flow as its carrier. The flow is the precedent, the lineage the detail: a lineage between schemas of two different systems that no flow between those systems explains is reported.
 
-Lineage enables three checks: impact (which schemas are affected when a source changes), classification (a schema derived from `personal` data is `personal` unless a decision says otherwise), and provenance (a schema with no aggregate and no lineage has no system of record).
+Lineage enables three checks: impact (which schemas are affected when a source changes), classification (a derived schema is at least as sensitive as the most sensitive of its sources, and `personal` as soon as one of them is, unless a decision says otherwise), and provenance (a schema with no aggregate and no lineage has no system of record).
 
 *Authored in `.dataop`, as a `derives from` clause in the body of the derived struct: `derives from { catalog.Product via "flow 12" }`. A source in another model is declared as an `external struct` and named by its qualified name; `via` names the carrier, a level-0 flow cited by its number (a string) or an interface or a channel of the architecture model (a name); under `observed`, `?` marks a candidate source. The link is between structs: field-by-field mapping is out of scope.*
 
@@ -389,6 +396,10 @@ The eight concepts form one loop with two halves. On the **enforcement** side, a
 
 A ring changes only by a decision. A radar whose rings never move goes stale — it records what was true when it was written — and trials keep it moving: a `trial` entry moves to `adopt` or to `hold` once its initiatives have measured it against its success criteria. A rule may read the ring like any declared attribute: "every container's technology is `adopt`, or `trial` under an initiative, or its use is waived".
 
+**The debt register** is a view as well, computed and never kept by hand: every known departure from what governance asks or the target plans, each with its owner and its way out. It gathers the waivers in force, with their expiry and the initiative that remediates them; the gaps a decision established; the uses of a `hold` technology or practice; and the elements that apply a `deprecated` pattern. Each entry is an element the model already holds, so the register can neither list a debt the model does not know nor forget one it does.
+
+**Review.** Principles, rules, patterns, practices and technologies carry a **last-reviewed** date: the last time their owner confirmed that the element still holds — the principle still wanted, the rule's risk still real, the pattern still the best way, the ring still right. The enterprise sets the period after which an element that has not been reviewed is stale, as it does for the members of the baseline. A ring that stays where it is after a review is confirmed; a ring nobody has reviewed is stale, wherever it sits.
+
 ### Principle
 
 A durable statement of how the enterprise intends to build and run its architecture. Principles are few and change rarely.
@@ -410,16 +421,17 @@ A constraint that can be checked against elements. Where a principle says "bound
 
 A rule has:
 - **statement**: the constraint.
-- **applies to**: the kind of element it constrains, with an optional filter (connectors whose ends are in different bounded contexts; schemas classified `personal`).
+- **applies to**: the kind of element it constrains, with an optional filter (connectors whose ends are in different bounded contexts; schemas marked `personal`).
 - **severity**: `must` (a violation blocks) or `should` (a violation is reported).
 - **risk**: what the rule mitigates — the outage, cost, exposure or lock-in that follows when it is broken. It is the rule's reason, stated where a team meets it: a rule whose risk nobody perceives is the first one worked around.
-- **remediation window**: how long a violation may stand, once found, before it is fixed or covered by a waiver. The enterprise sets a default window per severity, shorter for `must` than for `should`, and a rule may override the default of its own severity.
+- **remediation window**: how long a violation may stand, from the date its verdict first found it, before it is fixed or covered by a waiver. The enterprise sets a default window per severity, shorter for `must` than for `should`, and a rule may override the default of its own severity.
+- **source**: optionally, the external text the rule exists to comply with (a regulation, a standard, a contract) and the clause it applies (`"GDPR art. 44"`, `"PCI DSS 4.0 req. 3.5"`). The source is a citation, not a concept: this metamodel describes no regulation, but it can list the rules a regulation gives rise to, and so what has to be reviewed when the regulation changes.
 
 Severity stays two-valued. Proportionality — a consequence commensurate with the risk — comes from the risk and the window, not from more levels.
 
 Several constraints already written as "shall" in the other metamodels are natural rules: the domain metamodel says interactions between bounded contexts should be asynchronous; a rule lets an enterprise make that a `must`, or waive it for one integration.
 
-A rule is not a non-functional requirement. An organization-scoped NFR (see SYSTEM-REQ-METAMODEL.md) states a quality the running platform shall have, and is decomposed into context-level requirements. A rule constrains the shape of the architecture itself. A rule may exist because of an NFR, and then names it.
+A rule is not a non-functional requirement. An organization-scoped NFR (see SYSTEM-REQ-METAMODEL.md) states a quality the running platform shall have, and is decomposed into context-level requirements. A rule constrains the shape of the architecture itself. A rule may exist because of an NFR, and then names it. An obligation that a regulation places on the running platform is first an NFR, and the rule that follows derives from it; an obligation on the shape of the architecture (where data is stored, which systems may call which) is cited by the rule directly, as its source.
 
 Relations:
 - 1..n "refines" relation with principles
@@ -438,7 +450,9 @@ A repeatable, objective check of a rule. It has:
 - **kind**: `preventive` (stops a violation from getting in: a check that blocks a merge or a deployment) or `detective` (finds a violation already there: a scheduled scan, a runtime probe, an audit).
 - **enforcement point**: where in the delivery path it runs — `plan`, `design`, `build`, `test`, `deploy` or `run`.
 - **trigger**: when it runs — on change, on a schedule, continuously.
-- **verdict**: per element, `pass`, `fail` or `waived`.
+- **verdict**: per element, `pass`, `fail`, `waived` or `not-assessed`, with the revision of the models (or, for a `runtime` check, the date) at which it was last evaluated, and, while the violation stands, the date it was **first found**. That date is what the rule's remediation window counts from: it does not move when the check runs again and finds the same violation.
+
+`not-assessed` is the verdict on an element the function could not evaluate: a `code` or `runtime` check of an element that exists only in a target plateau, or an element a manual review has not reached yet. It never counts as a pass.
 
 A fitness function may also evaluate a [metric](#metric) against a threshold — a deployment frequency, a share of asynchronous integrations — instead of answering a yes-or-no query.
 
@@ -446,7 +460,7 @@ Model-level fitness functions are where the Specy models pay off: because `.doma
 
 The earlier and the more preventive the check, the cheaper the violation. The shares of preventive and of automated fitness functions measure the governance itself, and are metrics like any other.
 
-A `must` rule with no fitness function is a finding: nothing checks it.
+A `must` rule with no fitness function is a finding: nothing checks it. So is an element of the baseline whose verdict on a `must` rule stays `not-assessed`: the rule is checked, but not there.
 
 Relations:
 - 1..n "verifies" relation with rules
@@ -487,9 +501,11 @@ One team is accountable for a decision and **decides** it. Other teams are **con
 
 **Scope and escalation.** Scope can be derived from the owners of the elements the decision affects: it is `team` when one team owns them all, `org-unit` when their owners share an ancestor team (through "part of"), and `enterprise` when they share none. The deciding team must be the single owner, for a `team` decision, or a common ancestor of all the owners otherwise; an `enterprise` decision is taken by a team with no parent, an architecture board or its equivalent. A decision decided below that level exceeds its decider's reach and escalates, and a declared scope narrower than the derived one is reported.
 
-**Reversibility** sets how much a decision must show: a `one-way` decision lists at least two alternatives and consults at least one team besides the decider.
+**Reversibility** sets how much a decision must show: a `one-way` decision lists at least two alternatives and consults at least one team besides the decider. Whatever its reversibility, a decision that establishes a gap or a target plateau lists the status quo, keeping the baseline as it is, among its alternatives: a change is justified against not changing, not only against other changes.
 
-**Accepted technical debt** is recorded as an element, never only as free text in the consequences: debt that violates a rule is a [waiver](#waiver) the decision grants, and debt that departs from the target is a [gap](#gap) the decision establishes. Either way it has an expiry or an initiative, and a check can find it.
+A decision does not stay `proposed` beyond the period the enterprise sets. A proposal nobody decides still gets decided, by default, by whoever acts first.
+
+**Accepted technical debt** that breaks a rule or departs from the target is recorded as an element, never only as free text in the consequences: debt that violates a rule is a [waiver](#waiver) the decision grants, and debt that departs from the target is a [gap](#gap) the decision establishes. Either way it has an expiry or an initiative, a check can find it, and the debt register lists it. A risk accepted as a trade-off that breaks no rule and leaves the target as it is belongs in the consequences, like any other consequence. When the same risk is accepted decision after decision, a rule is missing.
 
 Decisions are how governance and transformation change: a principle, a rule, a pattern, a practice or a technology's ring is established, amended or retired by a decision, every waiver is granted by one, and a target plateau or a gap may be established by one — a target architecture is the sum of the decisions that shape it. Principles and rules that predate the decision log simply have no establishing decision.
 
@@ -509,6 +525,9 @@ An approved, time-boxed exception: named elements are allowed to violate one rul
 - **justification**: why the violation is accepted.
 - **expiry**: the date after which the violation counts again. Mandatory — a waiver without an expiry is a rule change, and belongs in a decision.
 - **remediation**: how the violation will be removed.
+- **compensating controls**: optionally, what reduces the rule's risk while the violation stands: a manual review, an extra alert, a timeout with a fallback. A waiver of a `must` rule should state them. The rule exists because of a risk, and the waiver leaves that risk open.
+
+A waiver is in force only while the decision that grants it is `accepted`. When that decision is superseded, its waivers lapse with it, unless the superseding decision grants them again; a waiver granted by a decision that is still `proposed`, or was `rejected`, was never in force.
 
 Relations:
 - 1..1 "exempts from" relation with a rule
@@ -594,6 +613,8 @@ Relations:
 
 The difference between two plateaus: the elements to add, to change and to retire. Much of a gap can be computed by comparing the two plateaus; it is declared when it needs a name, a description and someone to close it.
 
+A `retired` element names its **successor** when it has one: the element of the target plateau that takes over what it did, such as the system that now realizes its bounded contexts or the schema that now holds its data. The successor is stated on the gap, not on the element, so that an element carries no time of its own: between two other plateaus, the same system may be kept. A retired element with no successor is switched off, not replaced.
+
 A declared gap may carry an **impact** and an **effort**, each scored from 1 to 5: how much closing it matters to the goals it serves, and how much work it takes. They are inputs to the decision that launches or orders initiatives, not a plan.
 
 A level-0 hotspot is neither a gap nor a decision. It records where operating a system is fragile today, while a gap is a difference between two states and a decision is a choice. A gap that removes a hotspot, or a decision taken because of one, may cite it in its description.
@@ -601,7 +622,7 @@ A level-0 hotspot is neither a gap nor a decision. It records where operating a 
 Relations:
 - 1..1 "from" relation with a plateau
 - 1..1 "to" relation with a plateau
-- 0..n "concerns" relation with elements, each marked `added`, `changed` or `retired`
+- 0..n "concerns" relation with elements, each marked `added`, `changed` or `retired`; a `retired` one with a 0..1 "succeeded by" relation with an element of the target plateau
 - 0..n "closed by" relation with initiatives
 - 0..1 "established by" relation with a decision
 
@@ -632,11 +653,11 @@ Relations:
 
 ## Checks this metamodel enables
 
-Each of these is a query over the enterprise model and the Specy models it references. They are candidate built-in rules, except the two marked as a report or a derivation, which compute a view instead of passing or failing.
+Each of these is a query over the enterprise model and the Specy models it references. They are candidate built-in rules, except the three marked as a report or a derivation, which compute a view instead of passing or failing.
 
 | Check | Packages |
 |---|---|
-| Every goal not refined into sub-goals is measured by at least one metric with a target value | Strategy |
+| Every goal not refined into sub-goals is measured by at least one metric with a baseline and a target value | Strategy |
 | Every leaf `business` capability is realized by at least one subdomain; every leaf `technical` capability by at least one system in the target plateau | Strategy, Domain, System |
 | Every system realizes a bounded context or a technical capability | System, Domain, Strategy |
 | Every `core` and `supporting` subdomain is modeled by at least one bounded context in the target plateau | Domain, Transformation |
@@ -646,24 +667,30 @@ Each of these is a query over the enterprise model and the Specy models it refer
 | Team interaction modes agree with context-map patterns | Organization, Domain |
 | Every schema has a system of record: an aggregate, or lineage leading to one | Data, Domain |
 | A schema mastered by an aggregate belongs to the system that realizes the aggregate's context and masters the aggregate; no other system masters it at level 0 | Data, Domain, System |
-| Classification propagates along lineage | Data |
+| Classification propagates along lineage: the sensitivity level as a maximum, the personal marker as soon as one source has it | Data |
 | A lineage between schemas of two different systems is explained by a flow between those systems | Data, System |
 | Every `personal` schema is stored only in resources of permitted regions | Data, Deployment |
 | *Report:* the blast radius of a system, as level 0 computes it, read through ownership — the teams whose systems go down with it — and extended along `degraded` dependencies to the systems that lose service, with the unstated dependencies on the way | System, Organization |
 | *Derived:* the platforms — the systems owned by a `platform` team whose `enterprise`-visible APIs are consumed by two or more other systems | System, Organization |
-| Every rule refines a principle; every `must` rule has a fitness function | Governance |
+| Every rule refines a principle; every `must` rule has a fitness function, and no element of the baseline stays `not-assessed` against it | Governance |
 | Every `must` rule is enabled by at least one `proven` pattern or `adopt` practice | Governance |
-| No violation stands beyond its rule's remediation window without a waiver | Governance |
+| No violation stands beyond its rule's remediation window, counted from the date it was first found, without a waiver | Governance |
 | Every container's technology is `adopt`, or `trial` and trialled by an initiative, or its use is waived | System, Governance, Transformation |
 | Every technology and every practice states its success criteria | Governance |
 | Every practice, and every `adopt` technology, has exactly one owner | Organization, Governance |
 | Every `hold` technology or practice names its successor, or an initiative retires its uses | Governance, Transformation |
-| Every waiver has a rule, an element, a decision and an expiry in the future | Governance |
+| Every principle, rule, pattern, practice and technology was reviewed within the period the enterprise sets | Governance |
+| Every waiver in force has a rule, an element, an `accepted` decision that grants it and an expiry in the future | Governance |
+| The initiative that remediates a waiver has a milestone dated on or before the waiver's expiry | Governance, Transformation |
+| *Report:* the debt register — the waivers in force, the gaps established by decisions, the uses of `hold` technologies and practices, the applications of `deprecated` patterns — each with its owner and its expiry or initiative | Governance, Transformation |
 | A decision is decided by the owner of the elements it affects, or by a common ancestor of their owners; otherwise it escalates, and its declared scope is not narrower than the derived one | Governance, Organization |
 | A `one-way` decision lists at least two alternatives and at least one consulted team | Governance |
+| A decision that establishes a gap or a target plateau lists the status quo among its alternatives | Governance, Transformation |
+| No decision stays `proposed` beyond the period the enterprise sets | Governance |
 | Every gap between baseline and target is closed by an initiative | Transformation |
 | Every initiative serves a goal | Transformation, Strategy |
 | Every element of the baseline that is absent from the target has an initiative retiring it | Transformation |
+| A system retired by a gap whose bounded contexts or technical capabilities are still in the target plateau names a successor that realizes them | Transformation, System, Domain, Strategy |
 | Every element of the baseline was verified within the period the enterprise sets | Transformation |
 | An extracted element that contradicts a declared one is a finding | Transformation |
 
@@ -679,7 +706,7 @@ Each of these is a query over the enterprise model and the Specy models it refer
 | System | bounded context | `.arch` level-0 `system`, with `realizes context`, `masters` and `handles` | exists — the portfolio is the set of level-0 systems |
 | Container | bounded context | `.arch` `container`, in a detailed system | exists |
 | API | bounded context | `.arch` `interface` and `channel`; consumers from level-0 `dependency` and `flow` | exists — a view over those that cross a system boundary; visibility is new; criticality is on the `dependency` |
-| Schema | bounded context | `.dataop` `struct`; `.arch` `struct` and message type | exists — classification and retention are new |
+| Schema | bounded context | `.dataop` `struct`; `.arch` `struct` and message type | exists — classification (a sensitivity level and a personal marker) and retention are new |
 | Lineage | bounded context | `.dataop` `derives from` clause of a struct | exists — a level-0 flow `carries X as Y` is its concept-level precedent |
 | Environment, Node, Resource | bounded context | `.arch` deployment view: `environment`, `node`, `resource` | exists — including a resource's technology and tenancy |
 | Principle, Rule, Fitness Function, Pattern, Decision, Waiver, Technology, Practice | enterprise | this metamodel | new |
@@ -704,11 +731,11 @@ Links to the other Specy metamodels, for the concepts this metamodel describes i
 
 | ArchiMate | This metamodel | Notes |
 |---|---|---|
-| Goal, Outcome | Goal | one concept; its metrics and target values make it an outcome |
+| Goal, Outcome | Goal | one concept; its metrics, with their baseline and target values, make it an outcome |
 | Capability | Capability | ArchiMate's capability is business-level; a `technical` capability is closer to an application or technology service |
 | Value Stream | Value Stream | stages are capabilities only; no value items, no actors |
 | Principle | Principle | |
-| Requirement, Constraint | Rule | always checkable; has a severity, a risk and a remediation window |
+| Requirement, Constraint | Rule | always checkable; has a severity, a risk, a remediation window and, when there is one, the regulation or standard it complies with |
 | Business actor, Business role | Team, Ownership | role is a property of the ownership link |
 | Application component | System, Container | the two C4 levels |
 | Application interface | API | |
@@ -738,7 +765,7 @@ enterprise Lendwell :: "Consumer and business lending" {
     unit "%"  source "DecisionEngine decision log"  frequency monthly  kind lagging
   }
   goal "Decide consumer loans in minutes" {
-    measure DecisionLeadTime target "80%"       // the key result
+    measure DecisionLeadTime baseline "41%" on 2026-06-30 target "80%"   // the key result
     horizon 2027-12-31
     requires "Underwrite a loan"
   }
@@ -767,6 +794,7 @@ enterprise Lendwell :: "Consumer and business lending" {
     owner of DecisionEngine          // a level-0 system of lendwell.arch
     steward of CreditDecision        // a schema
     owner of DecisionLeadTime        // a metric
+    owner of "Decide consumer loans in minutes"   // a goal
     follows PRAC-003                 // a practice
   }
   team CorePlatform platform {
@@ -816,7 +844,8 @@ enterprise Lendwell :: "Consumer and business lending" {
   WVR-004 exempts-from RULE-007 {
     applies-to DecisionEngine.ScoreLookup -> LegacyScoring
     expires 2027-06-30
-    remediated-by INIT-012
+    remediated-by INIT-012           // its last milestone falls on the expiry, not after it
+    compensating "ScoreLookup times out after 2 s and sends the application to manual review"
   }
   // a second rule, met by a practice rather than a pattern
   PRIN-004 "A failed change reaches few users" {
@@ -844,7 +873,7 @@ enterprise Lendwell :: "Consumer and business lending" {
   }
   gap "Scoring consolidation" :: "Also removes the ManualRescoring hotspot of LegacyScoring"
       from Today to Mid2027 impact 4 effort 3 {
-    retired LegacyScoring
+    retired LegacyScoring succeeded-by DecisionEngine
     changed LoanDecisioning
   }
   INIT-012 "Retire legacy scoring" {
@@ -873,5 +902,5 @@ Resolved:
 Open:
 
 7. **Element references.** A syntax for pointing into another Specy file (`DecisionEngine.ScoreLookup -> LegacyScoring` above) has to be defined once and shared by rules, waivers, ownerships, gaps, plateaus and pattern applications. Level 0's concept references (`Finance.Invoice`) and its cross-system endpoints (`System.Container[.Interface]`) are a starting point.
-8. **Where a pattern's application is stated.** A `proven` pattern needs at least one element that applies it. Stated here (`applied-by`), it is one more list to keep current from outside the models. Stated on the element, in the `.arch` or `.dataop` file, it would be the first structured reference from a bounded-context model up to this layer — the kind of reference subdomains were placed to avoid.
+8. **Where a pattern's application is stated.** A `proven` pattern needs at least one element that applies it. Stated here (`applied-by`), it is one more list to keep current from outside the models. Stated on the element, in the `.arch` or `.dataop` file, it would be the first structured reference from a bounded-context model up to this layer — the kind of reference subdomains were placed to avoid. A third way keeps the claim beside the element but outside the grammar, as a comment-level tag like `// source:` that names the pattern. `applied-by` is then derived from the tags, and the pattern's fitness function checks each claim against the element instead of taking it on trust.
 9. **Declared attributes on concepts this layer does not host.** The convention requires an attribute a rule reads to be declared on its concept. For concepts authored in `.domain`, `.arch` or `.dataop`, does that mean adding the attribute to their metamodel, as `tenancy` was added to the resource, or may this layer declare attributes on concepts it only references?
