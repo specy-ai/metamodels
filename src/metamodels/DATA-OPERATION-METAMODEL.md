@@ -18,6 +18,7 @@
   - [Global Binding](#global-binding)
   - [Operation](#operation)
     - [Attachment](#attachment)
+    - [Entry point](#entry-point)
     - [Error signature](#error-signature)
     - [Describing processing](#describing-processing)
       - [Level 0 — Description](#level-0--description)
@@ -37,7 +38,7 @@
 
 This file defines a foundational representation for describing data structures, operation signatures, global variable bindings, and the contracts and call flows that connect them. It is a **description language**, not a programming language: operations have no bodies — no statements, no branching on the happy path, no loops, no computed expressions. A Data & Operation model describes *what data exists*, *what operations exist over that data*, *what each operation needs* — other operations, global state — and *what each operation guarantees*. How an operation computes its result is deliberately out of scope; a flow, when present, says which declared operations it calls and in what order, never how the values in between are computed.
 
-Conditions appear in exactly three places, all written in the same small predicate language: a struct's named [states](#state) (predicates over an instance), an operation's [contract](#level-1--contract) (predicates over its arguments, its result and the globals it touches), and the guards on a flow's failure exits. None of them is a computation — each is a boolean statement about data.
+Conditions appear in exactly three places, all written in the same small predicate language: the named [states](#state) of a struct or of a module (predicates over one or several struct instances), an operation's [contract](#level-1--contract) (predicates over its arguments, its result and the globals it touches), and the guards on a flow's failure exits. None of them is a computation — each is a boolean statement about data.
 
 The Data & Operation model is the "how substrate" beneath the domain model (see DOMAIN-METAMODEL.md). Where the domain model captures business intent — entities, aggregates, commands, events — the Data & Operation model captures the structural skeleton of an implementation: concrete data shapes and the dependency graph of the operations that realize domain behavior. The two models are linked through optional, traceable `implements` relations (see [Traceability to the Domain model](#traceability-to-the-domain-model)).
 
@@ -47,7 +48,7 @@ The model serves two directions. **Designed forward**, by a person or an agent, 
 
 Every concept in this metamodel carries a name, a description, and a metadata map (a set of arbitrary key/value pairs). These attributes are implicit and not repeated in each definition below.
 
-**Naming**: struct names use `PascalCase` (`Money`, `PriceEntry`). Operation names, global binding names, and field names use `camelCase` (`reserveStock`, `exchangeRates`, `unitPrice`). Error signature names use `PascalCase` (`InsufficientStock`), mirroring the domain model's error event naming. State labels are free-text string literals in business language (`"a pending task"`).
+**Naming**: struct names use `PascalCase` (`Money`, `PriceEntry`). Operation names, global binding names, field names, and the names a state gives its instances use `camelCase` (`reserveStock`, `exchangeRates`, `unitPrice`, `entry`). Error signature names use `PascalCase` (`InsufficientStock`), mirroring the domain model's error event naming. State labels are free-text string literals in business language (`"a pending task"`).
 
 **Identity**: an element is identified by the structured key *(module, symbol, disambiguator?)*. The symbol is the dotted path below the module (`Money`, `PriceEntry.effectivePrice`, `vatRate`). The disambiguator exists only for overloaded operations and is the parameter type list, written in parentheses (`addLine(OrderLine)` vs `addLine(string, number)`). A rendered qualified name — `pricing.PriceEntry.effectivePrice` — is a display and reference form of that key; two elements are the same exactly when their keys are equal component by component.
 
@@ -68,7 +69,7 @@ A model declares its conformance level in its header: `model pricing-engine stri
 | Lineage graph | shall be acyclic; every edge declared | cycles are findings; `derived` and `candidate` edges allowed |
 | Operation dependency graph | shall be acyclic | cycles are findings |
 | Effect declarations | closed-world, complete | complete as far as static analysis could see; blind spots are findings |
-| Uncertain dependency or lineage source (`?`) | not allowed | allowed |
+| Uncertain dependency, lineage source or entry (`?`) | not allowed | allowed |
 | `opaque` type | not allowed | allowed |
 | External declarations | allowed | allowed |
 | Flow guards on the happy path | never | never — a body's branching that the flow cannot express is a finding, not a guard |
@@ -91,13 +92,14 @@ Relations:
 
 ## Module
 
-A module is the unit of decomposition, mirroring the domain model's module concept. A module groups structs, global bindings, and operations that belong together. References that cross a module boundary shall be qualified with the module name (`pricing.Money`).
+A module is the unit of decomposition, mirroring the domain model's module concept. A module groups structs, global bindings, and operations that belong together, and the [states](#state) that hold between instances of its structs. References that cross a module boundary shall be qualified with the module name (`pricing.Money`).
 
-A module's dependencies are **derived**, never declared: module A depends on module B when any struct, global binding, or operation of A references an element of B. Under `strict` the derived module dependency graph shall be acyclic — this follows from, and is checked alongside, the acyclicity of the struct reference graph and the operation dependency graph. Under `observed` a module cycle is a finding.
+A module's dependencies are **derived**, never declared: module A depends on module B when any struct, state, global binding, or operation of A references an element of B. Under `strict` the derived module dependency graph shall be acyclic — this follows from, and is checked alongside, the acyclicity of the struct reference graph and the operation dependency graph. Under `observed` a module cycle is a finding.
 
 Relations:
 - 1..1 "belongs to" relation with a model
 - 0..n "declares" relation with structs
+- 0..n "declares" relation with states (those written at module level)
 - 0..n "declares" relation with global bindings
 - 0..n "declares" relation with operations
 - 0..n "declares" relation with external declarations
@@ -106,7 +108,7 @@ Relations:
 
 ## Composition: declarations as trait bundles
 
-The surface syntax has a handful of keywords — `module`, `struct`, `global`, `operation`, `external` — and the writer never sees anything else. Behind each keyword, however, a declaration is not a node in a class hierarchy but a **sum of traits**: a small closed set of micro-capabilities, each contributing its attributes. The keyword picks the base bundle; the position of the declaration and the shape of its type can add traits to it. This is what lets one construct be several things at once without a hierarchy having to place it — a global whose type is a function is a value holder *and* invocable; an operation written inside a struct is invocable *and* attached to that struct.
+The surface syntax has a handful of keywords — `module`, `struct`, `global`, `operation`, `external` — and the writer never sees anything else. Behind each keyword, however, a declaration is not a node in a class hierarchy but a **sum of traits**: a small closed set of micro-capabilities, each contributing its attributes. The keyword picks the base bundle; the position of the declaration, the shape of its type and the `entry` modifier can add traits to it. This is what lets one construct be several things at once without a hierarchy having to place it — a global whose type is a function is a value holder *and* invocable; an operation written inside a struct is invocable *and* attached to that struct.
 
 | Trait | Attributes contributed | Meaning |
 |---|---|---|
@@ -120,19 +122,21 @@ The surface syntax has a handful of keywords — `module`, `struct`, `global`, `
 | `Typed` | `type` | has a declared type |
 | `WithValue` | `initialValue` | has a declaration-site value |
 | `Invocable` | `parameters`, `returnType`, `errors` | can be called |
-| `WithStates` | `states` | has named derived conditions |
+| `WithStates` | `states` | holds named derived conditions, over its own instance or over named instances |
 | `WithContract` | `requires`, `ensures` | has a contract |
 | `WithFlow` | `flow` | has an ordered call flow |
+| `Entry` | *(marker)* | has a caller outside the model |
 
 | Declaration | Traits |
 |---|---|
-| `module` | Named, Module, WithChildren |
+| `module` | Named, Module, WithChildren, WithStates |
 | `struct` | Named, Type, WithChildren, WithStates |
 | schema field | Named, Structural, Typed, ChildOf |
 | `global` | Named, Structural, Typed, WithValue, ChildOf |
 | `global` whose type is a function type | the above **plus Invocable** |
 | `operation` at module level | Named, Invocable, WithContract, WithFlow, ChildOf |
 | `operation` nested in a struct, or with `on` | the above **plus AttachedTo** |
+| `entry operation`, at module level or attached | its bundle **plus Entry** |
 | `external module` | Named, Module, with `external = true` |
 | `external struct` | Named, Type, with `external = true` |
 
@@ -145,20 +149,20 @@ Every relation between declarations is one of seven edge kinds. The clauses of t
 | Edge kind | From → To | Emitted by |
 |---|---|---|
 | `contains` | WithChildren → ChildOf | lexical nesting |
-| `references` | Typed → Type | a field, parameter, return, global or function type naming a struct |
+| `references` | Typed → Type | a field, parameter, return, global or function type naming a struct; a state's named instance |
 | `invokes` | Invocable → Invocable | `depends on`; a flow's call steps |
 | `accesses` (read, write, or both) | Invocable → Structural | `reads`, `writes`; a flow's write steps |
 | `throws` | Invocable → error signature | `errors`; a flow's raise steps |
 | `implements` | any → domain element | `implements`, `represents`, `corresponds to`, or the naming presumption |
 | `derives from` | Type → Type (a struct of the model → a struct or an external struct) | `derives from`, one edge per source (see [Lineage](#lineage)) |
 
-An edge may carry a **provenance**: `declared` (written in the model), `derived` (computed from other declared facts, such as a module dependency, or a lineage implied by a level-0 flow of the architecture model), or `candidate` (an uncertain dependency or lineage source marked `?`, see [Dependency graph](#dependency-graph) and [Lineage](#lineage)). Under `strict` every stored edge is `declared`.
+An edge may carry a **provenance**: `declared` (written in the model), `derived` (computed from other declared facts, such as a module dependency, or a lineage implied by a level-0 flow of the architecture model), or `candidate` (an uncertain dependency or lineage source marked `?`, see [Dependency graph](#dependency-graph) and [Lineage](#lineage)). Under `strict` every stored edge is `declared`. The `Entry` trait carries a provenance the same way: `declared`, or `candidate` when it is written `entry?` (see [Entry point](#entry-point)).
 
 Edges are stored in the outgoing direction only. Inverse views — the callers of an operation, the readers of a global, the operations attached to a struct, the structs derived from a struct — are derived and never written.
 
 ## Data
 
-Data in a Data & Operation model is JSON-like: the same scalar values as JSON, composed with vectors and maps. There are exactly seven type constructors and no others — no unions, no inheritance, no generics beyond the vector element type.
+Data in a Data & Operation model is JSON-like: the same scalar values as JSON, composed with arrays and maps. There are exactly seven type constructors and no others — no unions, no inheritance, no generics beyond the array element type.
 
 ### Type
 
@@ -167,7 +171,7 @@ A type is one of the following constructors:
 | Constructor | Form | Meaning |
 |---|---|---|
 | Scalar | `string`, `number`, `boolean` | The JSON scalar values. `number` covers integers and decimals alike, as in JSON. |
-| Vector | `vector<T>` | An ordered sequence whose elements all conform to the single element type `T`. Vectors are homogeneous — a vector shall not mix element types. |
+| Array | `array<T>` | An ordered sequence, as a JSON array, whose elements all conform to the single element type `T`. Arrays are homogeneous — an array shall not mix element types. |
 | Map | `{ field: T, … }` | A record of named fields, each with its own type. **Every field is required** — there are no optional fields. |
 | Struct reference | `StructName` | A reference to a defined [struct](#struct) or [external struct](#external-declaration), possibly qualified (`pricing.Money`). |
 | Function | `(T, U) -> R`, `(T) -> void` | A value that can be called: the parameter types in order and the return type, or `void` for a function that exists for its effects. This is what lets a [global binding](#global-binding) hold an operation. |
@@ -175,7 +179,7 @@ A type is one of the following constructors:
 | Nullable marker | `T?` | Admits `null` in addition to the values of `T`. `null` is not a standalone type — it exists only through this marker. Applicable to any type. |
 
 Constraints:
-- A type shall not be a union: a field, argument, return, or vector element has exactly one type.
+- A type shall not be a union: a field, argument, return, or array element has exactly one type.
 - Absence of a value shall be expressed with the nullable marker, never by omitting a field: a map value always carries all declared fields, some of which may hold `null` when their type is nullable.
 - `opaque` shall not appear in a `strict` model. Tightening an `observed` model into a `strict` one means replacing every opaque type with a struct that describes the shape actually used.
 
@@ -187,12 +191,12 @@ A struct is a **named data structure**: the model's unit of vocabulary. Argument
 
 - a mandatory **`schema` block** — the fields, each a name and a [type](#type). This is the shape (a map type), the same field-list machinery as an inline map, given a name.
 - an optional **`derives from` clause** — the structs its data is derived from: its [lineage](#lineage).
-- an optional **`state` block** — zero or more named [states](#state), each a boolean predicate over an instance.
+- an optional **`state` block** — zero or more named [states](#state), each a boolean predicate over an instance, alone or together with named instances of other structs.
 - zero or more **nested operations** — [operations](#operation) written inside the struct, which are thereby [attached](#attachment) to it. Within a nested operation `_` denotes the receiver instance, exactly as it does in a state predicate.
 
 Constraints:
 - Under `strict`, a struct's `schema` block shall only reference **previously defined** structs. There are no forward references and no recursion — a struct shall not reference itself directly or transitively. The struct reference graph is therefore a DAG, and every value described by the model is finite by construction. Under `observed` a cycle in the struct reference graph is a finding.
-- The previous-definition rule applies to the `schema` block only. A nested operation's signature may reference any struct of the model.
+- The previous-definition rule applies to the `schema` block only. A nested operation's signature and a state's named instances may reference any struct of the model.
 - A struct name shall be unique within its module.
 
 **Example.**
@@ -225,7 +229,7 @@ struct Task {
 struct PriceList {
   schema {
     name:    string
-    entries: vector<PriceEntry>
+    entries: array<PriceEntry>
   }
 }
 ```
@@ -241,13 +245,48 @@ Relations:
 
 #### State
 
-A state is a **named, derived condition** of a struct instance: a business-language label bound to a boolean predicate evaluated against the instance's own data. Within a predicate, `_` denotes the instance and `_.field` (a dot-path) reaches its fields. The predicate language is small and total — comparisons (`=`, `!=`, `>`, `<`, `>=`, `<=`) between a path and a literal or between two paths, `is null` / `is not null`, membership (`in { … }`), and the boolean connectives `and` / `or` / `not`. It has no function calls, no arithmetic, and — in a state — no reference to anything outside the instance. The same predicate language, with more roots in scope, is what an operation's [contract](#level-1--contract) uses.
+A state is a **named, derived condition** of one or several struct instances: a business-language label bound to a boolean predicate evaluated against the instances' own data. It is written in a `state` block, in one of two places:
 
-States are **derived, not stored**. A struct has no mutable "current state" field, no transitions, and no start state — a state simply *holds* or *does not hold* for a given instance, computed from its data. Two states may hold at once; they need not partition the instance space. This is the deliberate difference from the domain model's Entity state machine (see DOMAIN-METAMODEL.md, State machine), which models stored, mutually exclusive lifecycle states connected by guarded transitions. Here, states are a read-only vocabulary for talking about data.
+- **in a struct** — the state is about an instance of that struct, which `_` denotes; `_.field` (a dot-path) reaches its fields. It may name further instances, of any struct, in parentheses after its label.
+- **at module level** — the state is about several instances and none of them is the subject: every instance is named in parentheses after the label, each with its struct, and `_` is not in scope.
+
+A named instance is a root of the predicate, as `_` is (`product.productId`). A state that names several instances holds, or does not hold, for a given combination of them. What relates one instance to another is said in the predicate itself, by comparing two paths (`entry.productId = product.productId`). There is no quantifier: a state names each instance it is about, so "an order all of whose lines are shipped" is not a state.
+
+The predicate language is small and total — comparisons (`=`, `!=`, `>`, `<`, `>=`, `<=`) between a path and a literal or between two paths, `is null` / `is not null`, membership (`in { … }`), and the boolean connectives `and` / `or` / `not`. It has no function calls, no arithmetic, and — in a state — no reference to anything outside its instances: no global, no argument. The same predicate language, with more roots in scope, is what an operation's [contract](#level-1--contract) uses.
+
+States are **derived, not stored**. A struct has no mutable "current state" field, no transitions, and no start state — a state simply *holds* or *does not hold* for given instances, computed from their data. Two states may hold at once; they need not partition the instance space. This is the deliberate difference from the domain model's Entity state machine (see DOMAIN-METAMODEL.md, State machine), which models stored, mutually exclusive lifecycle states connected by guarded transitions. Here, states are a read-only vocabulary for talking about data.
+
+**Example.**
+
+```
+struct PriceEntry {
+  schema {
+    productId:    string
+    unitPrice:    Money
+    discountRate: number?
+  }
+
+  state {
+    "discounted" : _.discountRate is not null
+    "the entry of a product" (product: Product) : _.productId = product.productId
+  }
+}
+
+state {
+  "a product on discount" (product: Product, entry: PriceEntry) :
+    entry.productId = product.productId and entry.discountRate is not null
+}
+```
+
+Constraints:
+- A named instance shall be typed by a struct of the model, qualified when it crosses a module boundary. The previous-definition rule of the `schema` block does not apply to it; a struct of another module is a reference and makes the module depend on that module (see [Module](#module)).
+- A state written at module level shall name at least one instance. `_` shall appear only in a state written in a struct.
+- A state label shall be unique within its struct, or within its module for a state written at module level. An instance name shall be unique within its state.
 
 Relations:
-- 1..1 "belongs to" relation with a struct
-- 1..1 "is defined by" relation with a boolean predicate over the instance (`_`)
+- 1..1 "belongs to" relation with a struct or a module
+- 0..n "names" relation with struct instances (each a name and a struct; 1..n at module level)
+- 1..1 "is defined by" relation with a boolean predicate over its instances (`_` and the named ones)
 
 ### External declaration
 
@@ -303,7 +342,7 @@ A source may name its **carrier** with `via`:
 - a string, for a carrier this model has no element to name: conventionally a level-0 flow of the architecture model, cited by its number (`via "flow 12"`, see SOFTWARE-ARCHITECTURE-METAMODEL.md, Flow), or a medium (`via "nightly CSV export"`);
 - a name, for an interface or a channel of the architecture model (`via OrderEvents`), resolved when that model is analysed alongside.
 
-Lineage is **struct-level**. Which field comes from which field is out of scope, as it is in the architecture model: a field mapping would need paths rooted in a source struct, which the [predicate language](#state) does not have, and as soon as a field is computed rather than copied (a revenue summed over order lines) it would need an expression, which nothing in this metamodel has.
+Lineage is **struct-level**. Which field comes from which field is out of scope, as it is in the architecture model: a field mapping would need a construct that assigns, where the [predicate language](#state) only states conditions, and as soon as a field is computed rather than copied (a revenue summed over order lines) it would need an expression, which nothing in this metamodel has.
 
 **Provenance.** A lineage edge carries the [provenance](#relations-as-edge-kinds) every edge carries:
 
@@ -323,7 +362,7 @@ Lineage is **struct-level**. Which field comes from which field is out of scope,
 
 - **Impact.** The impact set of a struct is every struct that derives from it, directly or transitively, together with every operation that references, reads or writes one of them (the reverse reachability of the [dependency graph](#dependency-graph)). Across models, the walk continues through external structs, matched by key.
 - **Classification propagation.** The Data & Operation model carries no classification; the enterprise model classifies schemas. When it does, unless a decision says otherwise, a derived struct is at least as sensitive as the most sensitive struct it derives from, and `personal` as soon as one of them is (the two parts of the enterprise classification); a derived struct classified differently with no such decision is reported.
-- **Provenance.** Every struct that has identity (it represents an entity, an aggregate or a read-only entity) and every struct a global binding holds (as its type or as its vector element type) is expected to have a system of record: it represents an entity or an aggregate of the context the model implements, other than a read-only entity, or it derives, directly or transitively, from a struct that does. An external source ends the walk inside the model: it is presumed mastered where it is described, and the walk continues there when that model is analysed alongside. A struct with neither a master nor a lineage is reported: nothing says where its truth lives.
+- **Provenance.** Every struct that has identity (it represents an entity, an aggregate or a read-only entity) and every struct a global binding holds (as its type or as its array element type) is expected to have a system of record: it represents an entity or an aggregate of the context the model implements, other than a read-only entity, or it derives, directly or transitively, from a struct that does. An external source ends the walk inside the model: it is presumed mastered where it is described, and the walk continues there when that model is analysed alongside. A struct with neither a master nor a lineage is reported: nothing says where its truth lives.
 
 **Traceability.** Two other metamodels state the same fact at a coarser grain:
 
@@ -384,6 +423,7 @@ An operation with no return type exists for its effects; such an operation shall
 Relations:
 - 1..1 "belongs to" relation with a module
 - 0..1 "attached to" relation with a struct (see [Attachment](#attachment))
+- 0..1 "marked as" relation with an entry point (see [Entry point](#entry-point))
 - 0..n "has" relation with arguments (each argument: a name and a type)
 - 0..1 "returns" relation with a type
 - 0..n "declares" relation with error signatures
@@ -433,6 +473,32 @@ An attached operation may declare receiver fields in `reads` and `writes` as `_.
 Relations:
 - 0..1 "attached to" relation with a struct
 - 1..1 "lexically contained in" relation with a module or a struct
+
+### Entry point
+
+An operation may be marked as an **entry point** by writing `entry` before its keyword:
+
+```
+entry operation quotePrice(productId: string, quantity: number): Money
+  errors { UnknownProduct }
+  depends on { findPriceEntry, applyVat }
+  reads { vatRate }
+```
+
+The mark states one fact: the operation has a **caller outside the model** — a request handler, a message consumer, a scheduled job, a command line, a function a library exports. It says that the outside calls it, not how: the route, the topic or the schedule belongs to the interfaces and channels of the architecture model (see SOFTWARE-ARCHITECTURE-METAMODEL.md). A module-level operation and an attached one may both be entries.
+
+`entry` is **declared, never derived**. "No operation of the model calls it" is a position in the [dependency graph](#dependency-graph), computable at any time, and it is not what the mark means. An operation that nothing calls and that is not an entry is dead; and an entry may also be a dependency of other operations — the same operation exposed to the outside and called from inside.
+
+**Reachability.** Entries are where a walk of the dependency graph starts. The reachable set of an entry is everything it depends on, directly or transitively: what the outside can set in motion through it. Its effective reads, writes and errors are what that caller can cause and has to handle. An operation that no entry reaches, and that is not an entry itself, is reported as **dead**. This is an audit, not a validation rule, and it needs somewhere to start: on a model that marks no entry, it is not run.
+
+**Uncertain entries.** A code graph does not carry the fact. It is read from what wires the code to the outside: an annotation, a route registration, a `main`. Under `observed`, an entry established on the declaration itself by a rule of the framework is written `entry`, with its evidence comment. One that a reader of the code inferred is written `entry?` and carries the `candidate` provenance, as an uncertain dependency does. The audit then runs on the firm entries, and again with the candidates, so that an operation kept alive only by a candidate shows as one. `entry?` shall not appear in a `strict` model.
+
+**Domain link.** The mark is independent of `implements`. An entry need not implement a domain operation (a health check), and an operation that implements one need not be an entry (the handler that calls it is).
+
+Relations:
+- 1..1 "marks" relation with an operation (module-level or attached)
+- 1..1 "has" relation with a provenance: `declared` or `candidate`
+- 0..n "reaches" relation with operations (derived: the transitive closure of `depends on`)
 
 ### Error signature
 
@@ -584,6 +650,7 @@ Under `strict` the graph shall be **acyclic**: no operation depends on itself, d
 - **Effective errors** of an operation = its declared errors, which shall include every error its dependencies can surface that it does not itself handle. The model does not express handling; the declared set is the caller's contract.
 - **Impact of changing a struct or global** = the reverse reachability set in the graph.
 - **Build/evaluation order** = any topological order of the graph.
+- **Reachable set of an [entry](#entry-point)** = everything it depends on, directly or transitively. An operation in no entry's reachable set, and not an entry itself, is dead.
 
 Under `observed` a cycle is a **finding**, reported with the operations on it, and the analyses above are computed on the condensation of the graph (strongly connected components collapsed) so that they remain well-defined.
 
@@ -659,8 +726,13 @@ model pricing-engine implements pricing {
     struct PriceList {
       schema {
         name:    string
-        entries: vector<PriceEntry>
+        entries: array<PriceEntry>
       }
+    }
+
+    state {
+      "a product on discount" (product: Product, entry: PriceEntry) :
+        entry.productId = product.productId and entry.discountRate is not null
     }
 
     global standardPriceList: PriceList = {
@@ -696,7 +768,7 @@ model pricing-engine implements pricing {
     operation withDiscount(list: PriceList, entry: PriceEntry, rate: number): PriceList
       ensures { result.name = list.name }
 
-    operation quotePrice(productId: string, quantity: number): Money
+    entry operation quotePrice(productId: string, quantity: number): Money
       errors { UnknownProduct }
       depends on { findPriceEntry, PriceEntry.effectivePrice, scale, applyVat }
       reads { vatRate }
@@ -709,7 +781,7 @@ model pricing-engine implements pricing {
         return net
       }
 
-    operation registerDiscount(productId: string, rate: number)
+    entry operation registerDiscount(productId: string, rate: number)
       errors {
         UnknownProduct
         InvalidRate(min: number, max: number)
@@ -729,7 +801,7 @@ model pricing-engine implements pricing {
 }
 ```
 
-Reading the graph: `quotePrice` never declares `standardPriceList` or `rounding`, yet its effective reads include both — derived through `findPriceEntry` and `applyVat`. `applyVat` reads `rounding` and depends on `roundHalfUp`: the read is the call through the function-valued global, the dependency is the operation the global initially holds, and the two agree. `UnknownProduct` raised by `quotePrice` is its own declared error even though the underlying failure originates in `findPriceEntry`: every operation declares the full set of errors it can surface. `registerDiscount` is the only operation that can change any state, and the model says so explicitly — its flow, its `writes` and its postcondition all say the same thing from three angles. `Product` is the pricing engine's copy of the catalog's product: its lineage names the source by its key, `catalog.Product`, declared external because this model does not describe it, and cites the level-0 flow that carries it. If the pricing domain declares `Product` as a read-only entity sourced from the catalog context, the struct represents it by naming, the provenance check is satisfied through the lineage, and the catalog model, analysed alongside, says which aggregate masters the product.
+Reading the graph: `quotePrice` never declares `standardPriceList` or `rounding`, yet its effective reads include both — derived through `findPriceEntry` and `applyVat`. `applyVat` reads `rounding` and depends on `roundHalfUp`: the read is the call through the function-valued global, the dependency is the operation the global initially holds, and the two agree. `UnknownProduct` raised by `quotePrice` is its own declared error even though the underlying failure originates in `findPriceEntry`: every operation declares the full set of errors it can surface. `quotePrice` and `registerDiscount` are the model's two entries: every other operation is reached from one of them, so none is dead, and `findPriceEntry` is set in motion by both. `registerDiscount` is the only operation that can change any state, and the model says so explicitly — its flow, its `writes` and its postcondition all say the same thing from three angles. `"a product on discount"` is a state of the module, not of a struct: it holds for a product and a price entry together, and the comparison of their `productId` is what says they go together. `Product` is the pricing engine's copy of the catalog's product: its lineage names the source by its key, `catalog.Product`, declared external because this model does not describe it, and cites the level-0 flow that carries it. If the pricing domain declares `Product` as a read-only entity sourced from the catalog context, the struct represents it by naming, the provenance check is satisfied through the lineage, and the catalog model, analysed alongside, says which aggregate masters the product.
 
 ## Worked example: an extracted model (observed)
 
@@ -769,7 +841,7 @@ model order-service observed implements ordering {
       // source: src/main/java/com/acme/order/Order.java:14-88
       schema {
         id:    string
-        lines: vector<OrderLine>
+        lines: array<OrderLine>
         meta:  opaque "java.util.Map<String, Object>"
       }
 
@@ -799,10 +871,10 @@ model order-service observed implements ordering {
       // FINDING: candidate lineage, inferred from `bill`: it receives an Order and writes `invoices`, which holds Invoices
     }
 
-    global invoices: vector<Invoice> = []
+    global invoices: array<Invoice> = []
       // source: src/main/java/com/acme/order/OrderService.java:22
 
-    operation bill(order: Order): Invoice
+    entry operation bill(order: Order): Invoice
       // source: src/main/java/com/acme/order/OrderService.java:40-77
       errors { PaymentDeclined corresponds to ordering.PaymentRefused }
       depends on { Order.total, render? }
@@ -822,4 +894,4 @@ model order-service observed implements ordering {
 }
 ```
 
-Four of the findings are what an `observed` validation reports on this file: the cycle, the two `candidate` dependencies, the `candidate` lineage of `Invoice`, and the loop in `total` that no straight-line flow can show. Tightening the model into `strict` means resolving each — replacing the interface dispatch with the concrete callee or a function-valued global, breaking the cycle, confirming the lineage (an invoice is made from an order, so the `?` goes) or dropping it, replacing `opaque` with the shape actually used, and lifting the loop into a named operation (`sumSubtotals(lines: vector<OrderLine>): Money`) so the flow can call it. Each of those is a design decision the extraction surfaced rather than made.
+Four of the findings are what an `observed` validation reports on this file: the cycle, the two `candidate` dependencies, the `candidate` lineage of `Invoice`, and the loop in `total` that no straight-line flow can show. Tightening the model into `strict` means resolving each — replacing the interface dispatch with the concrete callee or a function-valued global, breaking the cycle, confirming the lineage (an invoice is made from an order, so the `?` goes) or dropping it, replacing `opaque` with the shape actually used, and lifting the loop into a named operation (`sumSubtotals(lines: array<OrderLine>): Money`) so the flow can call it. Each of those is a design decision the extraction surfaced rather than made. The audit adds one more. `bill` is the only entry, marked on the evidence of its declaration; it is also, if the candidate edge from `render` holds, called from inside, and the two do not conflict. Nothing it reaches calls either `addLine`: both are reported as dead, which here means code to delete or an entry the extraction did not see.

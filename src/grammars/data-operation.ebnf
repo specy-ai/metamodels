@@ -9,8 +9,8 @@
 // This is a DESCRIPTION language, not a programming language: operations have no
 // bodies — no statements, no branching on the happy path, no loops, no computed
 // expressions. Conditions appear in exactly three places, all in ONE small
-// predicate language: a struct's states, an operation's contract, and the guards
-// on a flow's failure exits. A flow is a straight-line list of calls, not an
+// predicate language: the states of a struct or of a module, an operation's
+// contract, and the guards on a flow's failure exits. A flow is a straight-line list of calls, not an
 // algorithm.
 //
 // Two conformance levels share this grammar (metamodel: Conformance levels):
@@ -39,6 +39,7 @@ topLevelElement  = modelDef
                  | declaration ;
 
 declaration      = structDef
+                 | stateBlock      (* states over named instances, none the subject *)
                  | globalDef
                  | operationDef ;
 
@@ -86,11 +87,12 @@ externalDecl     = "external" , ( "struct" | "module" ) , qualifiedName
 //
 // A named data structure: a mandatory `schema` block (its fields), an optional
 // `derives from` clause (its lineage), an optional `state` block (named
-// predicate-states over an instance), and zero or more NESTED operations, which
-// are thereby attached to the struct — inside them `_` is the receiver.
+// predicate-states over an instance, alone or with named instances of other
+// structs), and zero or more NESTED operations, which are thereby attached to
+// the struct — inside them `_` is the receiver.
 // `represents` targets a domain entity, value type or enum. Each member opens
-// with its own keyword (`schema`, `derives`, `state`, `operation`), so the
-// fixed order below is decided by one token.
+// with its own keyword (`schema`, `derives`, `state`, `operation` or its `entry`
+// modifier), so the fixed order below is decided by one token.
 // -----------------------------------------------------------------------------
 
 structDef        = "struct" , typeName , [ representsClause ] , [ description ]
@@ -133,15 +135,26 @@ viaClause        = "via" , ( stringLiteral | qualifiedName ) ;
 // -----------------------------------------------------------------------------
 // State  (metamodel: State)
 //
-// A named, DERIVED condition of a struct instance: a business-language label bound
-// to a boolean predicate. `_` denotes the instance; `_.field` reaches its fields.
+// A named, DERIVED condition of one or several struct instances: a
+// business-language label bound to a boolean predicate. The block is written in
+// one of two places:
+//   in a struct     : `_` denotes an instance of that struct, `_.field` reaches
+//                     its fields; further instances may be named in parentheses
+//   at module level : every instance is named in parentheses, `_` is not in scope
+// A named instance is a root of the predicate (`product.productId`); instances
+// are related by comparing two paths. No quantifier.
 // States are computed, not stored: no transitions, no start state — a state simply
-// holds or does not hold, and two states may hold at once.
+// holds or does not hold for given instances, and two states may hold at once.
 // -----------------------------------------------------------------------------
 
 stateBlock       = "state" , "{" , { comment | stateDecl } , "}" ;
 
-stateDecl        = stringLiteral , ":" , predicate ;
+stateDecl        = stringLiteral
+                 , [ "(" , stateInstance , { "," , stateInstance } , ")" ]
+                 , ":" , predicate ;
+
+// A named instance of a struct: `product: Product`, `order: ordering.Order`.
+stateInstance    = camelCaseId , ":" , structRef ;
 
 // -----------------------------------------------------------------------------
 // Predicate  (metamodel: State, Level 1 — Contract, Level 2 — Flow)
@@ -150,7 +163,7 @@ stateDecl        = stringLiteral , ":" , predicate ;
 // flow guards. No function calls, no arithmetic. What differs between the three
 // uses is only which path ROOTS are in scope — a semantic rule (rule 12), not a
 // syntactic one:
-//   state        : `_`
+//   state        : `_` (in a struct), the instances the state names
 //   requires     : `_` (attached ops), argument names, globals in reads/writes
 //   ensures      : the above, `result`, and `old(_)` / `old(global)`
 //   flow guard   : `_`, argument names, earlier bindings, globals in reads
@@ -173,8 +186,8 @@ atomPredicate    = "(" , predicate , ")"
 compOp           = "=" | "!=" | ">" | "<" | ">=" | "<=" ;
 
 // A dot-path from a root. `_` is the receiver/instance; a bare identifier is an
-// argument, a flow binding or a global; `result` and `old(...)` are legal only in
-// `ensures`.
+// argument, a flow binding, a global or an instance a state names; `result` and
+// `old(...)` are legal only in `ensures`.
 path             = pathRoot , { "." , fieldName } ;
 
 pathRoot         = "_"
@@ -185,7 +198,7 @@ pathRoot         = "_"
 // -----------------------------------------------------------------------------
 // Type  (metamodel: Type)
 //
-// Exactly seven constructors: scalar, vector, map, struct reference, function,
+// Exactly seven constructors: scalar, array, map, struct reference, function,
 // opaque, and the nullable marker. There is no union type — `?` is the ONLY way a
 // value may be absent, and it applies to any type. `opaque` is `observed` only
 // (rule 15).
@@ -194,7 +207,7 @@ pathRoot         = "_"
 type             = baseType , [ "?" ] ;
 
 baseType         = scalarType
-                 | vectorType
+                 | arrayType
                  | mapType
                  | functionType
                  | opaqueType
@@ -204,8 +217,9 @@ scalarType       = "string"
                  | "number"     (* integers and decimals alike, as in JSON *)
                  | "boolean" ;
 
-// Homogeneous: one element type, no tuple form.
-vectorType       = "vector" , "<" , type , ">" ;
+// An ordered sequence, as a JSON array. Homogeneous: one element type, no tuple
+// form.
+arrayType        = "array" , "<" , type , ">" ;
 
 // An inline anonymous record. The named form is a struct's `schema` block.
 mapType          = "{" , { comment | fieldDecl } , "}" ;
@@ -254,9 +268,14 @@ initialValue     = jsonValue
 // `on` attaches the operation to a struct declared elsewhere; an operation nested
 // in a struct is attached to it without `on`. Clause order is fixed to keep the
 // parser and the reader in agreement.
+//
+// `entry` marks an ENTRY POINT (metamodel: Entry point): the operation has a
+// caller outside the model. A trailing `?` marks a CANDIDATE entry: `observed`
+// only (rule 16). `entry` is a keyword in this position alone — elsewhere it is
+// an ordinary name (`entry = findPriceEntry(productId)`).
 // -----------------------------------------------------------------------------
 
-operationDef     = "operation" , camelCaseId , "(" , [ paramList ] , ")"
+operationDef     = [ entryMark ] , "operation" , camelCaseId , "(" , [ paramList ] , ")"
                  , [ ":" , type ]              (* absent = the operation exists for its effects *)
                  , [ onClause ]
                  , [ description ]
@@ -269,6 +288,8 @@ operationDef     = "operation" , camelCaseId , "(" , [ paramList ] , ")"
                  , [ ensuresBlock ]
                  , [ flowBlock ]
                  , [ implementsClause ] ;
+
+entryMark        = "entry" , [ "?" ] ;
 
 paramList        = paramDecl , { "," , paramDecl } ;
 
@@ -515,8 +536,8 @@ newline          = "\n" ;
 //     the graph's condensation.
 //  3. Module DAG [strict: reject / observed: finding]: the derived module
 //     dependency graph shall be acyclic; it follows from rules 1 and 2 plus the
-//     module of each referenced element, lineage sources included (rule 22)
-//     (metamodel: Module).
+//     module of each referenced element, lineage sources (rule 22) and the
+//     instances a state names (rule 23) included (metamodel: Module).
 //  4. Closed world [both]: an operation shall declare EVERY operation it directly
 //     depends on and EVERY global or receiver field it directly reads or writes.
 //     Undeclared access is a model defect, not a syntax error. Under `observed`
@@ -534,7 +555,8 @@ newline          = "\n" ;
 //     expressed with `?` only (metamodel: Type).
 //  8. Uniqueness [both]: names shall be unique within their module, per kind
 //     (struct, global, operation); attached operations are unique within their
-//     struct. Two operations may share a name only when their parameter type
+//     struct. A state label is unique within its struct, or within its module
+//     for a state written at module level. Two operations may share a name only when their parameter type
 //     lists differ, and every reference to an overloaded operation shall carry
 //     the disambiguator (metamodel: Convention).
 //  9. Resolution [both]: an unqualified name resolves in order through the flow
@@ -555,8 +577,9 @@ newline          = "\n" ;
 //     matching Error Event. A missing counterpart is a traceability gap,
 //     detectable by audit.
 // 12. Predicate scope [both]: every path shall resolve from a root in scope for
-//     its position (metamodel: Level 1 — Contract). In a state: `_` only, and
-//     `_.field` shall name a field of the enclosing struct. In `requires`: `_`
+//     its position (metamodel: Level 1 — Contract). In a state: `_` (in a
+//     struct only; `_.field` shall name a field of the enclosing struct) and
+//     the instances the state names — no global, no argument. In `requires`: `_`
 //     (attached operations only), argument names, and globals declared in
 //     `reads` or `writes`. In `ensures`: the same plus `result` (only when the
 //     operation has a return type) and `old(_)` / `old(g)` where `g` is a global
@@ -571,10 +594,10 @@ newline          = "\n" ;
 //     predicates and flows are legal only in attached operations.
 // 15. Opaque [strict only]: `opaque` shall not appear in a `strict` model
 //     (metamodel: Type).
-// 16. Uncertain dependency or lineage [strict only]: `?` on a dependency or on a
-//     lineage source shall not appear in a `strict` model; under `observed` the
-//     edge carries the `candidate` provenance (metamodel: Dependency graph,
-//     Lineage).
+// 16. Uncertain dependency, lineage or entry [strict only]: `?` on a dependency,
+//     on a lineage source or on an `entry` mark shall not appear in a `strict`
+//     model; under `observed` the edge, or the mark, carries the `candidate`
+//     provenance (metamodel: Dependency graph, Lineage, Entry point).
 // 17. Flow shape [both]: a flow contains at most one `return` step, which is the
 //     last step, and exactly one when the operation has a return type; a guard
 //     appears only on `write` and `raise` steps; every binding name is bound
@@ -603,4 +626,16 @@ newline          = "\n" ;
 //     dependency (rule 3). When several models are analysed together, an
 //     external struct is the struct of another model with the same key
 //     (module, symbol) (metamodel: Convention), and lineage continues there.
+// 23. State instances [both]: every instance a state names shall be typed by a
+//     struct of the model, and its name is unique within the state. A state
+//     written at module level names at least one instance; `_` appears only in
+//     a state written in a struct. The previous-definition rule (rule 1) does
+//     not apply to the instances; a struct of another module is a reference for
+//     the derived module dependency (rule 3) (metamodel: State).
+// 24. Entry points [both, advisory]: an operation that no `entry` operation
+//     reaches through `depends on`, directly or transitively, and that is not
+//     an entry itself, is reported as dead. Not run on a model that marks no
+//     entry. Under `observed` it runs on the firm entries, then again with the
+//     `entry?` candidates and the `?` dependencies. An entry may itself be a
+//     dependency of other operations (metamodel: Entry point).
 // =============================================================================

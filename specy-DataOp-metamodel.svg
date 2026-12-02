@@ -13,18 +13,19 @@
 <path class="c" stroke-width="2.5" d="M230.0,696.0 C230.0,748.0 230.0,748.0 230.0,800.0"/>
 <path class="c" stroke-width="2.5" d="M389.8,560.0 C389.8,462.4 674.9,364.8 960.0,364.8"/>
 <path class="c" stroke-width="2.5" d="M400.0,628.0 C430.0,628.0 410.0,562.0 440.0,562.0"/>
-<path class="c" stroke-width="2.5" d="M400.0,675.6 C430.0,675.6 410.0,860.8 440.0,860.8"/>
+<path class="c" stroke-width="2.5" d="M400.0,675.6 C430.0,675.6 410.0,869.2 440.0,869.2"/>
 <path class="c" stroke-width="2.5" d="M1055.0,414.0 C1055.0,440.0 1040.0,414.0 1040.0,440.0"/>
+<path class="c" stroke-width="2.5" d="M400.0,652.5 C680.0,652.5 680.0,607.4 960.0,607.4"/>
 <path class="c" stroke-width="2.5" d="M1264.0,414.0 C1264.0,440.0 1240.0,414.0 1240.0,440.0"/>
 <path class="c" stroke-width="2.5" d="M1340.0,509.0 C1620.0,509.0 1620.0,515.6 1900.0,515.6"/>
 <path class="c" stroke-width="2.5" d="M1340.0,299.2 C1390.0,299.2 1390.0,291.4 1440.0,291.4"/>
 <path class="c" stroke-width="2.5" d="M1440.0,353.5 C1390.0,353.5 1390.0,373.0 1340.0,373.0"/>
 <path class="c" stroke-width="2.5" d="M650.0,820.0 C650.0,708.0 650.0,708.0 650.0,596.0"/>
-<path class="c" stroke-width="2.5" d="M566.0,956.0 C566.0,998.0 565.0,998.0 565.0,1040.0"/>
-<path class="c" stroke-width="2.5" d="M734.0,956.0 C734.0,998.0 755.0,998.0 755.0,1040.0"/>
-<path class="c" stroke-width="2.5" d="M860.0,847.2 C910.0,847.2 910.0,697.0 960.0,697.0"/>
-<path class="c" stroke-width="2.5" d="M860.0,888.0 C910.0,888.0 910.0,897.0 960.0,897.0"/>
-<path class="c" stroke-width="2.5" d="M860.0,935.6 C910.0,935.6 910.0,1089.0 960.0,1089.0"/>
+<path class="c" stroke-width="2.5" d="M566.0,984.0 C566.0,1014.0 565.0,1010.0 565.0,1040.0"/>
+<path class="c" stroke-width="2.5" d="M734.0,984.0 C734.0,1014.0 755.0,1010.0 755.0,1040.0"/>
+<path class="c" stroke-width="2.5" d="M860.0,852.8 C910.0,852.8 910.0,697.0 960.0,697.0"/>
+<path class="c" stroke-width="2.5" d="M860.0,902.0 C910.0,902.0 910.0,897.0 960.0,897.0"/>
+<path class="c" stroke-width="2.5" d="M860.0,959.4 C910.0,959.4 910.0,1089.0 960.0,1089.0"/>
 <path class="c" stroke-width="2.5" d="M1340.0,897.0 C1370.0,897.0 1370.0,717.0 1400.0,717.0"/>
 <path class="c" stroke-width="2.5" d="M1340.0,897.0 C1370.0,897.0 1370.0,897.0 1400.0,897.0"/>
 <path class="c" stroke-width="2.5" d="M1340.0,897.0 C1370.0,897.0 1370.0,1075.2 1400.0,1075.2"/>
@@ -37,13 +38,14 @@
 <text class="r" font-size="28.65" text-anchor="start" x="240.0" y="790.0">0..n</text>
 <text class="r" font-size="28.65" text-anchor="end" x="951.0" y="356.8">0..n</text>
 <text class="r" font-size="28.65" text-anchor="end" x="431.0" y="554.0">0..n</text>
-<text class="r" font-size="28.65" text-anchor="start" x="409.0" y="667.6">0..n</text>
+<text class="r" font-size="28.65" text-anchor="start" x="409.0" y="687.6">0..n</text>
 <text class="r" font-size="28.65" text-anchor="start" x="1050.0" y="430.0">0..n</text>
+<text class="r" font-size="28.65" text-anchor="end" x="951.0" y="599.4">0..n</text>
 <text class="r" font-size="28.65" text-anchor="start" x="1250.0" y="430.0">1..n</text>
 <text class="r" font-size="28.65" text-anchor="end" x="1891.0" y="507.6">1</text>
 <text class="r" font-size="28.65" text-anchor="end" x="1431.0" y="283.4">0..n</text>
 <text class="r" font-size="28.65" text-anchor="start" x="1349.0" y="365.0">1</text>
-<text class="r" font-size="28.65" text-anchor="start" x="660.0" y="628.0">0..n</text>
+<text class="r" font-size="28.65" text-anchor="start" x="660.0" y="656.0">0..n</text>
 <text class="r" font-size="28.65" text-anchor="start" x="575.0" y="1030.0">0..n</text>
 <text class="r" font-size="28.65" text-anchor="start" x="765.0" y="1030.0">0..n</text>
 <text class="r" font-size="28.65" text-anchor="end" x="951.0" y="689.0">0..1</text>
@@ -83,7 +85,7 @@
 <text class="r" font-size="21.5" text-anchor="middle" x="230" y="1098">AttachedTo · Structural · Typed ·</text>
 <text class="r" font-size="21.5" text-anchor="middle" x="230" y="1126">WithValue · Invocable ·</text>
 <text class="r" font-size="21.5" text-anchor="middle" x="230" y="1154">WithStates · WithContract ·</text>
-<text class="r" font-size="21.5" text-anchor="middle" x="230" y="1182">WithFlow</text>
+<text class="r" font-size="21.5" text-anchor="middle" x="230" y="1182">WithFlow · Entry</text>
 </g>
 <g class="node" data-anchor="conformance-levels" data-label="Conformance level">
 <path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M447.5,230 Q440,230 440,237.5 L440,312.5 Q440,320 447.5,320 L852.5,320 Q860,320 860,312.5 L860,237.5 Q860,230 852.5,230 Z"/>
@@ -97,10 +99,11 @@
 <text class="r" font-size="21.5" text-anchor="middle" x="650" y="582">function-typed global holds an operation</text>
 </g>
 <g class="node" data-anchor="operation" data-label="Operation">
-<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M447.5,820 Q440,820 440,827.5 L440,948.5 Q440,956 447.5,956 L852.5,956 Q860,956 860,948.5 L860,827.5 Q860,820 852.5,820 Z"/>
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M447.5,820 Q440,820 440,827.5 L440,976.5 Q440,984 447.5,984 L852.5,984 Q860,984 860,976.5 L860,827.5 Q860,820 852.5,820 Z"/>
 <text class="b" font-size="45.1" text-anchor="middle" x="650" y="881">Operation</text>
 <text class="r" font-size="21.5" text-anchor="middle" x="650" y="914">signature · depends on · reads · writes —</text>
-<text class="r" font-size="21.5" text-anchor="middle" x="650" y="942">closed-world, no body</text>
+<text class="r" font-size="21.5" text-anchor="middle" x="650" y="942">closed-world, no body; entry: called from</text>
+<text class="r" font-size="21.5" text-anchor="middle" x="650" y="970">outside the model</text>
 </g>
 <g class="node" data-anchor="operation" data-label="Argument">
 <path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M487.5,1040 Q480,1040 480,1047.5 L480,1122.5 Q480,1130 487.5,1130 L642.5,1130 Q650,1130 650,1122.5 L650,1047.5 Q650,1040 642.5,1040 Z"/>
@@ -122,12 +125,13 @@
 <text class="r" font-size="21.5" text-anchor="middle" x="1150" y="400">value or enum</text>
 </g>
 <g class="node" data-anchor="state" data-label="State">
-<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M967.5,440 Q960,440 960,447.5 L960,594.5 Q960,602 967.5,602 L1112.5,602 Q1120,602 1120,594.5 L1120,447.5 Q1120,440 1112.5,440 Z"/>
-<text class="b" font-size="28.65" text-anchor="middle" x="1040" y="472">State</text>
-<text class="r" font-size="21.5" text-anchor="middle" x="1040" y="500">named</text>
-<text class="r" font-size="21.5" text-anchor="middle" x="1040" y="528">predicate</text>
-<text class="r" font-size="21.5" text-anchor="middle" x="1040" y="556">over the</text>
-<text class="r" font-size="21.5" text-anchor="middle" x="1040" y="584">instance _</text>
+<path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M967.5,440 Q960,440 960,447.5 L960,618.5 Q960,626 967.5,626 L1112.5,626 Q1120,626 1120,618.5 L1120,447.5 Q1120,440 1112.5,440 Z"/>
+<text class="b" font-size="28.65" text-anchor="middle" x="1040" y="468">State</text>
+<text class="r" font-size="21.5" text-anchor="middle" x="1040" y="496">named</text>
+<text class="r" font-size="21.5" text-anchor="middle" x="1040" y="524">predicate</text>
+<text class="r" font-size="21.5" text-anchor="middle" x="1040" y="552">over one or</text>
+<text class="r" font-size="21.5" text-anchor="middle" x="1040" y="580">several</text>
+<text class="r" font-size="21.5" text-anchor="middle" x="1040" y="608">instances</text>
 </g>
 <g class="node" data-anchor="struct" data-label="Schema field">
 <path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1147.5,440 Q1140,440 1140,447.5 L1140,570.5 Q1140,578 1147.5,578 L1332.5,578 Q1340,578 1340,570.5 L1340,447.5 Q1340,440 1332.5,440 Z"/>
@@ -190,7 +194,7 @@
 <g class="node" data-anchor="type" data-label="Type">
 <path fill="#fbfbfb" stroke="#1b2935" stroke-width="2" d="M1907.5,470 Q1900,470 1900,477.5 L1900,576.5 Q1900,584 1907.5,584 L2532.5,584 Q2540,584 2540,576.5 L2540,477.5 Q2540,470 2532.5,470 Z"/>
 <text class="b" font-size="28.65" text-anchor="middle" x="2220" y="510">Type</text>
-<text class="r" font-size="21.5" text-anchor="middle" x="2220" y="538">string · number · boolean · vector&lt;T&gt; · { field: T } · Struct · (T) -&gt; R ·</text>
+<text class="r" font-size="21.5" text-anchor="middle" x="2220" y="538">string · number · boolean · array&lt;T&gt; · { field: T } · Struct · (T) -&gt; R ·</text>
 <text class="r" font-size="21.5" text-anchor="middle" x="2220" y="566">opaque · T?</text>
 </g>
 <g class="node" data-anchor="traceability-to-the-domain-model" data-label="Domain model traceability">
