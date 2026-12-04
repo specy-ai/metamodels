@@ -545,6 +545,10 @@ specy:shortname a owl:DatatypeProperty ;
     rdfs:label "shortname"@en ;
     rdfs:comment "The bounded context's shortname; also the key of its namespace in the IRI scheme."@en .
 
+specy:conformanceLevel a owl:DatatypeProperty ;
+    rdfs:label "conformance level"@en ;
+    rdfs:comment "The conformance level a bounded context states for everything written in it: \"strict\" (a designed model) or \"observed\" (a model extracted from code). Absent: strict."@en .
+
 specy:models a owl:ObjectProperty ;
     rdfs:label "models"@en ;
     specy:referenceTerm "models" ;

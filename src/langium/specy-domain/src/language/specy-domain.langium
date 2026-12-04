@@ -7,6 +7,13 @@
 // Langium is LL(*), so two rules that the (GLR) tree-sitter grammar enforces
 // structurally are enforced here by the validator instead. Both are marked
 // "VALIDATOR" below.
+//
+// Two conformance levels share the grammar, stated by a context: `strict` (the
+// default) and `observed`. The clauses strict requires and an extraction cannot
+// always establish (an identity, a read-only entity's source, a query's
+// repository and return, a compensation's command) are optional here; the
+// validator refuses their absence under `strict` and reports it as a finding
+// under `observed`, as it does `opaque` (domain.ebnf, rules 21 to 27).
 // =============================================================================
 
 grammar SpecyDomain
@@ -65,6 +72,7 @@ SubdomainClassification returns string:
 ContextDef:
     'context' name=TypeName
     shortname=Shortname?
+    level=Conformance?
     description=Description?
     metadata=MetadataBlock?
     '{'
@@ -77,6 +85,10 @@ ContextDef:
 
 Shortname:
     '(' value=Ident ')';
+
+// Absent = strict. Governs every module and definition written in the context.
+Conformance returns string:
+    'strict' | 'observed';
 
 // Each name must be a subdomain declared by the organization: a semantic rule,
 // checked by the validator (see the foot of src/grammars/domain.ebnf).
@@ -221,8 +233,9 @@ EnumDef:
         (values+=EnumValue)+
     '}';
 
+// A value may be capitalised (`WEB`, `Store`), as the EBNF's identifier allows.
 EnumValue:
-    name=Ident ('=' value=LiteralValue)? description=Description? ','?;
+    name=FieldName ('=' value=LiteralValue)? description=Description? ','?;
 
 // -----------------------------------------------------------------------------
 // Value Type
@@ -260,7 +273,7 @@ EntityDef:
     metadata=MetadataBlock?
     '{'
         satisfies=SatisfiesDecl?
-        identity=IdentityDecl
+        identity=IdentityDecl?          // required under strict: VALIDATOR
         duplicateDetection=DuplicateDetection?
         fields=FieldsBlock
         references=ReferencesBlock?
@@ -289,10 +302,10 @@ ReadOnlyEntityDef:
     metadata=MetadataBlock?
     '{'
         satisfies=SatisfiesDecl?
-        sourcedFrom=SourcedFromClause
+        sourcedFrom=SourcedFromClause?  // required under strict: VALIDATOR
         syncedVia=SyncedViaClause?
         projectedBy=ProjectedByClause?
-        identity=IdentityDecl
+        identity=IdentityDecl?          // required under strict: VALIDATOR
         fields=FieldsBlock
         references=ReferencesBlock?
         operations=SafeOperationsBlock?
@@ -362,7 +375,7 @@ AggregateDef:
     metadata=MetadataBlock?
     '{'
         satisfies=SatisfiesDecl?
-        identity=IdentityDecl
+        identity=IdentityDecl?          // required under strict: VALIDATOR
         duplicateDetection=DuplicateDetection?
         fields=FieldsBlock
         entities=AggregateEntitiesDecl?
@@ -401,7 +414,11 @@ ReferenceDecl:
     name=Ident ':' target=TypeName cardinality=CARDINALITY description=Description?;
 
 FieldType:
-    PrimitiveType | CollectionType | GenericType | {infer FieldType} typeName=TypeName;
+    PrimitiveType | CollectionType | GenericType | OpaqueType | {infer FieldType} typeName=TypeName;
+
+// A type the type language has no word for, as the code writes it. Observed only: VALIDATOR.
+OpaqueType:
+    'opaque' text=STRING;
 
 PrimitiveType:
     value=PrimitiveTypeKw;
@@ -489,10 +506,10 @@ TransitionSource returns string:
     '[*]' | StateName;
 
 StateName returns string:
-    ID | TYPE_NAME | KeywordAsIdent;
+    ID | TypeName | KeywordAsIdent;
 
 OperationRef returns string:
-    Ident | TypeName | STRING;
+    ID | KeywordAsIdent | TypeName | STRING;
 
 // -----------------------------------------------------------------------------
 // Operations
@@ -602,7 +619,7 @@ ForeachClause:
 // Command
 //
 // A command MUST carry an identifier — the correlation id of the causality chain
-// it opens.
+// it opens (under `observed`, its absence is a finding).
 // -----------------------------------------------------------------------------
 
 CommandDef:
@@ -611,7 +628,7 @@ CommandDef:
     metadata=MetadataBlock?
     '{'
         satisfies=SatisfiesDecl?
-        identity=IdentityDecl
+        identity=IdentityDecl?          // required under strict: VALIDATOR
         fields=FieldsBlock
     '}';
 
@@ -625,9 +642,9 @@ QueryDef:
     metadata=MetadataBlock?
     '{'
         satisfies=SatisfiesDecl?
-        readsFrom=ReadsFromClause
+        readsFrom=ReadsFromClause?      // required under strict: VALIDATOR
         fields=FieldsBlock
-        'returns' returnType=FieldType
+        ('returns' returnType=FieldType)?   // required under strict: VALIDATOR
     '}';
 
 ReadsFromClause:
@@ -841,7 +858,7 @@ MustBlock:
 
 EnforcementStrategy:
     {infer EnforcementStrategy} kind='rejection'
-    | {infer EnforcementStrategy} kind='compensation' type=TypeName
+    | {infer EnforcementStrategy} kind='compensation' type=TypeName?   // the command: required under strict, VALIDATOR
     | {infer EnforcementStrategy} kind='alert';
 
 InvariantsBlock:
@@ -1032,7 +1049,9 @@ Multiplication infers Expression:
     UnaryExpr ({infer BinaryExpr.left=current} op=('*' | '/') right=UnaryExpr)*;
 
 UnaryExpr infers Expression:
-    IfExpr
+    // first: `opaque` is also a name (KeywordAsIdent), and `opaque "…"` is this
+    OpaqueExpr
+    | IfExpr
     | EveryExpr
     | QuantifierExpr
     | IsDefinedExpr
@@ -1067,6 +1086,11 @@ NamePath infers DotPath:
 NameSegment infers PathSegment:
     value=(ID | KeywordAsIdent | TypeName) index=ArrayIndex?;
 
+// An expression worded as the code or a reading words it, which nobody evaluates.
+// Observed only: VALIDATOR.
+OpaqueExpr:
+    'opaque' text=STRING;
+
 // if — logical implication (if A then B ≡ not A or B).
 // Two spellings: the braced form, and a then/else form that yields a value.
 IfExpr:
@@ -1089,7 +1113,7 @@ QuantifierExpr:
     ('where' predicate=Expression)?;
 
 Binder returns string:
-    Ident | TypeName;
+    ID | KeywordAsIdent | TypeName;
 
 IsDefinedExpr:    path=DotPath 'is' 'defined';
 IsNotDefinedExpr: path=DotPath 'is' 'not' 'defined';
@@ -1200,16 +1224,23 @@ KeywordAsIdent returns string:
     | 'default' | 'min' | 'max' | 'range' | 'minLength' | 'maxLength' | 'pattern'
     | 'past' | 'future' | 'pastOrPresent' | 'futureOrPresent'
     | 'months' | 'days' | 'years' | 'hours' | 'minutes' | 'seconds' | 'weeks'
-    | 'raising' | 'change' | 'scale';
+    | 'raising' | 'change' | 'scale'
+    | 'strict' | 'observed' | 'opaque';
 
+// A field name or an enum value: either case (`total`, `CURRENCY`, `WEB`), as the
+// EBNF's identifier allows, or quoted.
 FieldName returns string:
-    ID | KeywordAsIdent;
+    ID | KeywordAsIdent | TypeName;
 
+// A quoted name `@"…"` is legal wherever a name is: TypeName and Ident both take
+// it, and the value converter (specy-value-converter.ts) hands back the name it
+// quotes, so `@"Order"` is `Order`. A rule that takes both an identifier and a
+// type name spells the identifier ID | KeywordAsIdent, so the two never overlap.
 Ident returns string:
-    ID | KeywordAsIdent;
+    ID | KeywordAsIdent | QUOTED_NAME;
 
 TypeName returns string:
-    TYPE_NAME;
+    TYPE_NAME | QUOTED_NAME;
 
 // -----------------------------------------------------------------------------
 // Hidden terminals
@@ -1224,6 +1255,8 @@ hidden terminal HASH_COMMENT: /#[^\n]*/;
 // -----------------------------------------------------------------------------
 
 terminal REQUIREMENT_ID: /REQ-[A-Z][A-Z0-9]*(-[A-Z][A-Z0-9]*)*-\d{3}/;
+// A quoted name: `@` and a string literal, not empty, on one line.
+terminal QUOTED_NAME: /@"[^"\r\n]+"/;
 terminal CARDINALITY: /\d+\.\.(\d+|[nN])/;
 // PascalCase type names. The trailing `(?!\w)` stops TYPE_NAME from claiming the
 // uppercase prefix of an UPPER_SNAKE_CASE identifier (e.g. matching `UNDER` inside

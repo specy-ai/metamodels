@@ -106,7 +106,7 @@ const parcel = (m: Node) => ((m.modules as Node[])[0].definitions as Node).entit
 
 describe('the parsed form of expressions, parser 2.0.0', () => {
     it('says which parser wrote it', async () => {
-        expect(PARSER_VERSION).toBe('2.1.0');
+        expect(PARSER_VERSION).toBe('2.2.0');
         const { model, errors } = await parsed();
         expect(errors).toEqual([]);
         expect(model.parser).toEqual({ name: 'specy-domain', version: PARSER_VERSION });

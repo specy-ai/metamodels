@@ -2389,7 +2389,7 @@ export const SCHEMAS: Record<string, Record<string, unknown>> = {
                 }
             },
             "expression": {
-                "description": "An expression tree: objects with `kind` (paren, not, if, conditional, every, exists, forall, isDefined, isNotDefined, isNull, isNotNull, in, notIn, matches, contains, duration, call, null, string, number, boolean, named), binary nodes `{ left, op, right }`, dot paths `{ path }` (always a name: a quoted text is `{ kind: string, value }` from parser 2.0.0), literals `{ value }`, array literals `{ first, more }`, and among a call's `args` a named argument `{ kind: named, name, value }` (parser 2.0.0; 1.x wrote a comparison, or `namedArgs`).",
+                "description": "An expression tree: objects with `kind` (paren, not, if, conditional, every, exists, forall, isDefined, isNotDefined, isNull, isNotNull, in, notIn, matches, contains, duration, call, null, string, number, boolean, named, opaque), binary nodes `{ left, op, right }`, dot paths `{ path }` (always a name: a quoted text is `{ kind: string, value }` from parser 2.0.0), literals `{ value }`, array literals `{ first, more }`, and among a call's `args` a named argument `{ kind: named, name, value }` (parser 2.0.0; 1.x wrote a comparison, or `namedArgs`). `{ kind: opaque, text }` is an expression worded as the code or a reading words it, which nobody evaluates: an observed context only (parser 2.2.0).",
                 "type": [
                     "object",
                     "string",
@@ -2469,6 +2469,14 @@ export const SCHEMAS: Record<string, Record<string, unknown>> = {
                     },
                     "shortname": {
                         "type": "string"
+                    },
+                    "level": {
+                        "type": "string",
+                        "enum": [
+                            "strict",
+                            "observed"
+                        ],
+                        "description": "The conformance level the context states for everything written in it (DOMAIN-METAMODEL.md, Conformance levels); absent = strict. Under observed, an identity, a read-only entity's source, a query's repository and return and a compensation's command may be absent, and a type or an expression may be opaque (parser 2.2.0)."
                     },
                     "description": {
                         "type": "string"
@@ -2914,7 +2922,8 @@ export const SCHEMAS: Record<string, Record<string, unknown>> = {
                         "type": "string"
                     },
                     "type": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The type as its DSL text: `decimal`, `list<Money>`. A name that needs quoting stays quoted (`list<@\"Basket.Line\">`); a type the language has no word for is `opaque \"…\"`, an observed context only (parser 2.2.0)."
                     },
                     "optional": {
                         "type": "boolean"
@@ -2941,6 +2950,7 @@ export const SCHEMAS: Record<string, Record<string, unknown>> = {
             },
             "identity": {
                 "type": "object",
+                "description": "Absent only in an observed context, where its absence is the finding no-identity.",
                 "properties": {
                     "name": {
                         "type": "string"
@@ -3035,7 +3045,7 @@ export const SCHEMAS: Record<string, Record<string, unknown>> = {
                         "items": {
                             "type": "string"
                         },
-                        "description": "Parameters as `name : Type[?]`."
+                        "description": "Parameters as `name : Type[?]`; a name that needs quoting is written `@\"…\"`."
                     },
                     "returns": {
                         "type": "string"

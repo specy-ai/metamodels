@@ -32,6 +32,7 @@ import { runStubTypes } from './stub-types.js';
 import { runTests } from './tests.js';
 import { organizationSiblings } from './organization.js';
 import { runRdf } from './rdf.js';
+import { FINDING_CODES } from '../language/conformance.js';
 import { stringify as yamlStringify } from 'yaml';
 
 const program = new Command();
@@ -150,7 +151,9 @@ program
         if (options.dsl && result.from !== 'dsl') process.stdout.write(result.dsl);
         const errors = result.diagnostics.filter(d => d.severity === 'error').length;
         const warnings = result.diagnostics.filter(d => d.severity === 'warning').length;
-        console.log(`${display(filePath)}: ${result.language} (${result.from}) ${errors ? `${errors} error(s)` : 'OK'}${warnings ? `, ${warnings} warning(s)` : ''}`);
+        // an observed domain model's findings (DOMAIN-METAMODEL.md, Findings): reported, never an error
+        const findings = result.diagnostics.filter(d => d.severity === 'info' && d.code !== undefined && FINDING_CODES.has(d.code)).length;
+        console.log(`${display(filePath)}: ${result.language} (${result.from}) ${errors ? `${errors} error(s)` : 'OK'}${warnings ? `, ${warnings} warning(s)` : ''}${findings ? `, ${findings} finding(s)` : ''}`);
         process.exit(errors ? 1 : 0);
     });
 

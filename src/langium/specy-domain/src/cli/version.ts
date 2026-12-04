@@ -25,10 +25,16 @@
  * the language of operation semantics, additive: a precondition's `raising`, a
  * reaction's `arguments`, a read-only entity's `sourceEntity`, `sourceMap` and
  * `refresh`, a transition's `emits`, a decimal's `scale(n)`; `specy-domain parse`
- * of several files writes the files of one organization as one model).
+ * of several files writes the files of one organization as one model; 2.2.0: the
+ * `observed` conformance level, additive: a context's `level`, an expression
+ * `{ kind: 'opaque', text }` and a type `opaque "…"`, and, in an observed context
+ * only, an entity, aggregate, read-only entity or command with no `identity`, a
+ * read-only entity with no `sourcedFrom`, a query with no `readsFrom` or
+ * `returns`, an enforcement `compensation` with no command; a name that needs
+ * quoting stays quoted (`@"…"`) inside a type's or a parameter's text).
  * Consumers such as synthy pin the minimum they accept.
  */
-export const PARSER_VERSION = '2.1.0';
+export const PARSER_VERSION = '2.2.0';
 
 /**
  * The JSON Schema of the scenario document (`src/schemas/synth-scenario.schema.json`

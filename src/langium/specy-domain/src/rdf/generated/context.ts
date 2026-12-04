@@ -284,6 +284,7 @@ export const CONTEXT: { '@context': Record<string, unknown> } = {
         "schedule": "specy:schedule",
         "scopePath": "specy:scopePath",
         "shortname": "specy:shortname",
+        "conformanceLevel": "specy:conformanceLevel",
         "sourceMap": "specy:sourceMap",
         "sourceReference": "specy:sourceReference",
         "typeExpression": "specy:typeExpression",

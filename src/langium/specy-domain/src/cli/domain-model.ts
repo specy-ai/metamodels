@@ -2,6 +2,8 @@ import type { AstNode, Reference } from 'langium';
 import { DOMAIN_MODEL_SCHEMA, PARSER_VERSION } from './version.js';
 import * as ast from '../generated/ast.js';
 import { collapse } from '../formats/kit/text.js';
+import { quote } from '../formats/kit/dsl.js';
+import { identToken, typeNameToken } from '../formats/domain/ident.js';
 
 /**
  * Normalizer: Langium AST -> clean domain model (plain JS objects).
@@ -83,6 +85,8 @@ export interface ModuleModel {
 export interface ContextModel {
     name: string;
     shortname?: string;
+    /** The conformance level, when the context states one; absent = strict. */
+    level?: 'strict' | 'observed';
     description?: string;
     metadata?: Record<string, unknown>;
     requirementsSource?: string;
@@ -210,6 +214,7 @@ const NODE_KIND: Record<string, string> = {
     ForeachClause: 'foreach',
     ServiceCallClause: 'serviceCall',
     ReturnsClause: 'returns',
+    OpaqueExpr: 'opaque',
 };
 
 /** Clean a node to a plain object, dropping every `$`-prefixed property. */
@@ -230,9 +235,15 @@ function cleanNode(node: AstNode): Record<string, unknown> {
     return result;
 }
 
+/**
+ * A type as its DSL text: the parsed form keeps types as text (`list<Money>`),
+ * so a name that needs quoting stays quoted (`list<@"Basket.Line">`) and an
+ * opaque type keeps its words (`opaque "java.lang.StringBuilder"`).
+ */
 function typeToString(ft: ast.FieldType | undefined): string {
     // The AST may be partial (error recovery), so a type node can be missing.
     if (!ft) return 'unknown';
+    if (ast.isOpaqueType(ft)) return `opaque ${quote(ft.text)}`;
     if (ast.isPrimitiveType(ft)) return ft.value;
     if (ast.isCollectionType(ft)) {
         if (ft.kind === 'map' && ft.valueType) {
@@ -244,9 +255,9 @@ function typeToString(ft: ast.FieldType | undefined): string {
         const inner = ft.valueType
             ? `${typeToString(ft.elementType)}, ${typeToString(ft.valueType)}`
             : typeToString(ft.elementType);
-        return `${ft.typeName}<${inner}>`;
+        return `${typeNameToken(ft.typeName)}<${inner}>`;
     }
-    return ft.typeName;
+    return typeNameToken(ft.typeName);
 }
 
 function dotPathToString(dp: ast.DotPath | undefined): string {
@@ -342,7 +353,7 @@ function identityOf(id?: ast.IdentityDecl) {
 
 function paramsOf(list?: ast.ParamList): string[] | undefined {
     if (!list) return undefined;
-    return nonEmpty(list.params.map(p => `${nameOf(p.name)} : ${typeToString(p.type)}${p.optional ? '?' : ''}`));
+    return nonEmpty(list.params.map(p => `${identToken(nameOf(p.name))} : ${typeToString(p.type)}${p.optional ? '?' : ''}`));
 }
 
 // ---------------------------------------------------------------------------
@@ -598,9 +609,10 @@ function normalizeDefinition(def: ast.Definition): { group: string; construct: C
         base.invariants = invariantsOf(def.invariants);
     } else if (ast.isReadOnlyEntityDef(def)) {
         // Master data: state owned upstream. Observable here, not mutable here.
-        base.sourcedFrom = nameOf(def.sourcedFrom.source);
-        base.sourceEntity = def.sourcedFrom.entity ? nameOf(def.sourcedFrom.entity) : undefined;
-        base.sourceMap = nonEmpty(def.sourcedFrom.map.map(m => ({ slot: nameOf(m.slot), field: nameOf(m.field) })));
+        // absent only under `observed` (the finding no-source)
+        base.sourcedFrom = def.sourcedFrom ? nameOf(def.sourcedFrom.source) : undefined;
+        base.sourceEntity = def.sourcedFrom?.entity ? nameOf(def.sourcedFrom.entity) : undefined;
+        base.sourceMap = nonEmpty((def.sourcedFrom?.map ?? []).map(m => ({ slot: nameOf(m.slot), field: nameOf(m.field) })));
         base.syncedVia = def.syncedVia?.pattern;
         base.refresh = def.syncedVia?.onChange ? { mode: 'on-change' } : def.syncedVia?.schedule !== undefined ? { mode: 'every', schedule: def.syncedVia.schedule } : undefined;
         base.projectedBy = def.projectedBy ? nameOf(def.projectedBy.adapter) : undefined;
@@ -625,9 +637,10 @@ function normalizeDefinition(def: ast.Definition): { group: string; construct: C
         base.identity = identityOf(def.identity);
         base.fields = fieldsOf(def.fields);
     } else if (ast.isQueryDef(def)) {
-        base.readsFrom = nameOf(def.readsFrom.repository);
+        // either absent only under `observed` (the findings no-repository, no-return)
+        base.readsFrom = def.readsFrom ? nameOf(def.readsFrom.repository) : undefined;
         base.fields = fieldsOf(def.fields);
-        base.returns = typeToString(def.returnType);
+        base.returns = def.returnType ? typeToString(def.returnType) : undefined;
     } else if (ast.isEventDef(def) || ast.isErrorEventDef(def)) {
         base.about = def.about ? nameOf(def.about.entity) : undefined;
         base.causedBy = def.causedBy ? nameOf(def.causedBy.cause) : undefined;
@@ -781,6 +794,7 @@ function normalizeContext(ctx: ast.ContextDef): ContextModel {
     return compact({
         name: nameOf(ctx.name),
         shortname: ctx.shortname ? nameOf(ctx.shortname.value) : undefined,
+        level: (ctx.level as ContextModel['level']) || undefined,
         description: descOf(ctx.description),
         metadata: metaOf(ctx.metadata),
         satisfies: satisfiesOf(ctx.satisfies),

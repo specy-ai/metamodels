@@ -119,6 +119,8 @@ SHACL makes `sh:conforms` false on any result, whatever its severity, so the sev
   - what the reference "reports" or treats as a signal (a context that models no subdomain), and what rests on best-effort `specy:reads` (a condition reading another context's state).
 - `sh:severity` is set on a **shape**, never inside an `sh:sparql` constraint, where SHACL ignores it. A warning-level SPARQL rule is a shape of its own.
 
+**An observed context** (DOMAIN-METAMODEL.md, Conformance levels) projects as written, with `specy:conformanceLevel "observed"` on the context. What it may leave out projects to nothing: no `specy:identity`, no `specy:sourcedFrom`, no `specy:readsFrom` or `specy:returns`, no `specy:compensationCommand`. An opaque type is kept in `specy:typeExpression` only (`opaque "…"`), an opaque expression in `specy:expression` as written. The shapes are still a strict model's: an observed graph does not conform where the domain validator reports a finding (an entity with no identity is a `sh:Violation` here). Shapes whose severity follows the context's level, and the findings and evidence anchors of an observed model (comments, which no encoding carries), are not projected yet.
+
 ## 5. The cross-context reaction case
 
 The first projection of trainings had four contexts: Catalog, People, Scheduling and Accounting. `CascadeRemovalToSessions` (Scheduling) was `triggered-by ProgramRemoved`, an internal event of Catalog. The reference imposes three things:

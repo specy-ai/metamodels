@@ -16,15 +16,20 @@ import type {
 } from '../generated/ast.js';
 import * as ast from '../generated/ast.js';
 import { derivedCollectionNames, pluralsOf } from './owned-collections.js';
+import { FINDING_CODES, levelOf } from './conformance.js';
 import type { SpecyDomainServices } from './specy-domain-module.js';
 
 /**
  * Semantic rules of the domain metamodel that a context-free grammar cannot express.
  *
  * Everything the grammar CAN enforce is enforced there and is deliberately absent
- * here: an entity has an identity, an enum has values, a command carries a
- * correlation id, a read-only entity performs no mutation, an event never reaches a
- * command except through a reaction.
+ * here: an enum has values, a read-only entity performs no mutation, an event
+ * never reaches a command except through a reaction.
+ *
+ * What depends on the context's conformance level is here too (rules 21 to 27):
+ * an identity, a read-only entity's source, a query's repository and return, a
+ * compensation's command and `opaque` are refused under `strict`, and reported
+ * as findings (`info`, the finding's code) under `observed`.
  *
  * See the "Semantic rules" block at the foot of src/grammars/domain.ebnf.
  */
@@ -32,18 +37,30 @@ export function registerValidationChecks(services: SpecyDomainServices): void {
     const registry = services.validation.ValidationRegistry;
     const validator = services.validation.SpecyDomainValidator;
     const checks: ValidationChecks<SpecyDomainAstType> = {
-        AggregateDef: validator.checkAggregateIsNotItsOwnChild,
+        AggregateDef: [validator.checkAggregateIsNotItsOwnChild, validator.checkIdentityStated],
         AgreementDef: validator.checkAgreementParticipantsDiffer,
+        CommandDef: validator.checkIdentityStated,
+        EntityDef: validator.checkIdentityStated,
         EnumDef: validator.checkValueTypedEnumHasCodeField,
+        EnforcementStrategy: validator.checkCompensationNamesItsCommand,
         EscalationChainDef: validator.checkEscalationChainTerminates,
         EventDef: validator.checkEventAboutEntityCarriesItsIdentifier,
         InterfaceDef: validator.checkInterfaceRoleConsistency,
+        OpaqueExpr: validator.checkOpaque,
+        OpaqueType: validator.checkOpaque,
         OrganizationDef: validator.checkContextsModelDeclaredSubdomains,
-        ReadOnlyEntityDef: [validator.checkProjectedByRequiresProjection, validator.checkRefreshRequiresProjection, validator.checkSourceEntityAndMap],
+        QueryDef: validator.checkQueryReadsAndReturns,
+        ReadOnlyEntityDef: [
+            validator.checkProjectedByRequiresProjection,
+            validator.checkRefreshRequiresProjection,
+            validator.checkSourceEntityAndMap,
+            validator.checkSourceStated,
+            validator.checkIdentityStated,
+        ],
         PreconditionClause: validator.checkRaisingNamesAnErrorEvent,
         ReactionDef: validator.checkReactionArguments,
         Constraint: validator.checkScaleOnDecimal,
-        DomainFile: [validator.checkTypeNamesDeclared, validator.checkNamesResolve],
+        DomainFile: [validator.checkTypeNamesDeclared, validator.checkNamesResolve, validator.checkFindingComments],
     };
     registry.register(checks, validator);
 }
@@ -211,7 +228,9 @@ export class SpecyDomainValidator {
         const exposes = iface.members.filter(m => m.$type === 'ExposesClause');
 
         if (iface.role === 'spi') {
-            if (describes.length === 0) {
+            if (describes.length === 0 && levelOf(iface) === 'observed') {
+                accept('info', `no-provider: spi interface ${iface.name} names no provider (describes <Provider>).`, { node: iface, property: 'name', code: 'no-provider' });
+            } else if (describes.length === 0) {
                 accept(
                     'warning',
                     'An SPI is a driven port: it should name the infrastructure service or repository that fulfils ' +
@@ -234,6 +253,73 @@ export class SpecyDomainValidator {
                     'operations its module already owns — use `exposes`.',
                 { node: iface, property: 'name' },
             );
+        }
+    }
+
+    // ----- what strict requires and observed reports (rules 22, 23) -----
+
+    /**
+     * A clause a strict model states and an extraction may not establish: absent,
+     * an error under `strict`, the finding `code` under `observed`.
+     */
+    private required(node: AstNode, present: boolean, code: string, what: string, strictWay: string, accept: ValidationAcceptor, property = 'name'): void {
+        if (present) return;
+        if (levelOf(node) === 'observed') accept('info', `${code}: ${what}.`, { node, property, code } as never);
+        else accept('error', `${what}: a strict model ${strictWay}. In an observed context its absence is the finding ${code}.`, { node, property, code } as never);
+    }
+
+    /** An entity, an aggregate, a read-only entity and a command declare their identity. */
+    checkIdentityStated(def: ast.EntityDef | ast.AggregateDef | ast.ReadOnlyEntityDef | ast.CommandDef, accept: ValidationAcceptor): void {
+        this.required(def, def.identity !== undefined, 'no-identity', `${kindOf(def).replace(/^an? /, '')} ${def.name} declares no identity`, 'declares it (identity <name> : <type>)', accept);
+    }
+
+    /** A read-only entity says where its state is owned. */
+    checkSourceStated(def: ReadOnlyEntityDef, accept: ValidationAcceptor): void {
+        this.required(def, def.sourcedFrom !== undefined, 'no-source', `read-only entity ${def.name} states no source`, 'says where it is sourced from (sourced-from <Context> or "<system>")', accept);
+    }
+
+    /** A query reads through a repository and says what it returns. */
+    checkQueryReadsAndReturns(query: ast.QueryDef, accept: ValidationAcceptor): void {
+        this.required(query, query.readsFrom !== undefined, 'no-repository', `query ${query.name} states no repository`, 'reads current state through one (reads-from <Repository>)', accept);
+        this.required(query, query.returnType !== undefined, 'no-return', `query ${query.name} states no result`, 'says what it returns (returns <type>)', accept);
+    }
+
+    /** `enforcement compensation` names the corrective command it issues. */
+    checkCompensationNamesItsCommand(e: ast.EnforcementStrategy, accept: ValidationAcceptor): void {
+        if (e.kind !== 'compensation') return;
+        this.required(e, e.type !== undefined, 'no-compensating-command', 'enforcement compensation names no command', 'names the corrective command it issues (compensation <Command>)', accept, 'kind');
+    }
+
+    /** `opaque "…"`: a type or an expression nobody can state, in an observed context only. */
+    checkOpaque(node: ast.OpaqueType | ast.OpaqueExpr, accept: ValidationAcceptor): void {
+        const what = ast.isOpaqueType(node) ? 'type' : 'expression';
+        if (levelOf(node) === 'observed') accept('info', `opaque: an opaque ${what}, "${node.text}".`, { node, property: 'text', code: 'opaque' });
+        else accept('error', `opaque "${node.text}" is legal in an observed context only: a strict model states the ${what}.`, { node, property: 'text', code: 'opaque' });
+    }
+
+    /**
+     * `// FINDING: <code>: <text>` comments (rule 26): the code is one of the closed
+     * list, and a finding is written in an observed context. Comments are not in
+     * the AST, so the document's text is read, and each finding placed by its
+     * offset in the contexts' extent.
+     */
+    checkFindingComments(file: ast.DomainFile, accept: ValidationAcceptor): void {
+        const doc = AstUtils.getDocument(file);
+        const text = doc.textDocument.getText();
+        if (!text.includes('FINDING:')) return;
+        const observed = AstUtils.streamAllContents(file)
+            .filter((n): n is ast.ContextDef => ast.isContextDef(n) && n.level === 'observed' && n.$cstNode !== undefined)
+            .map(n => [n.$cstNode!.offset, n.$cstNode!.end] as const)
+            .toArray();
+        const re = /\/\/[ \t]*FINDING:([^\n]*)/g;
+        for (let m = re.exec(text); m; m = re.exec(text)) {
+            const range = { start: doc.textDocument.positionAt(m.index), end: doc.textDocument.positionAt(m.index + m[0].length) };
+            const code = /^\s*([a-z][a-z-]*)\s*:/.exec(m[1])?.[1];
+            if (!code || !FINDING_CODES.has(code)) {
+                accept('warning', `${code ? `"${code}" is no finding code` : 'a finding is written // FINDING: <code>: <text>'}: the codes are ${[...FINDING_CODES.keys()].join(', ')}.`, { node: file, range, code: 'unknown-finding-code' });
+            } else if (!observed.some(([start, end]) => m!.index >= start && m!.index < end)) {
+                accept('warning', `a finding (${code}) outside an observed context: a strict model has no finding to write.`, { node: file, range, code: 'finding-in-strict' });
+            }
         }
     }
 
@@ -277,6 +363,7 @@ export class SpecyDomainValidator {
      */
     checkSourceEntityAndMap(entity: ReadOnlyEntityDef, accept: ValidationAcceptor): void {
         const from = entity.sourcedFrom;
+        if (!from) return; // its absence is checkRequiredClauses' business
         const own = new Set([entity.identity?.name, ...(entity.fields?.fields ?? []).map(f => f.name), ...(entity.references?.refs ?? []).map(r => r.name)].filter(Boolean));
         const seen = new Set<string>();
         from.map.forEach((m, index) => {
@@ -491,7 +578,7 @@ function contextNamed(node: AstNode, name: string): ast.ContextDef | undefined {
 }
 
 function kindOf(def: AstNode): string {
-    const words: Record<string, string> = { EventDef: 'an event', ExternalEventDef: 'an external event', TemporalEventDef: 'a temporal event', CommandDef: 'a command', EntityDef: 'an entity', AggregateDef: 'an aggregate', ValueDef: 'a value type', EnumDef: 'an enum' };
+    const words: Record<string, string> = { ReadOnlyEntityDef: 'a read-only entity', EventDef: 'an event', ExternalEventDef: 'an external event', TemporalEventDef: 'a temporal event', CommandDef: 'a command', EntityDef: 'an entity', AggregateDef: 'an aggregate', ValueDef: 'a value type', EnumDef: 'an enum' };
     return words[def.$type] ?? `a ${def.$type.replace(/Def$/, '').toLowerCase()}`;
 }
 

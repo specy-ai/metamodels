@@ -12,7 +12,7 @@
  */
 import type { ConstructModel, ContextModel, DefinitionGroups, DomainModel, FieldModel, ModuleModel, OperationModel, OrganizationModel } from '../../cli/domain-model.js';
 import { IndentWriter, describe, isTypeName, literal, metaBlock, nameOrString, quote, satisfiesLine } from '../kit/dsl.js';
-import { isIdent } from './ident.js';
+import { identToken, isIdent, memberToken, typeNameToken } from './ident.js';
 import { printArgs, printExpression, printLiteral } from './expressions.js';
 
 type Rec = Record<string, unknown>;
@@ -33,9 +33,13 @@ export function printDomain(model: DomainModel): string {
 // Containers
 // ---------------------------------------------------------------------------
 
+/** A definition's or container's head; its name is a `TypeName`, bare or quoted. */
 function head(keyword: string, name: string, c: { description?: string; metadata?: Record<string, unknown> }, extra = ''): string {
-    return `${keyword} ${name}${extra}${describe(c.description)}${metaHead(c.metadata)}`;
+    return `${keyword} ${typeNameToken(name)}${extra}${describe(c.description)}${metaHead(c.metadata)}`;
 }
+
+/** Type names, space- or comma-separated. */
+const typeNames = (names: string[], sep = ' '): string => names.map(typeNameToken).join(sep);
 
 function metaHead(metadata: Record<string, unknown> | undefined): string {
     if (!metadata || !Object.keys(metadata).length) return '';
@@ -50,7 +54,7 @@ function printOrganization(w: IndentWriter, org: OrganizationModel): void {
         satisfiesLine(w, o.satisfies);
         if (org.requirementsSource) w.line(`requirements-source ${quote(org.requirementsSource)}`);
         for (const s of org.subdomains ?? []) {
-            w.line(`subdomain ${s.name} ${s.classification}${describe(s.description)}${metaHead(s.metadata)}`);
+            w.line(`subdomain ${typeNameToken(s.name)} ${s.classification}${describe(s.description)}${metaHead(s.metadata)}`);
         }
         for (const ctx of org.contexts ?? []) {
             w.blank();
@@ -62,13 +66,14 @@ function printOrganization(w: IndentWriter, org: OrganizationModel): void {
 
 function printContext(w: IndentWriter, ctx: ContextModel): void {
     const c = ctx as ContextModel & { satisfies?: string[] };
-    w.block(head('context', ctx.name, ctx, ctx.shortname ? ` (${ctx.shortname})` : ''), () => {
+    const level = ctx.level ? ` ${ctx.level}` : '';
+    w.block(head('context', ctx.name, ctx, `${ctx.shortname ? ` (${identToken(ctx.shortname)})` : ''}${level}`), () => {
         satisfiesLine(w, c.satisfies);
         if (ctx.requirementsSource) w.line(`requirements-source ${quote(ctx.requirementsSource)}`);
-        if (ctx.models?.length) w.line(`models ${ctx.models.join(', ')}`);
+        if (ctx.models?.length) w.line(`models ${typeNames(ctx.models, ', ')}`);
         if (ctx.contextMap?.length) {
             w.block('map', () => {
-                for (const r of ctx.contextMap!) w.line(`${r.direction} ${r.target} : ${r.pattern}`);
+                for (const r of ctx.contextMap!) w.line(`${r.direction} ${typeNameToken(r.target)} : ${r.pattern}`);
             });
         }
         for (const mod of ctx.modules ?? []) {
@@ -88,9 +93,9 @@ function printModule(w: IndentWriter, mod: ModuleModel): void {
     w.block(head('module', mod.name, mod), () => {
         satisfiesLine(w, m.satisfies);
         if (m.requirementsSource) w.line(`requirements-source ${quote(m.requirementsSource)}`);
-        if (mod.exposes?.length) w.line(`exposes { ${mod.exposes.join(' ')} }`);
-        if (mod.requires?.length) w.line(`requires { ${mod.requires.join(' ')} }`);
-        if (mod.dependencies?.length) w.line(`depends on { ${mod.dependencies.join(' ')} }`);
+        if (mod.exposes?.length) w.line(`exposes { ${typeNames(mod.exposes)} }`);
+        if (mod.requires?.length) w.line(`requires { ${typeNames(mod.requires)} }`);
+        if (mod.dependencies?.length) w.line(`depends on { ${typeNames(mod.dependencies)} }`);
         if (mod.definitions) {
             w.blank();
             printGroups(w, mod.definitions);
@@ -146,8 +151,8 @@ export function kindKeyword(c: ConstructModel): string {
 
 /** What follows the name on the head line (`of ValueType`, `for Entity`). */
 export function kindHeadSuffix(c: ConstructModel): string {
-    if (c.kind === 'enum' && c.valueType) return ` of ${c.valueType}`;
-    if (c.kind === 'repository' && c.for) return ` for ${c.for}`;
+    if (c.kind === 'enum' && c.valueType) return ` of ${typeNameToken(String(c.valueType))}`;
+    if (c.kind === 'repository' && c.for) return ` for ${typeNameToken(String(c.for))}`;
     return '';
 }
 
@@ -158,7 +163,7 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
         switch (c.kind) {
             case 'enum':
                 for (const v of (r.values as Rec[]) ?? []) {
-                    w.line(`${v.name}${v.value !== undefined ? ` = ${printLiteral(v.value)}` : ''}${describe(v.description as string | undefined)}`);
+                    w.line(`${memberToken(String(v.name))}${v.value !== undefined ? ` = ${printLiteral(v.value)}` : ''}${describe(v.description as string | undefined)}`);
                 }
                 break;
             case 'value':
@@ -176,9 +181,10 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
                 printInvariantsBlock(w, r.invariants as Rec[] | undefined);
                 break;
             case 'read-only-entity':
-                w.line(sourcedFromLine(r));
+                // absent only under `observed` (no-source)
+                if (r.sourcedFrom !== undefined) w.line(sourcedFromLine(r));
                 if (r.syncedVia) w.line(`synced-via ${r.syncedVia}${refreshOf(r.refresh as Rec | undefined)}`);
-                if (r.projectedBy) w.line(`projected-by ${r.projectedBy}`);
+                if (r.projectedBy) w.line(`projected-by ${typeNameToken(String(r.projectedBy))}`);
                 printIdentity(w, r.identity);
                 printFields(w, c.fields);
                 printReferences(w, r.references as Rec[] | undefined);
@@ -190,7 +196,7 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
                 printDuplicateDetection(w, r.duplicateDetection);
                 printFields(w, c.fields);
                 // 0..n children: an aggregate without any is the cluster of its root alone, and has no block
-                if ((r.entities as string[] | undefined)?.length) w.line(`entities { ${(r.entities as string[]).join(' ')} }`);
+                if ((r.entities as string[] | undefined)?.length) w.line(`entities { ${typeNames(r.entities as string[])} }`);
                 printReferences(w, r.references as Rec[] | undefined);
                 printOperations(w, r.operations as OperationModel[] | undefined, 'entity');
                 printStates(w, r.stateMachines as Rec[] | undefined, r.operations as OperationModel[] | undefined);
@@ -201,52 +207,53 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
                 printFields(w, c.fields);
                 break;
             case 'query':
-                w.line(`reads-from ${r.readsFrom}`);
+                // either absent only under `observed` (no-repository, no-return)
+                if (r.readsFrom !== undefined) w.line(`reads-from ${typeNameToken(String(r.readsFrom))}`);
                 printFields(w, c.fields);
-                w.line(`returns ${r.returns}`);
+                if (r.returns !== undefined) w.line(`returns ${r.returns}`);
                 break;
             case 'event':
             case 'error-event':
-                if (r.about) w.line(`about ${r.about}`);
-                if (r.causedBy) w.line(`caused-by ${r.causedBy}`);
+                if (r.about) w.line(`about ${typeNameToken(String(r.about))}`);
+                if (r.causedBy) w.line(`caused-by ${typeNameToken(String(r.causedBy))}`);
                 printFields(w, c.fields);
                 break;
             case 'external-event':
                 w.line(`from ${nameOrString(String(r.from ?? ''))}`);
-                if (r.about) w.line(`about ${r.about}`);
+                if (r.about) w.line(`about ${typeNameToken(String(r.about))}`);
                 printFields(w, c.fields);
                 break;
             case 'temporal-event':
-                if (r.about) w.line(`about ${r.about}`);
+                if (r.about) w.line(`about ${typeNameToken(String(r.about))}`);
                 w.line(printAnchor(r.anchor as Rec));
                 if (r.guard !== undefined) w.line(`guard { ${printExpression(r.guard)} }`);
                 printFields(w, c.fields);
                 break;
             case 'domain-service':
-                if (Array.isArray(r.calls) && r.calls.length) w.line(`calls { ${(r.calls as string[]).join(' ')} }`);
+                if (Array.isArray(r.calls) && r.calls.length) w.line(`calls { ${typeNames(r.calls as string[])} }`);
                 printOperations(w, (r.operations as OperationModel[] | undefined) ?? [], 'entity');
                 break;
             case 'application-service':
-                if (r.exposedBy) w.line(`exposed-by ${r.exposedBy}`);
+                if (r.exposedBy) w.line(`exposed-by ${typeNameToken(String(r.exposedBy))}`);
                 printOperations(w, (r.operations as OperationModel[] | undefined) ?? [], 'entity');
                 break;
             case 'infrastructure-service':
-                if (r.describedBy) w.line(`described-by ${r.describedBy}`);
+                if (r.describedBy) w.line(`described-by ${typeNameToken(String(r.describedBy))}`);
                 printOperations(w, (r.operations as OperationModel[] | undefined) ?? [], 'signature');
                 break;
             case 'repository':
-                if (r.describedBy) w.line(`described-by ${r.describedBy}`);
+                if (r.describedBy) w.line(`described-by ${typeNameToken(String(r.describedBy))}`);
                 for (const op of (r.operations as OperationModel[]) ?? []) printSignature(w, op);
                 break;
             case 'interface':
                 for (const p of (r.exposes as string[]) ?? []) w.line(`exposes ${p}`);
-                if (r.describes) w.line(`describes ${r.describes}`);
+                if (r.describes) w.line(`describes ${typeNameToken(String(r.describes))}`);
                 for (const op of (r.operations as OperationModel[]) ?? []) printSignature(w, op);
                 break;
             case 'reaction':
-                w.line(`triggered-by ${((r.triggeredBy as string[]) ?? []).join(', ')}`);
+                w.line(`triggered-by ${typeNames((r.triggeredBy as string[]) ?? [], ', ')}`);
                 if (r.guard !== undefined) w.line(`guard { ${printExpression(r.guard)} }`);
-                printAssignments(w, `effects ${r.effects}`, r.arguments as Rec[] | undefined, false);
+                printAssignments(w, `effects ${typeNameToken(String(r.effects))}`, r.arguments as Rec[] | undefined, false);
                 break;
             case 'invariant':
                 w.line(`on ${r.on}`);
@@ -254,7 +261,7 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
                 w.line(`enforcement ${printEnforcement(r.enforcement)}`);
                 break;
             case 'agreement':
-                w.line(`participants { ${((r.participants as string[]) ?? []).join(', ')} }`);
+                w.line(`participants { ${typeNames((r.participants as string[]) ?? [], ', ')} }`);
                 w.line(`predicate { ${printExpression(r.predicate)} }`);
                 printReconciliation(w, r.reconciliation as Rec);
                 break;
@@ -271,7 +278,7 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
 /** `sourced-from Ordering.Product { title = name }`: the source, its entity, the slots it maps. */
 export function sourcedFromLine(r: Rec): string {
     const map = (r.sourceMap as { slot: string; field: string }[] | undefined) ?? [];
-    return `sourced-from ${nameOrString(String(r.sourcedFrom ?? ''))}${r.sourceEntity ? `.${r.sourceEntity}` : ''}${map.length ? ` { ${map.map(m => `${m.slot} = ${m.field}`).join(', ')} }` : ''}`;
+    return `sourced-from ${nameOrString(String(r.sourcedFrom ?? ''))}${r.sourceEntity ? `.${typeNameToken(String(r.sourceEntity))}` : ''}${map.length ? ` { ${map.map(m => `${memberToken(m.slot)} = ${m.field}`).join(', ')} }` : ''}`;
 }
 
 /** ` on change`, ` every "0 6 * * *"`, or nothing: when an asynchronous projection is refreshed. */
@@ -284,7 +291,7 @@ export function refreshOf(refresh: Rec | undefined): string {
 
 function printIdentity(w: IndentWriter, identity: unknown): void {
     const id = identity as { name: string; type: string } | undefined;
-    if (id) w.line(`identity ${id.name} : ${id.type}`);
+    if (id) w.line(`identity ${identToken(id.name)} : ${id.type}`);
 }
 
 function printDuplicateDetection(w: IndentWriter, expr: unknown): void {
@@ -306,7 +313,7 @@ export function printConstraint(c: string): string {
 }
 
 export function fieldLine(f: FieldModel): string {
-    const parts = [`${f.name} : ${f.type}${f.optional ? '?' : ''}`];
+    const parts = [`${memberToken(f.name)} : ${f.type}${f.optional ? '?' : ''}`];
     for (const c of f.constraints ?? []) parts.push(printConstraint(c));
     let s = parts.join(' ') + describe(f.description);
     if (f.satisfies?.length) s += ` satisfies [${f.satisfies.join(', ')}]`;
@@ -324,7 +331,7 @@ function printFields(w: IndentWriter, fields: FieldModel[] | undefined): void {
 }
 
 export function referenceLine(r: Rec): string {
-    return `${r.name} : ${r.target} ${r.cardinality}${describe(r.description as string | undefined)}`;
+    return `${identToken(String(r.name))} : ${typeNameToken(String(r.target))} ${r.cardinality}${describe(r.description as string | undefined)}`;
 }
 
 function printReferences(w: IndentWriter, refs: Rec[] | undefined): void {
@@ -336,12 +343,15 @@ function printReferences(w: IndentWriter, refs: Rec[] | undefined): void {
 
 function printAnchor(a: Rec | undefined): string {
     if (!a) return 'schedule ""';
-    if (a.kind === 'relative') return `reference ${a.reference} offset ${printExpression(a.offset)}`;
+    if (a.kind === 'relative') return `reference ${typeNameToken(String(a.reference))} offset ${printExpression(a.offset)}`;
     if (a.kind === 'absolute') return `instant ${a.instant}`;
     return `schedule ${quote(String(a.schedule ?? ''))}`;
 }
 
+/** The normalizer spells a compensation `compensation(Command)`; the DSL writes `compensation Command`. */
 export function printEnforcement(e: unknown): string {
+    const m = /^compensation\((.*)\)$/.exec(String(e ?? ''));
+    if (m) return `compensation ${typeNameToken(m[1])}`;
     return String(e ?? 'rejection');
 }
 
@@ -376,7 +386,7 @@ function triggerOf(on: string, operations: OperationModel[] | undefined): string
 
 function opHead(op: OperationModel): string {
     const ret = op.returns ? ` : ${op.returns}` : '';
-    const base = op.on ? `${quote(op.name)} on ${op.on}` : `${identOrString(op.name)}(${params(op)})${ret}`;
+    const base = op.on ? `${quote(op.name)} on ${typeNameToken(op.on)}` : `${identToken(op.name)}(${params(op)})${ret}`;
     return `${base}${describe(op.description)}${metaHead(op.metadata)}`;
 }
 
@@ -438,7 +448,7 @@ export function printClause(w: IndentWriter, c: Rec): void {
             w.block(h, () => {
                 satisfiesLine(w, idsOf(c.satisfies));
                 for (const e of (c.exprs as unknown[]) ?? []) w.line(printExpression(e));
-            }, ` rejects ${quote(String(c.reason ?? ''))}${c.raising ? ` raising ${c.raising}` : ''}`);
+            }, ` rejects ${quote(String(c.reason ?? ''))}${c.raising ? ` raising ${typeNameToken(String(c.raising))}` : ''}`);
             return;
         }
         case 'postcondition': {
@@ -450,14 +460,14 @@ export function printClause(w: IndentWriter, c: Rec): void {
             return;
         }
         case 'resolves':
-            w.line(`resolves ${c.type} from ${c.source}`);
+            w.line(`resolves ${typeNameToken(String(c.type))} from ${c.source}`);
             return;
         case 'creates':
         case 'sets':
-            printAssignments(w, `${c.kind} ${c.type}`, c.assignments as Rec[] | undefined, true);
+            printAssignments(w, `${c.kind} ${typeNameToken(String(c.type))}`, c.assignments as Rec[] | undefined, true);
             return;
         case 'emits':
-            printAssignments(w, `emits ${c.event}`, c.assignments as Rec[] | undefined, false);
+            printAssignments(w, `emits ${typeNameToken(String(c.event))}`, c.assignments as Rec[] | undefined, false);
             return;
         case 'serviceCall':
             w.line(`${c.path}(${printArgs(c.args)})${describe(c.description as string | undefined)}`);
@@ -481,7 +491,7 @@ function printAssignments(w: IndentWriter, headText: string, assignments: Rec[] 
         return;
     }
     w.block(headText, () => {
-        for (const a of assignments) w.line(`${a.field} = ${printExpression(a.value)}`);
+        for (const a of assignments) w.line(`${identToken(String(a.field))} = ${printExpression(a.value)}`);
     });
 }
 
@@ -510,10 +520,10 @@ export function printStates(w: IndentWriter, machines: Rec[] | undefined, operat
     if (!machines?.length) return;
     w.block('states', () => {
         for (const m of machines) {
-            w.block(`machine ${m.name}${describe(m.description as string | undefined)}${metaHead(m.metadata as Record<string, unknown> | undefined)}`, () => {
+            w.block(`machine ${typeNameToken(String(m.name))}${describe(m.description as string | undefined)}${metaHead(m.metadata as Record<string, unknown> | undefined)}`, () => {
                 satisfiesLine(w, m.satisfies as string[] | undefined);
                 for (const s of (m.states as Rec[]) ?? []) {
-                    const h = `${s.kind ?? 'state'} ${s.name}${describe(s.description as string | undefined)}${metaHead(s.metadata as Record<string, unknown> | undefined)}`;
+                    const h = `${s.kind ?? 'state'} ${memberToken(String(s.name))}${describe(s.description as string | undefined)}${metaHead(s.metadata as Record<string, unknown> | undefined)}`;
                     const inv = s.invariants as Rec[] | undefined;
                     const sat = s.satisfies as string[] | undefined;
                     if (inv?.length || sat?.length) {
@@ -526,7 +536,7 @@ export function printStates(w: IndentWriter, machines: Rec[] | undefined, operat
                     }
                 }
                 for (const t of (m.transitions as Rec[]) ?? []) {
-                    const h = `${t.from} --> ${t.to} on ${triggerOf(String(t.on), operations)}${describe(t.description as string | undefined)}${metaHead(t.metadata as Record<string, unknown> | undefined)}`;
+                    const h = `${t.from === '[*]' ? '[*]' : memberToken(String(t.from))} --> ${memberToken(String(t.to))} on ${triggerOf(String(t.on), operations)}${describe(t.description as string | undefined)}${metaHead(t.metadata as Record<string, unknown> | undefined)}`;
                     const conds = t.conditions as Rec[] | undefined;
                     const emits = t.emits as Rec[] | undefined;
                     const sat = t.satisfies as string[] | undefined;
@@ -557,7 +567,7 @@ export function printInvariantsBlock(w: IndentWriter, invariants: Rec[] | undefi
     w.block('invariants', () => {
         for (const inv of invariants) {
             const p = inv.params as string[] | undefined;
-            const h = `${inv.name}${p ? `(${p.join(', ')})` : ''}${describe(inv.description as string | undefined)}${metaHead(inv.metadata as Record<string, unknown> | undefined)}`;
+            const h = `${identToken(String(inv.name))}${p ? `(${p.join(', ')})` : ''}${describe(inv.description as string | undefined)}${metaHead(inv.metadata as Record<string, unknown> | undefined)}`;
             w.block(h, () => {
                 satisfiesLine(w, inv.satisfies as string[] | undefined);
                 w.line(printExpression(inv.expression));
@@ -580,12 +590,12 @@ export function invariantsIsland(invariants: Rec[] | undefined): string | undefi
 
 export function printReconciliation(w: IndentWriter, r: Rec | undefined): void {
     if (!r) return;
-    w.block(`reconciliation ${r.name}${describe(r.description as string | undefined)}${metaHead(r.metadata as Record<string, unknown> | undefined)}`, () => {
+    w.block(`reconciliation ${typeNameToken(String(r.name))}${describe(r.description as string | undefined)}${metaHead(r.metadata as Record<string, unknown> | undefined)}`, () => {
         satisfiesLine(w, r.satisfies as string[] | undefined);
         const trig = (r.trigger as Rec) ?? {};
-        w.line(trig.schedule !== undefined ? `trigger schedule ${quote(String(trig.schedule))}` : `trigger event ${((trig.events as string[]) ?? []).join(', ')}`);
+        w.line(trig.schedule !== undefined ? `trigger schedule ${quote(String(trig.schedule))}` : `trigger event ${typeNames((trig.events as string[]) ?? [], ', ')}`);
         w.line(`detection ${r.detection}`);
-        w.line(`compensation { ${((r.compensation as string[]) ?? []).join(', ')} }`);
+        w.line(`compensation { ${typeNames((r.compensation as string[]) ?? [], ', ')} }`);
         if (r.coordination) w.line(`coordination ${r.coordination}`);
         const esc = r.escalation as Rec | Rec[] | undefined;
         if (esc) {
@@ -597,7 +607,7 @@ export function printReconciliation(w: IndentWriter, r: Rec | undefined): void {
             w.block(`escalation${describe(desc)}${metaHead(meta)}`, () => {
                 satisfiesLine(w, sat);
                 for (const s of steps) {
-                    w.block(`step ${s.name}${describe(s.description as string | undefined)}${metaHead(s.metadata as Record<string, unknown> | undefined)}`, () => {
+                    w.block(`step ${identToken(String(s.name))}${describe(s.description as string | undefined)}${metaHead(s.metadata as Record<string, unknown> | undefined)}`, () => {
                         satisfiesLine(w, s.satisfies as string[] | undefined);
                         w.line(`when { ${printExpression(s.when)} }`);
                         w.line(`action ${printAction(s.action as Rec)}`);
@@ -614,7 +624,7 @@ function printAction(a: Rec | undefined): string {
         case 'retry':
             return `retry(${a.count})`;
         case 'compensate':
-            return `compensate { ${((a.commands as string[]) ?? []).join(', ')} }`;
+            return `compensate { ${typeNames((a.commands as string[]) ?? [], ', ')} }`;
         case 'alert':
             return `alert ${quote(String(a.message ?? ''))}`;
         case 'manual':

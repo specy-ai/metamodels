@@ -20,6 +20,7 @@
  *   { kind: 'duration', amount, unit }      30 minutes, 24h (a short unit adjacent to its number)
  *   { kind: 'call', path, args? }           args: { args: [expression | { kind: 'named', name, value }] }
  *   { kind: 'string', value }               a quoted text
+ *   { kind: 'opaque', text }                opaque "…" (an observed context only)
  *   { kind: 'null' } | { value: string | number | boolean }   literals
  *   { path }                                a dot path
  *   { first, more? }                        [ array literal ]
@@ -77,6 +78,8 @@ export function printExpression(e: unknown): string {
             return `${p(n.path)}(${printArgs(n.args)})`;
         case 'null':
             return 'null';
+        case 'opaque':
+            return `opaque ${printLiteral(String(n.text ?? ''))}`;
         case 'string':
             return printLiteral(String(n.value ?? ''));
         case 'number':

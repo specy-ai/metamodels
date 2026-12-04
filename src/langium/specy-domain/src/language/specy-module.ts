@@ -45,6 +45,7 @@ import { registerSynthValidationChecks } from './specy-synth-validator.js';
 import { SpecyPrdModule, registerPrdValidationChecks, type SpecyPrdServices } from './specy-prd-module.js';
 import { SpecySysreqModule, registerSysreqValidationChecks, type SpecySysreqServices } from './specy-sysreq-module.js';
 import { SpecyArchitectureModule, registerArchitectureValidationChecks, type SpecyArchitectureServices } from './specy-architecture-module.js';
+import { SpecyValueConverterModule } from './specy-value-converter.js';
 
 export interface SpecyServices {
     shared: LangiumSharedCoreServices;
@@ -59,9 +60,9 @@ export interface SpecyServices {
 export function createSpecyServices(context: DefaultSharedCoreModuleContext): SpecyServices {
     const shared = inject(createDefaultSharedCoreModule(context), SpecyDomainGeneratedSharedModule);
     const SpecyDomain = inject(createDefaultCoreModule({ shared }), SpecyDomainGeneratedModule, SpecyDomainModule);
-    const SpecySynth = inject(createDefaultCoreModule({ shared }), SpecySynthGeneratedModule, SpecySynthModule);
+    const SpecySynth = inject(createDefaultCoreModule({ shared }), SpecySynthGeneratedModule, SpecySynthModule, SpecyValueConverterModule);
     const SpecyPrd = inject(createDefaultCoreModule({ shared }), SpecyPrdGeneratedModule, SpecyPrdModule);
-    const SpecySysreq = inject(createDefaultCoreModule({ shared }), SpecySysreqGeneratedModule, SpecySysreqModule);
+    const SpecySysreq = inject(createDefaultCoreModule({ shared }), SpecySysreqGeneratedModule, SpecySysreqModule, SpecyValueConverterModule);
     const SpecyArchitecture = inject(createDefaultCoreModule({ shared }), SpecyArchitectureGeneratedModule, SpecyArchitectureModule);
     for (const s of [SpecyDomain, SpecySynth, SpecyPrd, SpecySysreq, SpecyArchitecture] as LangiumCoreServices[]) {
         shared.ServiceRegistry.register(s);
@@ -87,9 +88,9 @@ export interface SpecyLspServices {
 export function createSpecyLspServices(context: DefaultSharedModuleContext): SpecyLspServices {
     const shared = inject(createDefaultSharedModule(context), SpecyDomainGeneratedSharedModule, SpecyDomainSharedLspModule);
     const SpecyDomain = inject(createDefaultModule({ shared }), SpecyDomainGeneratedModule, SpecyDomainLspModule);
-    const SpecySynth = inject(createDefaultModule({ shared }), SpecySynthGeneratedModule, SpecySynthLspModule);
+    const SpecySynth = inject(createDefaultModule({ shared }), SpecySynthGeneratedModule, SpecySynthLspModule, SpecyValueConverterModule);
     const SpecyPrd = inject(createDefaultModule({ shared }), SpecyPrdGeneratedModule, SpecyPrdModule);
-    const SpecySysreq = inject(createDefaultModule({ shared }), SpecySysreqGeneratedModule, SpecySysreqModule);
+    const SpecySysreq = inject(createDefaultModule({ shared }), SpecySysreqGeneratedModule, SpecySysreqModule, SpecyValueConverterModule);
     const SpecyArchitecture = inject(createDefaultModule({ shared }), SpecyArchitectureGeneratedModule, SpecyArchitectureModule);
     for (const s of [SpecyDomain, SpecySynth, SpecyPrd, SpecySysreq, SpecyArchitecture] as LangiumServices[]) {
         shared.ServiceRegistry.register(s);

@@ -94,7 +94,7 @@ export class DomainAstIndex {
 
     /** Identity and fields: what a population's clock may name. */
     columnsOf(c: RowSource): AstNode[] {
-        return isEntityLike(c) ? [c.identity, ...c.fields.fields] : [...c.fields.fields];
+        return isEntityLike(c) ? [...(c.identity ? [c.identity] : []), ...c.fields.fields] : [...c.fields.fields];
     }
 
     machinesOf(c: AstNode | undefined): ast.StateMachineDef[] {
@@ -145,7 +145,7 @@ export class DomainAstIndex {
 
     /** What the next path segment may name after `node`. */
     membersOf(node: AstNode | undefined): AstNode[] {
-        if (isEntityLike(node)) return [node.identity, ...node.fields.fields, ...(node.references?.refs ?? []), ...this.machinesOf(node)];
+        if (isEntityLike(node)) return [...(node.identity ? [node.identity] : []), ...node.fields.fields, ...(node.references?.refs ?? []), ...this.machinesOf(node)];
         if (ast.isValueDef(node)) return [...node.fields.fields];
         if (ast.isFieldDecl(node) || ast.isIdentityDecl(node)) {
             const t = this.typeOf(node.type);
@@ -292,10 +292,11 @@ export function previousOf(step: ast.SynthPathStep): AstNode | undefined {
  */
 export function modelSourceOf(copy: ast.CopyDecl | undefined): ast.EntityDef | ast.AggregateDef | undefined {
     const target = copy?.target?.ref;
-    if (!ast.isReadOnlyEntityDef(target) || target.sourcedFrom.entity === undefined) return undefined;
-    const root = AstUtils.findRootNode(target);
-    const context = AstUtils.streamAllContents(root).find(n => ast.isContextDef(n) && n.name === target.sourcedFrom.source);
-    return context ? (AstUtils.streamAllContents(context).find(n => (ast.isEntityDef(n) || ast.isAggregateDef(n)) && n.name === target.sourcedFrom.entity) as ast.EntityDef | ast.AggregateDef | undefined) : undefined;
+    const from = ast.isReadOnlyEntityDef(target) ? target.sourcedFrom : undefined;
+    if (!from || from.entity === undefined) return undefined;
+    const root = AstUtils.findRootNode(target!);
+    const context = AstUtils.streamAllContents(root).find(n => ast.isContextDef(n) && n.name === from.source);
+    return context ? (AstUtils.streamAllContents(context).find(n => (ast.isEntityDef(n) || ast.isAggregateDef(n)) && n.name === from.entity) as ast.EntityDef | ast.AggregateDef | undefined) : undefined;
 }
 
 /** The construct a given's rows are rows of: the entity or value type, or an enum's value type. */

@@ -47,6 +47,8 @@ EXAMPLES=(
   "examples/ecommerce/v2/orders.domain"
   "examples/trainings/trainings.domain"
   "examples/retail-media/retail-media.domain"
+  "examples/observed/java/orders.domain"
+  "examples/observed/typescript/orders.domain"
   "examples/url-shortener/url-shortener.arch"
   "examples/retail-media/retail-media.arch"
   "examples/ecommerce/v2/orders.synth"

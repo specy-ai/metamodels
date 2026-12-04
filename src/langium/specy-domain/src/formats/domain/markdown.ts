@@ -42,6 +42,7 @@ import {
     type Section,
 } from '../kit/markdown-reader.js';
 import { printExpression } from './expressions.js';
+import { identToken, memberToken, typeNameToken } from './ident.js';
 import {
     GROUP_ORDER,
     fieldLine,
@@ -96,6 +97,15 @@ export const DEFINITION_KINDS: KindSpec[] = [
 
 const ALL_KINDS = [...CONTAINER_KINDS, ...DEFINITION_KINDS];
 
+/** Type names, as the DSL writes them (bare or `@"…"`). */
+const typeNames = (names: string[] | undefined): string[] | undefined => names?.map(typeNameToken);
+
+/** A name at the start of a text: a quoted name `@"…"` (which may hold spaces), else the first word. */
+const NAME = '(@"[^"]*"|\\S+)';
+function firstName(text: string): string {
+    return new RegExp(`^${NAME}`).exec(text.trim())?.[1] ?? '';
+}
+
 // ---------------------------------------------------------------------------
 // Writer
 // ---------------------------------------------------------------------------
@@ -118,25 +128,25 @@ function writeCommon(w: MarkdownWriter, c: { description?: string; satisfies?: s
 
 function writeOrganization(w: MarkdownWriter, org: OrganizationModel, level: number): void {
     const o = org as OrganizationModel & { satisfies?: string[] };
-    w.heading(level, `organization ${org.name}`);
+    w.heading(level, `organization ${typeNameToken(org.name)}`);
     writeCommon(w, o);
     w.label('Requirements source', org.requirementsSource);
     w.labelList(
         'Subdomains',
-        org.subdomains?.map(s => `${s.name} ${code(s.classification)}${s.description ? ` — ${literal(s.description)}` : ''}${s.metadata && Object.keys(s.metadata).length ? ` · meta: ${metaPairs(s.metadata)}` : ''}`),
+        org.subdomains?.map(s => `${typeNameToken(s.name)} ${code(s.classification)}${s.description ? ` — ${literal(s.description)}` : ''}${s.metadata && Object.keys(s.metadata).length ? ` · meta: ${metaPairs(s.metadata)}` : ''}`),
     );
     for (const ctx of org.contexts ?? []) writeContext(w, ctx, level + 1);
 }
 
 function writeContext(w: MarkdownWriter, ctx: ContextModel, level: number): void {
     const c = ctx as ContextModel & { satisfies?: string[] };
-    w.heading(level, `context ${ctx.name}${ctx.shortname ? ` (${ctx.shortname})` : ''}`);
+    w.heading(level, `context ${typeNameToken(ctx.name)}${ctx.shortname ? ` (${identToken(ctx.shortname)})` : ''}${ctx.level ? ` ${ctx.level}` : ''}`);
     writeCommon(w, c);
     w.label('Requirements source', ctx.requirementsSource);
-    w.labelInline('Models', ctx.models);
+    w.labelInline('Models', typeNames(ctx.models));
     w.labelList(
         'Context map',
-        ctx.contextMap?.map(r => `${r.direction} ${r.target} : ${r.pattern}`),
+        ctx.contextMap?.map(r => `${r.direction} ${typeNameToken(r.target)} : ${r.pattern}`),
     );
     // The context's own definitions come before its modules, at the modules' level:
     // a heading hierarchy has no other way to keep them out of the last module.
@@ -146,12 +156,12 @@ function writeContext(w: MarkdownWriter, ctx: ContextModel, level: number): void
 
 function writeModule(w: MarkdownWriter, mod: ModuleModel, level: number): void {
     const m = mod as ModuleModel & { satisfies?: string[]; requirementsSource?: string };
-    w.heading(level, `module ${mod.name}`);
+    w.heading(level, `module ${typeNameToken(mod.name)}`);
     writeCommon(w, m);
     w.label('Requirements source', m.requirementsSource);
-    w.labelInline('Exposes', mod.exposes);
-    w.labelInline('Requires', mod.requires);
-    w.labelInline('Depends on', mod.dependencies);
+    w.labelInline('Exposes', typeNames(mod.exposes));
+    w.labelInline('Requires', typeNames(mod.requires));
+    w.labelInline('Depends on', typeNames(mod.dependencies));
     if (mod.definitions) writeGroups(w, mod.definitions, level + 1);
 }
 
@@ -174,7 +184,7 @@ function writeFields(w: MarkdownWriter, fields: FieldModel[] | undefined): void 
     w.table(
         header,
         fields.map(f => {
-            const row = [f.name, code(`${f.type}${f.optional ? '?' : ''}`), (f.constraints ?? []).map(printConstraint).join(' '), literal(f.description ?? '')];
+            const row = [memberToken(f.name), code(`${f.type}${f.optional ? '?' : ''}`), (f.constraints ?? []).map(printConstraint).join(' '), literal(f.description ?? '')];
             return withSatisfies ? [...row, (f.satisfies ?? []).join(', ')] : row;
         }),
     );
@@ -182,13 +192,13 @@ function writeFields(w: MarkdownWriter, fields: FieldModel[] | undefined): void 
 
 function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): void {
     const r = c as ConstructModel & Rec;
-    w.heading(level, `${kindKeyword(c)} ${c.name}${kindHeadSuffix(c)}`);
+    w.heading(level, `${kindKeyword(c)} ${typeNameToken(c.name)}${kindHeadSuffix(c)}`);
     writeCommon(w, c);
     const id = r.identity as { name: string; type: string } | undefined;
     const islands: (string | undefined)[] = [];
     switch (c.kind) {
         case 'enum':
-            w.list(((r.values as Rec[]) ?? []).map(v => `${v.name}${v.value !== undefined ? ` = ${literalText(v.value)}` : ''}${v.description ? ` — ${literal(String(v.description))}` : ''}`));
+            w.list(((r.values as Rec[]) ?? []).map(v => `${memberToken(String(v.name))}${v.value !== undefined ? ` = ${literalText(v.value)}` : ''}${v.description ? ` — ${literal(String(v.description))}` : ''}`));
             break;
         case 'value':
             writeFields(w, c.fields);
@@ -196,75 +206,75 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
             break;
         case 'entity':
         case 'aggregate':
-            if (id) w.label('Identity', code(`${id.name} : ${id.type}`));
+            if (id) w.label('Identity', code(`${identToken(id.name)} : ${id.type}`));
             if (r.duplicateDetection !== undefined) w.label('Duplicate detection', code(printExpression(r.duplicateDetection)));
             writeFields(w, c.fields);
-            if (c.kind === 'aggregate') w.labelInline('Entities', r.entities as string[] | undefined);
+            if (c.kind === 'aggregate') w.labelInline('Entities', typeNames(r.entities as string[] | undefined));
             writeReferences(w, r.references as Rec[] | undefined);
             islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'entity'), statesIsland(r.stateMachines as Rec[] | undefined, r.operations as OperationModel[] | undefined), invariantsIsland(r.invariants as Rec[] | undefined));
             break;
         case 'read-only-entity':
-            w.label('Sourced from', r.sourcedFrom === undefined ? undefined : r.sourceEntity ? `${r.sourcedFrom}.${r.sourceEntity}` : (r.sourcedFrom as string));
+            w.label('Sourced from', r.sourcedFrom === undefined ? undefined : r.sourceEntity ? `${r.sourcedFrom}.${typeNameToken(String(r.sourceEntity))}` : (r.sourcedFrom as string));
             w.labelList('Source map', (r.sourceMap as { slot: string; field: string }[] | undefined)?.map(m => code(`${m.slot} = ${m.field}`)));
             w.label('Synced via', r.syncedVia === undefined ? undefined : `${r.syncedVia}${refreshOf(r.refresh as Rec | undefined)}`);
-            w.label('Projected by', r.projectedBy as string | undefined);
-            if (id) w.label('Identity', code(`${id.name} : ${id.type}`));
+            w.label('Projected by', r.projectedBy === undefined ? undefined : typeNameToken(String(r.projectedBy)));
+            if (id) w.label('Identity', code(`${identToken(id.name)} : ${id.type}`));
             writeFields(w, c.fields);
             writeReferences(w, r.references as Rec[] | undefined);
             islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'safe'), invariantsIsland(r.invariants as Rec[] | undefined));
             break;
         case 'command':
-            if (id) w.label('Identity', code(`${id.name} : ${id.type}`));
+            if (id) w.label('Identity', code(`${identToken(id.name)} : ${id.type}`));
             writeFields(w, c.fields);
             break;
         case 'query':
-            w.label('Reads from', r.readsFrom as string | undefined);
+            w.label('Reads from', r.readsFrom === undefined ? undefined : typeNameToken(String(r.readsFrom)));
             writeFields(w, c.fields);
             w.label('Returns', code(r.returns as string | undefined));
             break;
         case 'event':
         case 'error-event':
-            w.label('About', r.about as string | undefined);
-            w.label('Caused by', r.causedBy as string | undefined);
+            w.label('About', r.about === undefined ? undefined : typeNameToken(String(r.about)));
+            w.label('Caused by', r.causedBy === undefined ? undefined : typeNameToken(String(r.causedBy)));
             writeFields(w, c.fields);
             break;
         case 'external-event':
             w.label('From', r.from as string | undefined);
-            w.label('About', r.about as string | undefined);
+            w.label('About', r.about === undefined ? undefined : typeNameToken(String(r.about)));
             writeFields(w, c.fields);
             break;
         case 'temporal-event':
-            w.label('About', r.about as string | undefined);
+            w.label('About', r.about === undefined ? undefined : typeNameToken(String(r.about)));
             w.label('Anchor', code(anchorText(r.anchor as Rec)));
             if (r.guard !== undefined) w.label('Guard', code(printExpression(r.guard)));
             writeFields(w, c.fields);
             break;
         case 'domain-service':
-            w.labelInline('Calls', r.calls as string[] | undefined);
+            w.labelInline('Calls', typeNames(r.calls as string[] | undefined));
             islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'entity'));
             break;
         case 'application-service':
-            w.label('Exposed by', r.exposedBy as string | undefined);
+            w.label('Exposed by', r.exposedBy === undefined ? undefined : typeNameToken(String(r.exposedBy)));
             islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'entity'));
             break;
         case 'infrastructure-service':
-            w.label('Described by', r.describedBy as string | undefined);
+            w.label('Described by', r.describedBy === undefined ? undefined : typeNameToken(String(r.describedBy)));
             islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'signature'));
             break;
         case 'repository':
-            w.label('Described by', r.describedBy as string | undefined);
+            w.label('Described by', r.describedBy === undefined ? undefined : typeNameToken(String(r.describedBy)));
             islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'signature'));
             break;
         case 'interface':
             w.labelList('Exposes', (r.exposes as string[] | undefined)?.map(code));
-            w.label('Describes', r.describes as string | undefined);
+            w.label('Describes', r.describes === undefined ? undefined : typeNameToken(String(r.describes)));
             islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'signature'));
             break;
         case 'reaction':
-            w.labelInline('Triggered by', r.triggeredBy as string[] | undefined);
+            w.labelInline('Triggered by', typeNames(r.triggeredBy as string[] | undefined));
             if (r.guard !== undefined) w.label('Guard', code(printExpression(r.guard)));
-            w.label('Effects', r.effects as string | undefined);
-            w.labelList('Arguments', (r.arguments as Rec[] | undefined)?.map(a => code(`${a.field} = ${printExpression(a.value)}`)));
+            w.label('Effects', r.effects === undefined ? undefined : typeNameToken(String(r.effects)));
+            w.labelList('Arguments', (r.arguments as Rec[] | undefined)?.map(a => code(`${identToken(String(a.field))} = ${printExpression(a.value)}`)));
             break;
         case 'invariant':
             w.label('On', code(r.on as string | undefined));
@@ -272,7 +282,7 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
             w.label('Enforcement', r.enforcement as string | undefined);
             break;
         case 'agreement':
-            w.labelInline('Participants', r.participants as string[] | undefined);
+            w.labelInline('Participants', typeNames(r.participants as string[] | undefined));
             w.label('Predicate', code(printExpression(r.predicate)));
             islands.push(reconciliationIsland(r.reconciliation as Rec | undefined));
             break;
@@ -285,13 +295,13 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
 function writeReferences(w: MarkdownWriter, refs: Rec[] | undefined): void {
     w.labelList(
         'References',
-        refs?.map(r => `${code(`${r.name} : ${r.target} ${r.cardinality}`)}${r.description ? ` — ${literal(String(r.description))}` : ''}`),
+        refs?.map(r => `${code(`${identToken(String(r.name))} : ${typeNameToken(String(r.target))} ${r.cardinality}`)}${r.description ? ` — ${literal(String(r.description))}` : ''}`),
     );
 }
 
 function anchorText(a: Rec | undefined): string {
     if (!a) return '';
-    if (a.kind === 'relative') return `reference ${a.reference} offset ${printExpression(a.offset)}`;
+    if (a.kind === 'relative') return `reference ${typeNameToken(String(a.reference))} offset ${printExpression(a.offset)}`;
     if (a.kind === 'absolute') return `instant ${a.instant}`;
     return `schedule ${quote(String(a.schedule ?? ''))}`;
 }
@@ -382,6 +392,8 @@ function collectParts(blocks: Block[]): Parts {
 
 class DomainReader {
     readonly b = new DslBuilder('  ');
+    /** The level of the context being read: under `observed`, a clause strict requires may be absent. */
+    private level: 'strict' | 'observed' = 'strict';
 
     constructor(private readonly header: Record<string, string>) {}
 
@@ -466,14 +478,17 @@ class DomainReader {
         const line = section.heading!.line;
         let name = rest;
         let suffix = '';
+        const outer = this.level;
         if (kind === 'context') {
-            const m = /^(\S+)\s*\(\s*([^)]+)\s*\)\s*$/.exec(rest);
+            // `context Name (short) observed`: the shortname and the level are both optional
+            const m = new RegExp(`^${NAME}(?:\\s*\\(\\s*([^)]+?)\\s*\\))?(?:\\s+(strict|observed))?\\s*$`).exec(unquoteCode(rest));
             if (m) {
                 name = m[1];
-                suffix = ` (${m[2].trim()})`;
+                suffix = `${m[2] ? ` (${m[2]})` : ''}${m[3] ? ` ${m[3]}` : ''}`;
+                this.level = m[3] === 'observed' ? 'observed' : 'strict';
             }
         }
-        name = unquoteCode(name).split(/\s+/)[0];
+        name = firstName(unquoteCode(name));
         this.b.blank();
         this.b.open(this.headText(kind, name, parts, suffix), line);
         this.satisfies(parts);
@@ -518,6 +533,7 @@ class DomainReader {
         this.emitChildren(section, undefined);
         this.b.close(line);
         this.b.blank();
+        this.level = outer;
     }
 
     private rawList(l: Parts['labels'][number] | undefined): string[] {
@@ -541,19 +557,19 @@ class DomainReader {
         let name = unquoteCode(rest);
         let suffix = '';
         if (kind === 'enum') {
-            const m = /^(\S+)\s+of\s+(\S+)/i.exec(name);
+            const m = new RegExp(`^${NAME}\\s+of\\s+${NAME}`, 'i').exec(name);
             if (m) {
                 name = m[1];
                 suffix = ` of ${m[2]}`;
             }
         } else if (kind === 'repository' || kind === 'read-only repository') {
-            const m = /^(\S+)\s+for\s+(\S+)/i.exec(name);
+            const m = new RegExp(`^${NAME}\\s+for\\s+${NAME}`, 'i').exec(name);
             if (m) {
                 name = m[1];
                 suffix = ` for ${m[2]}`;
             }
         }
-        name = name.split(/\s+/)[0];
+        name = firstName(name);
         if (kind === 'enum' && !suffix) {
             const of = this.take(parts, 'of', 'value type', 'values of');
             if (of) suffix = ` of ${unquoteCode(of.value)}`;
@@ -613,7 +629,7 @@ class DomainReader {
                     // Context.Entity: the source entity of a context of the model
                     const qualified = /^([A-Z][a-zA-Z0-9]*)\.([A-Z][a-zA-Z0-9]*)$/.exec(unquoteCode(stripInline(src.value)));
                     this.b.line(`sourced-from ${qualified ? `${qualified[1]}.${qualified[2]}` : nameToken(src.value)}${block}`, src.line);
-                } else this.b.error(line, `read-only entity ${name} needs a **Sourced from:** line`, 'MD-SOURCED-FROM');
+                } else if (this.level === 'strict') this.b.error(line, `read-only entity ${name} needs a **Sourced from:** line`, 'MD-SOURCED-FROM');
                 const sync = this.take(parts, 'synced via', 'sync');
                 if (sync) this.b.line(`synced-via ${stripInline(sync.value)}`, sync.line);
                 const proj = this.take(parts, 'projected by', 'projection', 'adapter');
@@ -631,11 +647,11 @@ class DomainReader {
             case 'query': {
                 const rf = this.take(parts, 'reads from', 'repository', 'reads');
                 if (rf) this.b.line(`reads-from ${unquoteCode(rf.value)}`, rf.line);
-                else this.b.error(line, `query ${name} needs a **Reads from:** line`, 'MD-READS-FROM');
+                else if (this.level === 'strict') this.b.error(line, `query ${name} needs a **Reads from:** line`, 'MD-READS-FROM');
                 this.fields(parts, line, true);
                 const ret = this.take(parts, 'returns', 'return type', 'result');
                 if (ret) this.b.line(`returns ${unquoteCode(ret.value)}`, ret.line);
-                else this.b.error(line, `query ${name} needs a **Returns:** line`, 'MD-RETURNS');
+                else if (this.level === 'strict') this.b.error(line, `query ${name} needs a **Returns:** line`, 'MD-RETURNS');
                 break;
             }
             case 'event':
@@ -793,7 +809,7 @@ class DomainReader {
         for (const item of items) {
             const { head, tail } = splitDash(item);
             const h = unquoteCode(stripInline(head));
-            const m = /^(\S+)\s*:\s*(\S+)\s+(\d+\.\.(?:\d+|[nN*]))\s*$/.exec(h);
+            const m = new RegExp(`^${NAME}\\s*:\\s*${NAME}\\s+(\\d+\\.\\.(?:\\d+|[nN*]))\\s*$`).exec(h);
             if (m) this.b.line(`${m[1]} : ${m[2]} ${m[3].replace('*', 'n')}${tail ? ` :: ${quote(stripInline(tail))}` : ''}`, refs!.line);
             else this.b.unmapped({ line: refs!.line }, `reference "${item}"`, 'expected "name : Target 1..n — description"');
         }
@@ -825,7 +841,7 @@ class DomainReader {
         for (const item of items) {
             const { head, tail } = splitDash(item);
             const h = unquoteCode(stripInline(head));
-            const m = /^([A-Za-z_][\w]*)\s*(?:=\s*(.+))?$/.exec(h);
+            const m = /^(@"[^"]*"|[A-Za-z_][\w]*)\s*(?:=\s*(.+))?$/.exec(h);
             if (m) this.b.line(`${m[1]}${m[2] !== undefined ? ` = ${literalToken(m[2].trim())}` : ''}${tail ? ` :: ${quote(stripInline(tail))}` : ''}`, at);
             else this.b.unmapped({ line: at }, `enum value "${item}"`, 'expected "name [= value] — description"');
         }

@@ -622,7 +622,7 @@ function checkCopy(index: DomainAstIndex, c: ast.CopyDecl, populations: Set<stri
     // what the model's read-only entity says of its projection: its source entity, its map, its refresh
     const modelSource = modelSourceOf(c);
     const model = ast.isReadOnlyEntityDef(target) ? target : undefined;
-    const named = model?.sourcedFrom.entity !== undefined ? `${model.sourcedFrom.source}.${model.sourcedFrom.entity}` : undefined;
+    const named = model?.sourcedFrom?.entity !== undefined ? `${model.sourcedFrom.source}.${model.sourcedFrom.entity}` : undefined;
     if (c.source === undefined && !modelSource) {
         return void accept('error', `${t} from <Entity>: say which entity ${t} copies${model ? `, or let the model say it, sourced-from <Context>.<Entity> on ${t}` : ''}.`, at('target'));
     }
@@ -638,7 +638,7 @@ function checkCopy(index: DomainAstIndex, c: ast.CopyDecl, populations: Set<stri
     /** The source field the model gives a slot: its map's, else the field of its name, once the model names the source entity. */
     const mapped = (slot: string): string | undefined => {
         if (!model || !modelSource) return undefined;
-        const entry = model.sourcedFrom.map.find(m => m.slot === slot);
+        const entry = model.sourcedFrom?.map.find(m => m.slot === slot);
         if (entry) return entry.field;
         return index.membersOf(modelSource).some(m => (m as { name?: string }).name === slot) ? slot : undefined;
     };

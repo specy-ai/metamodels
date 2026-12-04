@@ -20,6 +20,7 @@ import {
 import { SpecyDomainGeneratedModule, SpecyDomainGeneratedSharedModule } from '../generated/module.js';
 import { SpecyDomainNodeKindProvider } from './specy-domain-node-kind-provider.js';
 import { SpecyDomainValidator, registerValidationChecks } from './specy-domain-validator.js';
+import { SpecyValueConverter } from './specy-value-converter.js';
 
 /**
  * Declaration of custom services.
@@ -39,6 +40,9 @@ export type SpecyDomainServices = LangiumCoreServices & SpecyDomainAddedServices
  * Custom module that adds our services.
  */
 export const SpecyDomainModule: Module<SpecyDomainServices, PartialLangiumCoreServices & SpecyDomainAddedServices> = {
+    parser: {
+        ValueConverter: () => new SpecyValueConverter(),
+    },
     validation: {
         SpecyDomainValidator: services => new SpecyDomainValidator(services),
     },
@@ -86,6 +90,9 @@ export type SpecyDomainLspServices = LangiumServices & SpecyDomainAddedServices;
  * Custom module, typed against the LSP service set.
  */
 export const SpecyDomainLspModule: Module<SpecyDomainLspServices, PartialLangiumServices & SpecyDomainAddedServices> = {
+    parser: {
+        ValueConverter: () => new SpecyValueConverter(),
+    },
     validation: {
         SpecyDomainValidator: services => new SpecyDomainValidator(services),
     },

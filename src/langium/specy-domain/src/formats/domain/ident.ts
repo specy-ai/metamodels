@@ -26,3 +26,35 @@ export function keywordsIdentRefuses(): Set<string> {
 export function isIdent(s: string): boolean {
     return ID_SHAPE.test(s) && !TYPE_NAME_SHAPE.test(s) && !keywordsIdentRefuses().has(s);
 }
+
+/**
+ * Names, bare or quoted (domain.ebnf, rule 24): a name the identifier rules
+ * cannot hold is written `@"…"`, which parses back to the same name. A
+ * printer writes every declared or referenced name through one of these, so a
+ * model whose names are all bare prints as it always did.
+ */
+
+/** Every keyword of the domain lexer: a type name is none of them. */
+function allKeywords(): Set<string> {
+    return keywordsRefused(SpecyDomainGrammar(), '');
+}
+
+/** `@"…"`. A quoted name has no escape: a `"` becomes `'` and a line break a space, as in a string. */
+export function quoteName(s: string): string {
+    return `@"${s.replace(/"/g, "'").replace(/\r?\n\s*/g, ' ')}"`;
+}
+
+/** Where the grammar takes `TypeName`: a definition, module, context or machine name, or a reference to one. */
+export function typeNameToken(s: string): string {
+    return TYPE_NAME_SHAPE.test(s) && !allKeywords().has(s) ? s : quoteName(s);
+}
+
+/** Where the grammar takes `Ident`: an operation, parameter, identity, reference or invariant name. */
+export function identToken(s: string): string {
+    return isIdent(s) ? s : quoteName(s);
+}
+
+/** Where the grammar takes `FieldName` (a field, an enum value) or a state name: either case, or quoted. */
+export function memberToken(s: string): string {
+    return isIdent(s) || typeNameToken(s) === s ? s : quoteName(s);
+}

@@ -198,10 +198,18 @@ interface FileState {
 // Small helpers
 // ---------------------------------------------------------------------------
 
+/** The level of the context a node is written in (domain.ebnf, rule 21): `observed` or `strict`. */
+function levelOf(node: AstNode | undefined): 'strict' | 'observed' {
+    for (let at = node; at; at = at.$container) if (at.$type === 'ContextDef') return (at as ast.ContextDef).level === 'observed' ? 'observed' : 'strict';
+    return 'strict';
+}
+
 function typeToString(ft: ast.FieldType | undefined): string {
     if (!ft) return 'unknown';
     const t = ft as unknown as { $type: string; value?: string; kind?: string; elementType?: ast.FieldType; valueType?: ast.FieldType; typeName?: string };
     if (t.$type === 'PrimitiveType') return t.value!;
+    // an observed context's type the language has no word for: its words, kept in the text only
+    if (t.$type === 'OpaqueType') return `opaque "${(ft as ast.OpaqueType).text}"`;
     if (t.$type === 'CollectionType') {
         return t.valueType ? `${t.kind}<${typeToString(t.elementType)}, ${typeToString(t.valueType)}>` : `${t.kind}<${typeToString(t.elementType)}>`;
     }
@@ -307,7 +315,9 @@ class Projector {
             let i = 2;
             while (this.minted.has(`${candidate}-${i}`)) i++;
             value = `${candidate}-${i}`;
-            this.diag('error', node, `Two elements project onto the IRI <${candidate}>; this one is written <${value}>. Rename one, or pin one with meta { iri = "…" }.`);
+            // in an observed context two elements of one name are the code's (an overload): kept, and said
+            if (levelOf(node) === 'observed') this.diag('warning', node, `Two elements of an observed context project onto the IRI <${candidate}> (the code declares both, an overload); this one is written <${value}>.`);
+            else this.diag('error', node, `Two elements project onto the IRI <${candidate}>; this one is written <${value}>. Rename one, or pin one with meta { iri = "…" }.`);
         }
         this.minted.set(value, node);
         return value;
@@ -587,6 +597,7 @@ class Projector {
         this.element(ctx.iri, 'BoundedContext', g, node, { name: node.name, description: node.description, metadata: node.metadata, satisfies: node.satisfies });
         if (org.declared) this.link(ctx.iri, 'belongsTo', org.iri, g);
         if (node.shortname) this.add(ctx.iri, 'shortname', str(node.shortname.value), g);
+        if (node.level) this.add(ctx.iri, 'conformanceLevel', str(node.level), g);
         if (node.requirementsSource) this.add(ctx.iri, 'requirementsSource', str(node.requirementsSource.path), g);
         for (const sd of node.models?.subdomains ?? []) {
             const target = org.subdomains.get(sd);
@@ -667,9 +678,10 @@ class Projector {
                 this.emitFields(def, node.fields, g);
                 break;
             case 'QueryDef':
-                this.link(s, 'readsFrom', this.resolve(node.readsFrom.repository, REPOSITORY, ctx, 'reads-from', node), g);
+                // an `observed` query may state neither (no-repository, no-return): nothing to project
+                if (node.readsFrom) this.link(s, 'readsFrom', this.resolve(node.readsFrom.repository, REPOSITORY, ctx, 'reads-from', node), g);
                 this.emitFields(def, node.fields, g);
-                this.emitType(s, node.returnType, ctx, g, 'returns', 'returnTypeExpression', node);
+                if (node.returnType) this.emitType(s, node.returnType, ctx, g, 'returns', 'returnTypeExpression', node);
                 break;
             case 'EventDef':
             case 'ErrorEventDef':
@@ -737,7 +749,8 @@ class Projector {
     private emitEntity(node: ast.EntityDef | ast.AggregateDef | ast.ReadOnlyEntityDef, def: Def, scope: Scope, g: string): void {
         const s = def.iri;
         const ctx = def.ctx;
-        if (node.$type === 'ReadOnlyEntityDef') {
+        // an `observed` read-only entity may state no source (no-source): nothing to project
+        if (node.$type === 'ReadOnlyEntityDef' && node.sourcedFrom) {
             this.add(s, 'sourcedFrom', this.source(node.sourcedFrom.source), g);
             const from = node.sourcedFrom;
             if (from.entity) {
@@ -746,6 +759,8 @@ class Projector {
                 else this.cov.asText(from, 'source entity of a source this model does not declare (in specy:sourcedFrom)');
             }
             if (from.map.length) this.add(s, 'sourceMap', str(this.text(from.map, 'map of slots to source fields (specy:sourceMap)')), g);
+        }
+        if (node.$type === 'ReadOnlyEntityDef') {
             if (node.syncedVia) this.link(s, 'syncedVia', SPECY + (node.syncedVia.pattern === 'synchronous-query' ? 'SynchronousQuery' : 'AsynchronousProjection'), g);
             if (node.syncedVia?.onChange) this.add(s, 'refreshOnChange', bool(true), g);
             if (node.syncedVia?.schedule !== undefined) this.add(s, 'refreshSchedule', str(node.syncedVia.schedule), g);
@@ -778,7 +793,9 @@ class Projector {
         this.emitScopedInvariants(node.invariants, s, scope, g);
     }
 
-    private emitIdentity(def: Def, id: ast.IdentityDecl, g: string): void {
+    private emitIdentity(def: Def, id: ast.IdentityDecl | undefined, g: string): void {
+        // an `observed` entity, aggregate or command may declare none (no-identity)
+        if (!id) return;
         const f = def.members.fields.get(id.name)!;
         this.element(f, 'Field', g, id, { name: id.name });
         this.link(def.iri, 'identity', f, g);
