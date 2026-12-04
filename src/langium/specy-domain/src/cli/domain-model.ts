@@ -647,12 +647,14 @@ function normalizeDefinition(def: ast.Definition): { group: string; construct: C
         base.fields = fieldsOf(def.fields);
     } else if (ast.isExternalEventDef(def)) {
         // Consumed through a reaction, never straight into a command.
-        base.from = nameOf(def.source);
+        // absent only under `observed` (no-source)
+        base.from = def.source === undefined ? undefined : nameOf(def.source);
         base.about = def.about ? nameOf(def.about.entity) : undefined;
         base.fields = fieldsOf(def.fields);
     } else if (ast.isTemporalEventDef(def)) {
         base.about = def.about ? nameOf(def.about.entity) : undefined;
-        base.anchor = anchorOf(def.anchor);
+        // absent only under `observed` (no-anchor)
+        base.anchor = def.anchor ? anchorOf(def.anchor) : undefined;
         base.guard = def.guard ? cleanValue(def.guard.expr) : undefined;
         base.fields = fieldsOf(def.fields);
     } else if (ast.isDomainServiceDef(def)) {
@@ -665,7 +667,7 @@ function normalizeDefinition(def: ast.Definition): { group: string; construct: C
         base.describedBy = def.describedBy ? nameOf(def.describedBy.interface) : undefined;
         base.operations = nonEmpty(def.operations.ops.map(summarizeSignature));
     } else if (ast.isRepositoryDef(def)) {
-        base.for = nameOf(def.entity);
+        base.for = def.entity === undefined ? undefined : nameOf(def.entity); // absent only under `observed` (no-entity)
         base.readOnly = def.readOnly || undefined;
         base.describedBy = def.describedBy ? nameOf(def.describedBy.interface) : undefined;
         base.operations = nonEmpty(def.ops.map(summarizeSignature));

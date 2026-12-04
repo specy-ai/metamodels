@@ -1198,7 +1198,7 @@
     },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "description",
@@ -1487,7 +1487,7 @@
       },
       "source": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "string_literal",
@@ -3374,7 +3374,7 @@
     "fields": {
       "entity": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "type_name",
@@ -4197,7 +4197,7 @@
     "fields": {
       "anchor": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "temporal_anchor",

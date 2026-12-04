@@ -219,13 +219,15 @@ export function printDefinition(w: IndentWriter, c: ConstructModel): void {
                 printFields(w, c.fields);
                 break;
             case 'external-event':
-                w.line(`from ${nameOrString(String(r.from ?? ''))}`);
+                // absent only under `observed` (no-source)
+                if (r.from !== undefined) w.line(`from ${nameOrString(String(r.from))}`);
                 if (r.about) w.line(`about ${typeNameToken(String(r.about))}`);
                 printFields(w, c.fields);
                 break;
             case 'temporal-event':
                 if (r.about) w.line(`about ${typeNameToken(String(r.about))}`);
-                w.line(printAnchor(r.anchor as Rec));
+                // absent only under `observed` (no-anchor)
+                if (r.anchor !== undefined) w.line(printAnchor(r.anchor as Rec));
                 if (r.guard !== undefined) w.line(`guard { ${printExpression(r.guard)} }`);
                 printFields(w, c.fields);
                 break;

@@ -6,7 +6,8 @@
 //
 // The clauses a `strict` context requires and an `observed` one may leave out
 // (an identity, a read-only entity's source, a query's repository and return, a
-// compensation's command) are optional here, as in the EBNF: which level
+// compensation's command, a repository's entity, an external event's source, a
+// temporal event's anchor, an enum's values) are optional here, as in the EBNF: which level
 // refuses their absence is the validator's business (domain.ebnf, rules 21-27).
 // =============================================================================
 
@@ -265,7 +266,7 @@ module.exports = grammar({
       optional($.metadata_block),
       '{',
       optional($.satisfies_decl),
-      repeat1($.enum_value),
+      repeat($.enum_value),   // one at least under strict: the validator's
       '}',
     ),
 
@@ -819,7 +820,7 @@ module.exports = grammar({
       optional($.metadata_block),
       '{',
       optional($.satisfies_decl),
-      seq('from', field('source', choice($.type_name, $.string_literal))),
+      optional(seq('from', field('source', choice($.type_name, $.string_literal)))),
       optional($.about_clause),
       $.fields_block,   // must carry an id — the correlation id
       '}',
@@ -857,7 +858,7 @@ module.exports = grammar({
       '{',
       optional($.satisfies_decl),
       optional($.about_clause),
-      field('anchor', $.temporal_anchor),
+      optional(field('anchor', $.temporal_anchor)),
       optional($.guard_block),
       $.fields_block,
       '}',
@@ -942,8 +943,7 @@ module.exports = grammar({
       optional('read-only'),
       'repository',
       field('name', $.type_name),
-      'for',
-      field('entity', $.type_name),
+      optional(seq('for', field('entity', $.type_name))),
       optional($.description),
       optional($.metadata_block),
       '{',

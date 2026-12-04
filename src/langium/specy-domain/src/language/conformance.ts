@@ -10,7 +10,40 @@ import * as ast from '../generated/ast.js';
 export type ConformanceLevel = 'strict' | 'observed';
 
 export function levelOf(node: AstNode): ConformanceLevel {
-    return AstUtils.getContainerOfType(node, ast.isContextDef)?.level === 'observed' ? 'observed' : 'strict';
+    const context = AstUtils.getContainerOfType(node, ast.isContextDef);
+    if (context) return context.level === 'observed' ? 'observed' : 'strict';
+    const offset = node.$cstNode?.offset;
+    return offset === undefined ? 'strict' : levelAt(AstUtils.findRootNode(node), offset);
+}
+
+/** The contexts of a document that holds a syntax error, by the offset each opens at (document order). */
+const opened = new WeakMap<AstNode, { offset: number; level: ConformanceLevel }[]>();
+
+/**
+ * The level at an offset of a document outside any context. A model is strict
+ * there, unless the document holds a syntax error: the parser's recovery may
+ * then close a context early and read its later members at the top level, and
+ * those keep the level of the last context opened before them, whose word was
+ * read before the error.
+ */
+export function levelAt(root: AstNode, offset: number): ConformanceLevel {
+    const result = (root as { $document?: { parseResult?: { parserErrors: unknown[]; lexerErrors: unknown[] } } }).$document?.parseResult;
+    if (!result || (result.parserErrors.length === 0 && result.lexerErrors.length === 0)) return 'strict';
+    let contexts = opened.get(root);
+    if (!contexts) {
+        contexts = AstUtils.streamAllContents(root)
+            .filter((n): n is ast.ContextDef => ast.isContextDef(n) && n.$cstNode !== undefined)
+            .map(n => ({ offset: n.$cstNode!.offset, level: (n.level === 'observed' ? 'observed' : 'strict') as ConformanceLevel }))
+            .toArray()
+            .sort((a, b) => a.offset - b.offset);
+        opened.set(root, contexts);
+    }
+    let level: ConformanceLevel = 'strict';
+    for (const c of contexts) {
+        if (c.offset >= offset) break;
+        level = c.level;
+    }
+    return level;
 }
 
 /**
@@ -21,6 +54,9 @@ export function levelOf(node: AstNode): ConformanceLevel {
 export const FINDING_CODES: ReadonlyMap<string, 'recomputable' | 'testimony'> = new Map([
     ['no-identity', 'recomputable'],
     ['no-source', 'recomputable'],
+    ['no-entity', 'recomputable'],
+    ['no-anchor', 'recomputable'],
+    ['no-value', 'recomputable'],
     ['no-repository', 'recomputable'],
     ['no-return', 'recomputable'],
     ['no-compensating-command', 'recomputable'],

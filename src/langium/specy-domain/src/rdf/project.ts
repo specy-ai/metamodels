@@ -690,7 +690,8 @@ class Projector {
                 this.emitFields(def, node.fields, g);
                 break;
             case 'ExternalEventDef':
-                this.add(s, 'sourcedFrom', this.source(node.source), g);
+                // an observed external event may state no source (no-source): nothing to project
+                if (node.source !== undefined) this.add(s, 'sourcedFrom', this.source(node.source), g);
                 if (node.about) this.link(s, 'about', this.resolve(node.about.entity, ENTITY, ctx, 'about', node), g);
                 this.emitFields(def, node.fields, g);
                 break;
@@ -711,7 +712,8 @@ class Projector {
                 break;
             case 'RepositoryDef':
                 if (node.readOnly) this.add(s, 'readOnly', bool(true), g);
-                this.link(s, 'derivedFrom', this.resolve(node.entity, ENTITY, ctx, 'repository for', node), g);
+                // an observed repository may name no entity (no-entity): nothing to project
+                if (node.entity !== undefined) this.link(s, 'derivedFrom', this.resolve(node.entity, ENTITY, ctx, 'repository for', node), g);
                 if (node.describedBy) this.link(this.resolve(node.describedBy.interface, INTERFACE, ctx, 'described-by', node), 'describes', s, g);
                 for (const op of node.ops) this.emitOperation(op, def, g);
                 break;
@@ -734,7 +736,9 @@ class Projector {
     }
 
     private temporalClass(node: ast.TemporalEventDef): string {
-        const t = node.anchor.$type;
+        // an observed temporal event may have no anchor (no-anchor): the general class
+        const t = node.anchor?.$type;
+        if (t === undefined) return 'TemporalEvent';
         return t === 'RelativeAnchor' ? 'RelativeTemporalEvent' : t === 'AbsoluteAnchor' ? 'AbsoluteTemporalEvent' : 'RecurringTemporalEvent';
     }
 
@@ -1178,7 +1182,9 @@ class Projector {
             about = this.defByIri(target);
         }
         const a = node.anchor;
-        if (a.$type === 'RelativeAnchor') {
+        if (a === undefined) {
+            // an observed temporal event with no anchor (no-anchor): nothing to project
+        } else if (a.$type === 'RelativeAnchor') {
             this.link(s, 'references', this.resolve(a.event, EVENT, ctx, 'reference', node), g);
             this.add(s, 'offsetBy', str(this.text(a.offset, 'duration expression of a relative temporal event (specy:offsetBy)')), g);
         } else if (a.$type === 'AbsoluteAnchor') {

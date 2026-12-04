@@ -2476,7 +2476,7 @@ export const SCHEMAS: Record<string, Record<string, unknown>> = {
                             "strict",
                             "observed"
                         ],
-                        "description": "The conformance level the context states for everything written in it (DOMAIN-METAMODEL.md, Conformance levels); absent = strict. Under observed, an identity, a read-only entity's source, a query's repository and return and a compensation's command may be absent, and a type or an expression may be opaque (parser 2.2.0)."
+                        "description": "The conformance level the context states for everything written in it (DOMAIN-METAMODEL.md, Conformance levels); absent = strict. Under observed, an identity, a read-only entity's source, a query's repository and return, a compensation's command, a repository's entity, an external event's source, a temporal event's anchor and an enum's values may be absent, and a type or an expression may be opaque (parser 2.2.0)."
                     },
                     "description": {
                         "type": "string"
@@ -2807,10 +2807,11 @@ export const SCHEMAS: Record<string, Record<string, unknown>> = {
                     },
                     "from": {
                         "type": "string",
-                        "description": "external event: the source context or system."
+                        "description": "external event: the source context or system. Absent only in an observed context (the finding no-source)."
                     },
                     "anchor": {
-                        "$ref": "#/$defs/anchor"
+                        "$ref": "#/$defs/anchor",
+                        "description": "temporal event: what it fires from. Absent only in an observed context (the finding no-anchor)."
                     },
                     "guard": {
                         "$ref": "#/$defs/expression"
@@ -2826,7 +2827,7 @@ export const SCHEMAS: Record<string, Record<string, unknown>> = {
                     },
                     "for": {
                         "type": "string",
-                        "description": "repository: the entity or aggregate it persists."
+                        "description": "repository: the entity or aggregate it persists. Absent only in an observed context (the finding no-entity)."
                     },
                     "readOnly": {
                         "type": "boolean"

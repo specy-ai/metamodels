@@ -16,7 +16,7 @@ import type {
 } from '../generated/ast.js';
 import * as ast from '../generated/ast.js';
 import { derivedCollectionNames, pluralsOf } from './owned-collections.js';
-import { FINDING_CODES, levelOf } from './conformance.js';
+import { FINDING_CODES, levelAt, levelOf } from './conformance.js';
 import type { SpecyDomainServices } from './specy-domain-module.js';
 
 /**
@@ -41,7 +41,10 @@ export function registerValidationChecks(services: SpecyDomainServices): void {
         AgreementDef: validator.checkAgreementParticipantsDiffer,
         CommandDef: validator.checkIdentityStated,
         EntityDef: validator.checkIdentityStated,
-        EnumDef: validator.checkValueTypedEnumHasCodeField,
+        EnumDef: [validator.checkValueTypedEnumHasCodeField, validator.checkEnumHasValues],
+        ExternalEventDef: validator.checkExternalEventSource,
+        RepositoryDef: validator.checkRepositoryEntity,
+        TemporalEventDef: validator.checkTemporalEventAnchor,
         EnforcementStrategy: validator.checkCompensationNamesItsCommand,
         EscalationChainDef: validator.checkEscalationChainTerminates,
         EventDef: validator.checkEventAboutEntityCarriesItsIdentifier,
@@ -284,6 +287,26 @@ export class SpecyDomainValidator {
         this.required(query, query.returnType !== undefined, 'no-return', `query ${query.name} states no result`, 'says what it returns (returns <type>)', accept);
     }
 
+    /** A repository says which entity or aggregate it persists. */
+    checkRepositoryEntity(repo: ast.RepositoryDef, accept: ValidationAcceptor): void {
+        this.required(repo, repo.entity !== undefined, 'no-entity', `${repo.readOnly ? 'read-only ' : ''}repository ${repo.name} names no entity`, 'says which entity or aggregate it persists (for <Entity>)', accept);
+    }
+
+    /** An external event says where it is consumed from. */
+    checkExternalEventSource(event: ast.ExternalEventDef, accept: ValidationAcceptor): void {
+        this.required(event, event.source !== undefined, 'no-source', `external event ${event.name} states no source`, 'says where it is consumed from (from <Context> or "<system>")', accept);
+    }
+
+    /** A temporal event is anchored to a domain reference: time alone is never the cause. */
+    checkTemporalEventAnchor(event: ast.TemporalEventDef, accept: ValidationAcceptor): void {
+        this.required(event, event.anchor !== undefined, 'no-anchor', `temporal event ${event.name} has no anchor`, 'says what it fires from (reference <Event> offset …, instant <path> or schedule "…")', accept);
+    }
+
+    /** An enum lists its values. */
+    checkEnumHasValues(def: EnumDef, accept: ValidationAcceptor): void {
+        this.required(def, def.values.length > 0, 'no-value', `enum ${def.name} declares no value`, 'lists them', accept);
+    }
+
     /** `enforcement compensation` names the corrective command it issues. */
     checkCompensationNamesItsCommand(e: ast.EnforcementStrategy, accept: ValidationAcceptor): void {
         if (e.kind !== 'compensation') return;
@@ -307,17 +330,22 @@ export class SpecyDomainValidator {
         const doc = AstUtils.getDocument(file);
         const text = doc.textDocument.getText();
         if (!text.includes('FINDING:')) return;
-        const observed = AstUtils.streamAllContents(file)
-            .filter((n): n is ast.ContextDef => ast.isContextDef(n) && n.level === 'observed' && n.$cstNode !== undefined)
-            .map(n => [n.$cstNode!.offset, n.$cstNode!.end] as const)
+        const contexts = AstUtils.streamAllContents(file)
+            .filter((n): n is ast.ContextDef => ast.isContextDef(n) && n.$cstNode !== undefined)
+            .map(n => ({ start: n.$cstNode!.offset, end: n.$cstNode!.end, observed: n.level === 'observed' }))
             .toArray();
+        // inside a context, its level; outside any, strict, unless a syntax error closed one early (levelAt)
+        const isObserved = (at: number): boolean => {
+            const inside = contexts.filter(c => at >= c.start && at < c.end).pop();
+            return inside ? inside.observed : levelAt(file, at) === 'observed';
+        };
         const re = /\/\/[ \t]*FINDING:([^\n]*)/g;
         for (let m = re.exec(text); m; m = re.exec(text)) {
             const range = { start: doc.textDocument.positionAt(m.index), end: doc.textDocument.positionAt(m.index + m[0].length) };
             const code = /^\s*([a-z][a-z-]*)\s*:/.exec(m[1])?.[1];
             if (!code || !FINDING_CODES.has(code)) {
                 accept('warning', `${code ? `"${code}" is no finding code` : 'a finding is written // FINDING: <code>: <text>'}: the codes are ${[...FINDING_CODES.keys()].join(', ')}.`, { node: file, range, code: 'unknown-finding-code' });
-            } else if (!observed.some(([start, end]) => m!.index >= start && m!.index < end)) {
+            } else if (!isObserved(m.index)) {
                 accept('warning', `a finding (${code}) outside an observed context: a strict model has no finding to write.`, { node: file, range, code: 'finding-in-strict' });
             }
         }

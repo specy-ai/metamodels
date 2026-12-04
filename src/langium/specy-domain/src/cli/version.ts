@@ -30,7 +30,9 @@
  * `{ kind: 'opaque', text }` and a type `opaque "…"`, and, in an observed context
  * only, an entity, aggregate, read-only entity or command with no `identity`, a
  * read-only entity with no `sourcedFrom`, a query with no `readsFrom` or
- * `returns`, an enforcement `compensation` with no command; a name that needs
+ * `returns`, an enforcement `compensation` with no command, a repository with
+ * no `for`, an external event with no `from`, a temporal event with no
+ * `anchor`, an enum whose `values` are empty; a name that needs
  * quoting stays quoted (`@"…"`) inside a type's or a parameter's text).
  * Consumers such as synthy pin the minimum they accept.
  */

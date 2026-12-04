@@ -3297,7 +3297,7 @@ export interface ExternalEventDef extends langium.AstNode {
     metadata?: MetadataBlock;
     name: TypeName;
     satisfies?: SatisfiesDecl;
-    source: TypeName | string;
+    source?: TypeName | string;
 }
 
 export const ExternalEventDef = 'ExternalEventDef';
@@ -5132,7 +5132,7 @@ export interface RepositoryDef extends langium.AstNode {
     readonly $type: 'RepositoryDef';
     describedBy?: DescribedByClause;
     description?: Description;
-    entity: TypeName;
+    entity?: TypeName;
     metadata?: MetadataBlock;
     name: TypeName;
     ops: Array<OperationSignature>;
@@ -5867,7 +5867,7 @@ export interface TemporalEventDef extends langium.AstNode {
     readonly $container: ContextDef | DomainFile | ModuleDef;
     readonly $type: 'TemporalEventDef';
     about?: AboutClause;
-    anchor: TemporalAnchor;
+    anchor?: TemporalAnchor;
     description?: Description;
     fields: FieldsBlock;
     guard?: GuardBlock;

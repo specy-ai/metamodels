@@ -577,7 +577,7 @@ class DomainReader {
         if ((kind === 'repository' || kind === 'read-only repository') && !suffix) {
             const f = this.take(parts, 'for', 'entity', 'aggregate');
             if (f) suffix = ` for ${unquoteCode(f.value)}`;
-            else this.b.error(line, `repository ${name} names no entity (write "repository ${name} for Entity" or a **For:** line)`, 'MD-REPOSITORY');
+            else if (this.level === 'strict') this.b.error(line, `repository ${name} names no entity (write "repository ${name} for Entity" or a **For:** line)`, 'MD-REPOSITORY');
         }
         let keyword = kind;
         if (kind === 'repository') {
@@ -663,7 +663,7 @@ class DomainReader {
             case 'external event': {
                 const from = this.take(parts, 'from', 'source', 'source context', 'origin');
                 if (from) this.b.line(`from ${nameToken(from.value)}`, from.line);
-                else this.b.error(line, `external event ${name} needs a **From:** line`, 'MD-FROM');
+                else if (this.level === 'strict') this.b.error(line, `external event ${name} needs a **From:** line`, 'MD-FROM');
                 this.simple(parts, 'about', 'about', 'entity', 'subject');
                 this.fields(parts, line, true);
                 break;
@@ -676,7 +676,7 @@ class DomainReader {
                     if (anchor.label === 'schedule' && !/^schedule\b/.test(v)) this.b.line(`schedule ${quote(v.replace(/^"|"$/g, ''))}`, anchor.line);
                     else if (anchor.label === 'instant' && !/^instant\b/.test(v)) this.b.line(`instant ${v}`, anchor.line);
                     else this.b.line(v, anchor.line);
-                } else this.b.error(line, `temporal event ${name} needs an **Anchor:** line (reference … offset …, instant …, or schedule "…")`, 'MD-ANCHOR');
+                } else if (this.level === 'strict') this.b.error(line, `temporal event ${name} needs an **Anchor:** line (reference … offset …, instant …, or schedule "…")`, 'MD-ANCHOR');
                 this.exprLabel(parts, 'guard', e => `guard { ${e} }`);
                 this.fields(parts, line, true);
                 break;
@@ -835,7 +835,7 @@ class DomainReader {
                 }
                 return;
             }
-            this.b.error(line, 'an enum needs a list of values', 'MD-ENUM-VALUES');
+            if (this.level === 'strict') this.b.error(line, 'an enum needs a list of values', 'MD-ENUM-VALUES');
             return;
         }
         for (const item of items) {

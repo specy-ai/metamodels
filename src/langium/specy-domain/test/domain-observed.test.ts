@@ -483,3 +483,94 @@ organization Acme {
         await fourEncodings(acme);
     }, TIMEOUT);
 });
+
+describe('what a lowering from code can lack, beyond the first list', () => {
+    const CASES: { what: string; body: string; codes: string[]; strictErrors: RegExp[] }[] = [
+        {
+            what: 'a repository formed by a module, for no entity',
+            body: [
+                '        repository @"src/billing/invoice-store.ts" :: "Stores and loads invoices." {',
+                '            // source: src/billing/invoice-store.ts:1-80 claimed',
+                '            findById(id : string) : opaque "Promise<Invoice | undefined>"',
+                '              // source: src/billing/invoice-store.ts:12-20 declared',
+                '            save(invoice : opaque "Invoice") : void',
+                '        }',
+            ].join('\n'),
+            codes: ['no-entity', 'opaque', 'opaque'],
+            strictErrors: [/repository src\/billing\/invoice-store\.ts .*for/],
+        },
+        {
+            what: 'a read-only repository for no entity',
+            body: '        read-only repository Catalogue {\n            find(sku : string) : string\n        }',
+            codes: ['no-entity'],
+            strictErrors: [/repository Catalogue .*for/],
+        },
+        {
+            what: 'an external event from no source',
+            body: '        external event PaymentSettled {\n            fields {\n                paymentId : string\n            }\n        }',
+            codes: ['no-source'],
+            strictErrors: [/external event PaymentSettled .*from/],
+        },
+        {
+            what: 'a temporal event with no anchor',
+            body: '        temporal event DeadlineElapsed {\n            fields { }\n        }',
+            codes: ['no-anchor'],
+            strictErrors: [/temporal event DeadlineElapsed .*anchor/],
+        },
+        {
+            what: 'an enum with no value',
+            body: '        enum Empty { }',
+            codes: ['no-value'],
+            strictErrors: [/enum Empty .*value/],
+        },
+    ];
+    for (const c of CASES) {
+        it(`${c.what}: refused under strict, a finding under observed, through the four encodings`, async () => {
+            const refused = await errors(strict(c.body));
+            for (const re of c.strictErrors) expect(refused.some(m => re.test(m)), `${re} in ${JSON.stringify(refused)}`).toBe(true);
+            expect(await errors(observed(c.body))).toEqual([]);
+            expect(await findings(observed(c.body))).toEqual(c.codes);
+            await fourEncodings(observed(c.body));
+        }, TIMEOUT);
+    }
+
+    it('a repository keeps its signatures in its body: an operations { } wrapper is still refused', async () => {
+        const wrapped = '        repository Store {\n            operations {\n                find(id : string) : string\n            }\n        }';
+        expect((await errors(observed(wrapped))).length).toBeGreaterThan(0);
+    }, TIMEOUT);
+
+    it('a state machine with no start state is legal at both levels: rule 6 is not the validator\'s', async () => {
+        const body = '        entity Order {\n            identity id : uuid\n            fields {\n                status : string\n            }\n            operations {\n                pay() {\n                    unsafe\n                }\n            }\n            states {\n                machine Lifecycle {\n                    state open\n                    state paid\n                    open --> paid on pay\n                }\n            }\n        }';
+        expect(await errors(strict(body))).toEqual([]);
+        expect(await errors(observed(body))).toEqual([]);
+    }, TIMEOUT);
+});
+
+describe('after a syntax error, the level is kept', () => {
+    it('members read outside their context by the recovery keep its level: one error, not one per opaque', async () => {
+        const text = `context Src observed {
+    module A {
+        value Broken {
+            fields {
+                x : : string
+            }
+        }
+    }
+    module B {
+        value Money {
+            fields {
+                cents : opaque "?"
+                trail : opaque "StringBuilder"
+            }
+            // FINDING: opaque: two of them
+        }
+    }
+}
+`;
+        const d = await diagnostics(text);
+        const errs = d.filter(x => x.severity === 'error').map(x => x.message);
+        expect(errs.some(m => /legal in an observed context only/.test(m)), JSON.stringify(errs)).toBe(false);
+        expect(d.filter(x => x.severity === 'info' && x.code === 'opaque')).toHaveLength(2);
+        expect(d.filter(x => x.code === 'finding-in-strict')).toEqual([]);
+    }, TIMEOUT);
+});

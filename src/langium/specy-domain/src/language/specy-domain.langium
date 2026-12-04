@@ -11,7 +11,9 @@
 // Two conformance levels share the grammar, stated by a context: `strict` (the
 // default) and `observed`. The clauses strict requires and an extraction cannot
 // always establish (an identity, a read-only entity's source, a query's
-// repository and return, a compensation's command) are optional here; the
+// repository and return, a compensation's command, a repository's entity, an
+// external event's source, a temporal event's anchor, an enum's values) are
+// optional here; the
 // validator refuses their absence under `strict` and reports it as a finding
 // under `observed`, as it does `opaque` (domain.ebnf, rules 21 to 27).
 // =============================================================================
@@ -231,7 +233,7 @@ EnumDef:
     metadata=MetadataBlock?
     '{'
         satisfies=SatisfiesDecl?
-        (values+=EnumValue)+
+        (values+=EnumValue)*            // one at least under strict: VALIDATOR
     '}';
 
 // A value may be capitalised (`WEB`, `Store`), as the EBNF's identifier allows.
@@ -690,7 +692,7 @@ ExternalEventDef:
     metadata=MetadataBlock?
     '{'
         satisfies=SatisfiesDecl?
-        'from' source=(TypeName | STRING)
+        ('from' source=(TypeName | STRING))?   // required under strict: VALIDATOR
         about=AboutClause?
         fields=FieldsBlock
     '}';
@@ -728,7 +730,7 @@ TemporalEventDef:
     '{'
         satisfies=SatisfiesDecl?
         about=AboutClause?
-        anchor=TemporalAnchor
+        anchor=TemporalAnchor?          // required under strict: VALIDATOR
         guard=GuardBlock?
         fields=FieldsBlock
     '}';
@@ -805,7 +807,7 @@ SignatureOperationsBlock:
 // -----------------------------------------------------------------------------
 
 RepositoryDef:
-    readOnly?='read-only'? 'repository' name=TypeName 'for' entity=TypeName
+    readOnly?='read-only'? 'repository' name=TypeName ('for' entity=TypeName)?   // `for`: required under strict, VALIDATOR
     description=Description?
     metadata=MetadataBlock?
     '{'
