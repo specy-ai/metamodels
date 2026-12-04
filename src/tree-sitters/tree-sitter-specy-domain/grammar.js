@@ -3,6 +3,11 @@
 //
 // Mirrors src/grammars/domain.ebnf — the normative grammar derived from
 // src/metamodels/DOMAIN-METAMODEL.md. Keep the two in sync.
+//
+// The clauses a `strict` context requires and an `observed` one may leave out
+// (an identity, a read-only entity's source, a query's repository and return, a
+// compensation's command) are optional here, as in the EBNF: which level
+// refuses their absence is the validator's business (domain.ebnf, rules 21-27).
 // =============================================================================
 
 module.exports = grammar({
@@ -16,6 +21,8 @@ module.exports = grammar({
     [$.named_arg, $._path_segment],
     [$._path_segment, $.literal_value],
     [$.field_decl],
+    // a quoted name is both an argument's name and a path's: `f(@"x" = 1)` vs `f(@"x")`
+    [$.named_arg, $.type_name],
   ],
 
   rules: {
@@ -79,6 +86,7 @@ module.exports = grammar({
       'context',
       field('name', $.type_name),
       optional($.shortname),
+      optional(field('level', $.conformance)),
       optional($.description),
       optional($.metadata_block),
       '{',
@@ -91,6 +99,9 @@ module.exports = grammar({
     ),
 
     shortname: $ => seq('(', $.identifier, ')'),
+
+    // Absent = strict. Governs every module and definition written in the context.
+    conformance: $ => choice('strict', 'observed'),
 
     // Each name must be a subdomain declared by the organization (validator).
     models_clause: $ => seq(
@@ -210,7 +221,7 @@ module.exports = grammar({
 
     // A signature, with an optional body carrying only conditions.
     operation_signature: $ => seq(
-      field('name', $.identifier),
+      field('name', $._ident),
       '(',
       optional($.param_list),
       ')',
@@ -259,7 +270,7 @@ module.exports = grammar({
     ),
 
     enum_value: $ => seq(
-      field('name', $.identifier),
+      field('name', $._member_name),
       optional(seq('=', $.literal_value)),
       optional($.description),
       optional(','),
@@ -287,7 +298,7 @@ module.exports = grammar({
     // A value operation returns a new value. Its body may carry the preconditions
     // of the "transactional constructor".
     value_op_def: $ => seq(
-      field('name', $.identifier),
+      field('name', $._ident),
       '(',
       optional($.param_list),
       ')',
@@ -316,7 +327,7 @@ module.exports = grammar({
       optional($.metadata_block),
       '{',
       optional($.satisfies_decl),
-      $.identity_decl,
+      optional($.identity_decl),
       optional($.duplicate_detection),
       $.fields_block,
       optional($.references_block),
@@ -328,7 +339,7 @@ module.exports = grammar({
 
     identity_decl: $ => seq(
       'identity',
-      field('name', $.identifier),
+      field('name', $._ident),
       ':',
       field('type', $.field_type),
     ),
@@ -351,10 +362,10 @@ module.exports = grammar({
       optional($.metadata_block),
       '{',
       optional($.satisfies_decl),
-      $.sourced_from_clause,
+      optional($.sourced_from_clause),
       optional($.synced_via_clause),
       optional($.projected_by_clause),
-      $.identity_decl,
+      optional($.identity_decl),
       $.fields_block,
       optional($.references_block),
       optional($.safe_operations_block),
@@ -372,7 +383,7 @@ module.exports = grammar({
     ),
 
     source_map_entry: $ => seq(
-      field('slot', $.identifier),
+      field('slot', $._member_name),
       '=',
       field('field', seq($.identifier, repeat(seq('.', $.identifier)))),
     ),
@@ -392,7 +403,7 @@ module.exports = grammar({
     safe_operations_block: $ => seq('operations', '{', repeat($.safe_op_def), '}'),
 
     safe_op_def: $ => seq(
-      field('name', $.identifier),
+      field('name', $._ident),
       '(',
       optional($.param_list),
       ')',
@@ -436,7 +447,7 @@ module.exports = grammar({
       optional($.metadata_block),
       '{',
       optional($.satisfies_decl),
-      $.identity_decl,
+      optional($.identity_decl),
       optional($.duplicate_detection),
       $.fields_block,
       optional($.aggregate_entities_decl),
@@ -466,15 +477,27 @@ module.exports = grammar({
 
     _field_name: $ => choice(
       $.identifier,
+      $.type_name,
       'required', 'optional', 'value', 'type', 'status', 'id', 'code',
     ),
+
+    // A field name, an enum value or a state: either case (`total`, `CURRENCY`,
+    // `WEB`), or a quoted name (`type_name` takes it).
+    _member_name: $ => choice($.identifier, $.type_name),
+
+    // An identifier position: an identifier or a quoted name.
+    _ident: $ => choice($.identifier, $.quoted_name),
 
     field_type: $ => choice(
       $.primitive_type,
       $.collection_type,
       $.generic_type,
       $.type_name,
+      $.opaque_type,
     ),
+
+    // A type the type language has no word for, as the code writes it. Observed only.
+    opaque_type: $ => seq('opaque', field('text', $.string_literal)),
 
     field_type_opt: $ => seq($.field_type, optional('?')),
 
@@ -518,7 +541,7 @@ module.exports = grammar({
     references_block: $ => seq('references', '{', repeat($.reference_decl), '}'),
 
     reference_decl: $ => seq(
-      field('name', $.identifier),
+      field('name', $._ident),
       ':',
       field('target', $.type_name),
       $.cardinality,
@@ -547,7 +570,7 @@ module.exports = grammar({
     // A state carries its own invariants (which hold while the entity occupies it).
     state_def: $ => seq(
       field('kind', choice('state', 'final')),
-      field('name', $.identifier),
+      field('name', $._member_name),
       optional($.description),
       optional($.metadata_block),
       optional(seq(
@@ -566,7 +589,7 @@ module.exports = grammar({
     transition_def: $ => seq(
       field('source', $.transition_source),
       '-->',
-      field('target', $.identifier),
+      field('target', $._member_name),
       'on',
       field('trigger', $.operation_ref),
       optional($.description),
@@ -580,7 +603,7 @@ module.exports = grammar({
       )),
     ),
 
-    transition_source: $ => choice('[*]', $.identifier),
+    transition_source: $ => choice('[*]', $._member_name),
 
     // an operation's label or name, or the command a command-triggered operation handles
     operation_ref: $ => choice($.identifier, $.type_name, $.string_literal),
@@ -611,7 +634,7 @@ module.exports = grammar({
     ),
 
     internal_op: $ => seq(
-      field('name', $.identifier),
+      field('name', $._ident),
       '(',
       optional($.param_list),
       ')',
@@ -680,7 +703,7 @@ module.exports = grammar({
       '}',
     ),
 
-    condition_name: $ => choice($.identifier, $.string_literal),
+    condition_name: $ => choice($._ident, $.string_literal),
 
     // =========================================================================
     // Operation body clauses
@@ -700,7 +723,7 @@ module.exports = grammar({
     ),
 
     assignment_clause: $ => seq(
-      field('field', $.identifier),
+      field('field', $._ident),
       '=',
       $._value_expr,
       optional(choice(';', ',')),
@@ -732,7 +755,7 @@ module.exports = grammar({
       optional($.metadata_block),
       '{',
       optional($.satisfies_decl),
-      $.identity_decl,
+      optional($.identity_decl),
       $.fields_block,
       '}',
     ),
@@ -748,9 +771,9 @@ module.exports = grammar({
       optional($.metadata_block),
       '{',
       optional($.satisfies_decl),
-      $.reads_from_clause,
+      optional($.reads_from_clause),
       $.fields_block,
-      seq('returns', field('return_type', $.field_type)),
+      optional(seq('returns', field('return_type', $.field_type))),
       '}',
     ),
 
@@ -983,7 +1006,7 @@ module.exports = grammar({
 
     enforcement_strategy: $ => choice(
       'rejection',
-      seq('compensation', $.type_name),
+      seq('compensation', optional($.type_name)),
       'alert',
     ),
 
@@ -992,7 +1015,7 @@ module.exports = grammar({
     // Inside an `invariants { }` block the owner is the enclosing entity,
     // aggregate, value type or state, so no `on` clause is needed.
     scoped_invariant_def: $ => seq(
-      field('name', $.identifier),
+      field('name', $._ident),
       optional(seq('(', optional($.param_list), ')')),
       optional($.description),
       optional($.metadata_block),
@@ -1085,7 +1108,7 @@ module.exports = grammar({
 
     non_terminal_step: $ => seq(
       'step',
-      field('name', $.identifier),
+      field('name', $._ident),
       optional($.description),
       optional($.metadata_block),
       '{',
@@ -1097,7 +1120,7 @@ module.exports = grammar({
 
     terminal_step: $ => seq(
       'step',
-      field('name', $.identifier),
+      field('name', $._ident),
       optional($.description),
       optional($.metadata_block),
       '{',
@@ -1125,7 +1148,7 @@ module.exports = grammar({
     param_list: $ => seq($.param_decl, repeat(seq(',', $.param_decl))),
 
     param_decl: $ => seq(
-      field('name', $.identifier),
+      field('name', $._ident),
       ':',
       field('type', $.field_type),
       optional('?'),
@@ -1138,7 +1161,7 @@ module.exports = grammar({
 
     named_arg_list: $ => seq($.named_arg, repeat(seq(',', $.named_arg))),
 
-    named_arg: $ => seq($.identifier, '=', $._value_expr),
+    named_arg: $ => seq(choice($.identifier, $.quoted_name), '=', $._value_expr),
 
     // =========================================================================
     // Description & Metadata
@@ -1190,6 +1213,7 @@ module.exports = grammar({
     mul_expr: $ => prec.left(6, seq($.unary_expr, repeat(seq(choice('*', '/'), $.unary_expr)))),
 
     unary_expr: $ => prec(7, choice(
+      $.opaque_expr,
       $.if_expr,
       $.every_expr,
       $.quantifier_expr,
@@ -1253,6 +1277,9 @@ module.exports = grammar({
 
     paren_expr: $ => seq('(', $.expression, ')'),
 
+    // An expression worded as the code or a reading words it. Observed only.
+    opaque_expr: $ => seq('opaque', field('text', $.string_literal)),
+
     // Bracketed regex used by `matches`, e.g. [a-zA-Z0-9-]+
     regex_literal: $ => token(/\[[^\]]*\][*+?]?/),
 
@@ -1313,7 +1340,13 @@ module.exports = grammar({
 
     boolean: $ => choice('true', 'false'),
 
-    type_name: $ => token(/[A-Z][a-zA-Z0-9]*/),
+    // A type name, bare or quoted (`@"Basket.Line"`): a quoted name is legal
+    // wherever a name is, and is never a keyword.
+    type_name: $ => choice($._bare_type_name, $.quoted_name),
+
+    _bare_type_name: $ => token(/[A-Z][a-zA-Z0-9]*/),
+
+    quoted_name: $ => token(seq('@"', /[^"\r\n]+/, '"')),
 
     identifier: $ => token(/[a-zA-Z_][a-zA-Z0-9_]*/),
 

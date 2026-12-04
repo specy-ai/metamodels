@@ -91,6 +91,17 @@
 (state_def "final" @keyword)
 
 ; ---------------------------------------------------------------------------
+; Conformance level — an observed context is a model extracted from code
+; ---------------------------------------------------------------------------
+
+(conformance) @keyword.modifier
+(opaque_type "opaque" @keyword.modifier)
+(opaque_expr "opaque" @keyword.modifier)
+(opaque_type text: (string_literal) @string.special)
+(opaque_expr text: (string_literal) @string.special)
+(quoted_name) @string.special.symbol
+
+; ---------------------------------------------------------------------------
 ; Strategic design — the problem space a context is a model of
 ; ---------------------------------------------------------------------------
 
