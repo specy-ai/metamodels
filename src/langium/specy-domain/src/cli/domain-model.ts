@@ -3,7 +3,7 @@ import { DOMAIN_MODEL_SCHEMA, PARSER_VERSION } from './version.js';
 import * as ast from '../generated/ast.js';
 import { collapse } from '../formats/kit/text.js';
 import { quote } from '../formats/kit/dsl.js';
-import { identToken, typeNameToken } from '../formats/domain/ident.js';
+import { memberToken, typeNameToken } from '../formats/domain/ident.js';
 
 /**
  * Normalizer: Langium AST -> clean domain model (plain JS objects).
@@ -353,7 +353,7 @@ function identityOf(id?: ast.IdentityDecl) {
 
 function paramsOf(list?: ast.ParamList): string[] | undefined {
     if (!list) return undefined;
-    return nonEmpty(list.params.map(p => `${identToken(nameOf(p.name))} : ${typeToString(p.type)}${p.optional ? '?' : ''}`));
+    return nonEmpty(list.params.map(p => `${memberToken(nameOf(p.name))} : ${typeToString(p.type)}${p.optional ? '?' : ''}`));
 }
 
 // ---------------------------------------------------------------------------

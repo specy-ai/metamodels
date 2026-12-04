@@ -780,10 +780,10 @@ export function isConditionClause(item: unknown): item is ConditionClause {
     return reflection.isInstance(item, ConditionClause);
 }
 
-export type ConditionName = Ident | string;
+export type ConditionName = Name | string;
 
 export function isConditionName(item: unknown): item is ConditionName {
-    return isIdent(item) || (typeof item === 'string' && (/"[^"]*"/.test(item)));
+    return isName(item) || (typeof item === 'string' && (/"[^"]*"/.test(item)));
 }
 
 export type Conformance = 'observed' | 'strict';
@@ -868,11 +868,8 @@ export function isExpression(item: unknown): item is Expression {
     return reflection.isInstance(item, Expression);
 }
 
-export type FieldName = KeywordAsIdent | TypeName | string;
+export type FieldName = Name;
 
-export function isFieldName(item: unknown): item is FieldName {
-    return isKeywordAsIdent(item) || isTypeName(item) || (typeof item === 'string' && (/[a-zA-Z_][a-zA-Z0-9_]*/.test(item)));
-}
 
 export type GivenTarget = AggregateDef | EntityDef | EnumDef | ReadOnlyEntityDef | ValueDef;
 
@@ -926,6 +923,12 @@ export type LocaleName = SynthIdent | string;
 
 export function isLocaleName(item: unknown): item is LocaleName {
     return isSynthIdent(item) || (typeof item === 'string' && (/"[^"]*"/.test(item)));
+}
+
+export type Name = KeywordAsIdent | TypeName | string;
+
+export function isName(item: unknown): item is Name {
+    return isKeywordAsIdent(item) || isTypeName(item) || (typeof item === 'string' && (/[a-zA-Z_][a-zA-Z0-9_]*/.test(item)));
 }
 
 export type OperationClause = CreatesClause | EmitsClause | ForeachClause | PostconditionClause | PreconditionClause | ResolvesClause | ReturnsClause | ServiceCallClause | SetsClause;
@@ -2420,7 +2423,7 @@ export function isAsOfDecl(item: unknown): item is AsOfDecl {
 export interface AssignmentClause extends langium.AstNode {
     readonly $container: CreatesClause | EffectsClause | EmitsClause | SetsClause;
     readonly $type: 'AssignmentClause';
-    field: Ident;
+    field: Name;
     value: ValueExpr;
 }
 
@@ -3206,7 +3209,7 @@ export interface EscalationStep extends langium.AstNode {
     action: EscalationAction;
     description?: Description;
     metadata?: MetadataBlock;
-    name: Ident;
+    name: Name;
     satisfies?: SatisfiesDecl;
     when: Expression;
 }
@@ -3455,7 +3458,7 @@ export function isHorizonDecl(item: unknown): item is HorizonDecl {
 export interface IdentityDecl extends langium.AstNode {
     readonly $container: AggregateDef | CommandDef | EntityDef | ReadOnlyEntityDef;
     readonly $type: 'IdentityDecl';
-    name: Ident;
+    name: Name;
     type: FieldType;
 }
 
@@ -3533,7 +3536,7 @@ export interface InternalOp extends langium.AstNode {
     body: OperationBody;
     description?: Description;
     metadata?: MetadataBlock;
-    name: Ident;
+    name: Name;
     params?: ParamList;
     returnType?: FieldType;
 }
@@ -3864,7 +3867,7 @@ export interface OperationSignature extends langium.AstNode {
     conditions: Array<ConditionClause>;
     description?: Description;
     metadata?: MetadataBlock;
-    name: Ident;
+    name: Name;
     params?: ParamList;
     returnType?: FieldType;
     satisfies?: SatisfiesDecl;
@@ -3921,7 +3924,7 @@ export function isOutcomesBlock(item: unknown): item is OutcomesBlock {
 export interface ParamDecl extends langium.AstNode {
     readonly $container: ParamList;
     readonly $type: 'ParamDecl';
-    name: Ident;
+    name: Name;
     optional: boolean;
     type: FieldType;
 }
@@ -5077,7 +5080,7 @@ export interface ReferenceDecl extends langium.AstNode {
     readonly $type: 'ReferenceDecl';
     cardinality: string;
     description?: Description;
-    name: Ident;
+    name: Name;
     target: TypeName;
 }
 
@@ -5479,7 +5482,7 @@ export interface SafeOpDef extends langium.AstNode {
     clauses: Array<SafeOperationClause>;
     description?: Description;
     metadata?: MetadataBlock;
-    name: Ident;
+    name: Name;
     params?: ParamList;
     returnType?: FieldType;
     safe: boolean;
@@ -5565,7 +5568,7 @@ export interface ScopedInvariantDef extends langium.AstNode {
     enforcement: EnforcementStrategy;
     expr: Expression;
     metadata?: MetadataBlock;
-    name: Ident;
+    name: Name;
     params?: ParamList;
     satisfies?: SatisfiesDecl;
 }
@@ -5665,7 +5668,7 @@ export function isShareOutcome(item: unknown): item is ShareOutcome {
 export interface Shortname extends langium.AstNode {
     readonly $container: ContextDef;
     readonly $type: 'Shortname';
-    value: Ident;
+    value: Name;
 }
 
 export const Shortname = 'Shortname';
@@ -5989,7 +5992,7 @@ export interface ValueOpDef extends langium.AstNode {
     body?: OperationBody;
     description?: Description;
     metadata?: MetadataBlock;
-    name: Ident;
+    name: Name;
     params?: ParamList;
     returnType: FieldType;
 }

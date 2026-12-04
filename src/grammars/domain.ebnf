@@ -1056,12 +1056,14 @@ typeName         = pascalCaseId | quotedName ;
 // reserved for type names.
 //
 // IMPLEMENTATION NOTE: the Langium parser lexes PascalCase as TYPE_NAME before it
-// tries ID, so in the positions where only an identifier is legal — a context
-// shortname, internal-operation names, condition/invariant/step names, parameter,
-// identity and reference names — it accepts camelCase ONLY. The tree-sitter (GLR)
-// parser accepts both. Write these in camelCase and both parsers agree.
-// Quantifier binders (`every X in …`), enum values and field names are exempt:
-// both parsers accept either case there (`WEB`, `CURRENCY`).
+// tries ID, and accepts it wherever an identifier stands where nothing else may
+// start with a type name: a context shortname (`ORD`), an operation, a parameter,
+// an identity, a reference, a field, an enum value, a state, a scoped invariant,
+// a condition, an escalation step, an assignment's field, a quantifier's binder.
+// Two positions take camelCase only there: a call's named argument, since
+// `f(Status = x)` is read as a comparison passed positionally, and a metadata
+// key. The tree-sitter (GLR) parser accepts both everywhere. A capitalised name
+// in those two positions is written quoted (`@"Status"`), and both parsers agree.
 identifier       = camelCaseId | pascalCaseId | quotedName ;
 
 pascalCaseId     = upperLetter , { letter | digit } ;
@@ -1094,7 +1096,9 @@ quotedName       = "@" , '"' , character , { character } , '"' ;
 //   `// basis: <basis>`            the basis alone, where nothing anchors the
 //                                  element (a context, a package): rule 27.
 //   `// description: <basis>`      the basis of the element's `::` description,
-//                                  where it is not the element's own: rule 27.
+//                                  where it is not the element's own; likewise
+//                                  `// pattern: <basis>` after a context-map
+//                                  entry, for its pattern: rule 27.
 //   `// FINDING: <code>: <text>`   a FINDING: what the extraction says about the
 //                                  element, or the clause, it follows. The code
 //                                  is one of a closed list (rule 26).
@@ -1230,6 +1234,7 @@ newline          = "\n" ;
 //     reading (a person's or a model's) whose references were checked; `said`,
 //     a person's statement in a file the extraction was given. A description is
 //     always a reading: where the element's own basis is not `claimed`,
-//     `// description: claimed` says so. No rule reads the words; they tell a
+//     `// description: claimed` says so; a context-map entry's pattern may
+//     rest on another basis than its position, `// pattern: said`. No rule reads the words; they tell a
 //     reviewer what to check first.
 // =============================================================================

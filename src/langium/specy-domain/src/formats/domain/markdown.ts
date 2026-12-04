@@ -42,7 +42,7 @@ import {
     type Section,
 } from '../kit/markdown-reader.js';
 import { printExpression } from './expressions.js';
-import { identToken, memberToken, typeNameToken } from './ident.js';
+import { memberToken, typeNameToken } from './ident.js';
 import {
     GROUP_ORDER,
     fieldLine,
@@ -140,7 +140,7 @@ function writeOrganization(w: MarkdownWriter, org: OrganizationModel, level: num
 
 function writeContext(w: MarkdownWriter, ctx: ContextModel, level: number): void {
     const c = ctx as ContextModel & { satisfies?: string[] };
-    w.heading(level, `context ${typeNameToken(ctx.name)}${ctx.shortname ? ` (${identToken(ctx.shortname)})` : ''}${ctx.level ? ` ${ctx.level}` : ''}`);
+    w.heading(level, `context ${typeNameToken(ctx.name)}${ctx.shortname ? ` (${memberToken(ctx.shortname)})` : ''}${ctx.level ? ` ${ctx.level}` : ''}`);
     writeCommon(w, c);
     w.label('Requirements source', ctx.requirementsSource);
     w.labelInline('Models', typeNames(ctx.models));
@@ -206,7 +206,7 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
             break;
         case 'entity':
         case 'aggregate':
-            if (id) w.label('Identity', code(`${identToken(id.name)} : ${id.type}`));
+            if (id) w.label('Identity', code(`${memberToken(id.name)} : ${id.type}`));
             if (r.duplicateDetection !== undefined) w.label('Duplicate detection', code(printExpression(r.duplicateDetection)));
             writeFields(w, c.fields);
             if (c.kind === 'aggregate') w.labelInline('Entities', typeNames(r.entities as string[] | undefined));
@@ -218,13 +218,13 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
             w.labelList('Source map', (r.sourceMap as { slot: string; field: string }[] | undefined)?.map(m => code(`${m.slot} = ${m.field}`)));
             w.label('Synced via', r.syncedVia === undefined ? undefined : `${r.syncedVia}${refreshOf(r.refresh as Rec | undefined)}`);
             w.label('Projected by', r.projectedBy === undefined ? undefined : typeNameToken(String(r.projectedBy)));
-            if (id) w.label('Identity', code(`${identToken(id.name)} : ${id.type}`));
+            if (id) w.label('Identity', code(`${memberToken(id.name)} : ${id.type}`));
             writeFields(w, c.fields);
             writeReferences(w, r.references as Rec[] | undefined);
             islands.push(operationsIsland(r.operations as OperationModel[] | undefined, 'safe'), invariantsIsland(r.invariants as Rec[] | undefined));
             break;
         case 'command':
-            if (id) w.label('Identity', code(`${identToken(id.name)} : ${id.type}`));
+            if (id) w.label('Identity', code(`${memberToken(id.name)} : ${id.type}`));
             writeFields(w, c.fields);
             break;
         case 'query':
@@ -274,7 +274,7 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
             w.labelInline('Triggered by', typeNames(r.triggeredBy as string[] | undefined));
             if (r.guard !== undefined) w.label('Guard', code(printExpression(r.guard)));
             w.label('Effects', r.effects === undefined ? undefined : typeNameToken(String(r.effects)));
-            w.labelList('Arguments', (r.arguments as Rec[] | undefined)?.map(a => code(`${identToken(String(a.field))} = ${printExpression(a.value)}`)));
+            w.labelList('Arguments', (r.arguments as Rec[] | undefined)?.map(a => code(`${memberToken(String(a.field))} = ${printExpression(a.value)}`)));
             break;
         case 'invariant':
             w.label('On', code(r.on as string | undefined));
@@ -295,7 +295,7 @@ function writeDefinition(w: MarkdownWriter, c: ConstructModel, level: number): v
 function writeReferences(w: MarkdownWriter, refs: Rec[] | undefined): void {
     w.labelList(
         'References',
-        refs?.map(r => `${code(`${identToken(String(r.name))} : ${typeNameToken(String(r.target))} ${r.cardinality}`)}${r.description ? ` — ${literal(String(r.description))}` : ''}`),
+        refs?.map(r => `${code(`${memberToken(String(r.name))} : ${typeNameToken(String(r.target))} ${r.cardinality}`)}${r.description ? ` — ${literal(String(r.description))}` : ''}`),
     );
 }
 

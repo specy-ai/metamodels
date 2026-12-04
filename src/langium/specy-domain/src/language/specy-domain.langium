@@ -83,8 +83,9 @@ ContextDef:
         (members+=(ModuleDef | Definition))*
     '}';
 
+// Either case: an acronym (`ORD`) is the usual shortname.
 Shortname:
-    '(' value=Ident ')';
+    '(' value=Name ')';
 
 // Absent = strict. Governs every module and definition written in the context.
 Conformance returns string:
@@ -201,7 +202,7 @@ DescribesClause:
 
 // A signature, with an optional body carrying only conditions.
 OperationSignature:
-    name=Ident '(' params=ParamList? ')' (':' returnType=FieldType)?
+    name=Name '(' params=ParamList? ')' (':' returnType=FieldType)?
     description=Description?
     metadata=MetadataBlock?
     ('{'
@@ -258,7 +259,7 @@ ValueOperationsBlock:
 // A value operation returns a new value. Its body may carry the preconditions of
 // the "transactional constructor".
 ValueOpDef:
-    name=Ident '(' params=ParamList? ')' ':' returnType=FieldType
+    name=Name '(' params=ParamList? ')' ':' returnType=FieldType
     description=Description?
     metadata=MetadataBlock?
     ('{' body=OperationBody '}')?;
@@ -283,7 +284,7 @@ EntityDef:
     '}';
 
 IdentityDecl:
-    'identity' name=Ident ':' type=FieldType;
+    'identity' name=Name ':' type=FieldType;
 
 DuplicateDetection:
     'duplicate' 'detection' '{' expr=Expression '}';
@@ -342,7 +343,7 @@ SafeOperationsBlock:
     'operations' '{' (ops+=SafeOpDef)* '}';
 
 SafeOpDef:
-    name=Ident '(' params=ParamList? ')' (':' returnType=FieldType)?
+    name=Name '(' params=ParamList? ')' (':' returnType=FieldType)?
     description=Description?
     metadata=MetadataBlock?
     '{'
@@ -411,7 +412,7 @@ ReferencesBlock:
     'references' '{' (refs+=ReferenceDecl)* '}';
 
 ReferenceDecl:
-    name=Ident ':' target=TypeName cardinality=CARDINALITY description=Description?;
+    name=Name ':' target=TypeName cardinality=CARDINALITY description=Description?;
 
 FieldType:
     PrimitiveType | CollectionType | GenericType | OpaqueType | {infer FieldType} typeName=TypeName;
@@ -531,7 +532,7 @@ CommandTriggeredOp:
     '{' body=OperationBody '}';
 
 InternalOp:
-    name=Ident '(' params=ParamList? ')' (':' returnType=FieldType)?
+    name=Name '(' params=ParamList? ')' (':' returnType=FieldType)?
     description=Description?
     metadata=MetadataBlock?
     '{' body=OperationBody '}';
@@ -582,7 +583,7 @@ PostconditionClause:
     '}';
 
 ConditionName returns string:
-    Ident | STRING;
+    Name | STRING;
 
 // -----------------------------------------------------------------------------
 // Operation body clauses
@@ -602,7 +603,7 @@ EmitsClause:
     'emits' event=TypeName ('{' (assignments+=AssignmentClause)* '}')?;
 
 AssignmentClause:
-    field=Ident '=' value=ValueExpr;
+    field=Name '=' value=ValueExpr;
 
 ServiceCallClause:
     path=DotPath '(' args=ArgList? ')' description=Description?;
@@ -867,7 +868,7 @@ InvariantsBlock:
 // Inside an `invariants { }` block the owner is the enclosing entity, aggregate,
 // value type or state, so no `on` clause is needed.
 ScopedInvariantDef:
-    name=Ident ('(' params=ParamList? ')')?
+    name=Name ('(' params=ParamList? ')')?
     description=Description?
     metadata=MetadataBlock?
     '{'
@@ -952,7 +953,7 @@ EscalationChainDef:
     '}';
 
 EscalationStep:
-    'step' name=Ident
+    'step' name=Name
     description=Description?
     metadata=MetadataBlock?
     '{'
@@ -976,7 +977,7 @@ ParamList:
     params+=ParamDecl (',' params+=ParamDecl)*;
 
 ParamDecl:
-    name=Ident ':' type=FieldType optional?='?'?;
+    name=Name ':' type=FieldType optional?='?'?;
 
 // A call's arguments are all named or all positional. `name = value` is a named
 // argument: a comparison passed as a positional argument is written in
@@ -1227,10 +1228,19 @@ KeywordAsIdent returns string:
     | 'raising' | 'change' | 'scale'
     | 'strict' | 'observed' | 'opaque';
 
-// A field name or an enum value: either case (`total`, `CURRENCY`, `WEB`), as the
-// EBNF's identifier allows, or quoted.
-FieldName returns string:
+// A NAME where the EBNF takes an identifier of either case, or a quoted name:
+// a field, an enum value, a context's shortname, an operation, a parameter, an
+// identity, a reference, a scoped invariant, a condition, an escalation step
+// (`CURRENCY`, `WEB`, `ORD`, `Button`, `Props`). Each sits where nothing else
+// may start with a type name, so the parser stays unambiguous; an assignment's
+// field too. Two positions keep Ident (camelCase or quoted): a call's named
+// argument, where `f(Status = x)` reads today as a comparison passed
+// positionally and would change meaning, and a metadata key.
+Name returns string:
     ID | KeywordAsIdent | TypeName;
+
+FieldName returns string:
+    Name;
 
 // A quoted name `@"…"` is legal wherever a name is: TypeName and Ident both take
 // it, and the value converter (specy-value-converter.ts) hands back the name it

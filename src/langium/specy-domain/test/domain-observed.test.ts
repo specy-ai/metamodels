@@ -280,7 +280,8 @@ describe('the printers quote a name only where the grammar cannot hold it bare',
         expect(identToken('total')).toBe('total');
         expect(identToken('observed')).toBe('observed'); // a keyword the identifier rule lists
         expect(identToken('then')).toBe('@"then"'); // a keyword it does not
-        expect(identToken('Total')).toBe('@"Total"'); // an operation name lexes as TYPE_NAME
+        expect(identToken('Total')).toBe('@"Total"'); // a named argument: a capitalised one is quoted
+        expect(memberToken('Button')).toBe('Button'); // an operation, a parameter, a shortname: bare
         expect(identToken('as.text')).toBe('@"as.text"');
         expect(memberToken('CURRENCY')).toBe('CURRENCY');
         expect(memberToken('MAX_LINES')).toBe('MAX_LINES');
@@ -293,5 +294,192 @@ describe('the printers quote a name only where the grammar cannot hold it bare',
             const dsl = (await convert({ text, fileName: file, to: 'dsl', strict: true })).output;
             expect(dsl, file).not.toContain('@"');
         }
+    }, TIMEOUT);
+});
+
+/** A model through DSL, JSON, YAML and Markdown: each read back gives the model, with no error. */
+async function fourEncodings(text: string): Promise<void> {
+    const strip = (m: unknown) => JSON.parse(JSON.stringify(m, (k, v) => (k === 'parser' ? undefined : v)));
+    const parsed = await read({ text, fileName: 'acme.domain' });
+    expect(parsed.diagnostics.filter(d => d.severity === 'error')).toEqual([]);
+    for (const to of ['dsl', 'json', 'yaml', 'markdown'] as const) {
+        const out = await convert({ text, fileName: 'acme.domain', to, strict: true });
+        expect(out.ok, to).toBe(true);
+        const back = await read({ text: out.output, fileName: 'acme.domain', from: to, language: 'domain' });
+        expect(back.diagnostics.filter(d => d.severity === 'error'), to).toEqual([]);
+        expect(strip(back.model), to).toEqual(strip(parsed.model));
+    }
+}
+
+describe('a capitalised name wherever the EBNF takes an identifier, at both levels', () => {
+    // one model per level: every position the parser aligned with the EBNF, each holding a capitalised name
+    const capitalised = (level: string) => `context Ordering (ORD)${level} {
+    module Orders {
+        command PlaceOrder {
+            identity Ref : uuid
+            fields {
+                Qty : int
+            }
+        }
+        event OrderPlaced {
+            fields {
+                Ref : uuid
+            }
+        }
+        entity Order {
+            identity Ref : string
+            fields {
+                CURRENCY : string
+                Total : decimal
+            }
+            references {
+                Lines : Order 0..n
+            }
+            operations {
+                Place(Qty : int) : Order {
+                    precondition QtyPositive { Qty > 0 } rejects "no quantity"
+                    postcondition Placed { Total >= 0 }
+                    emits OrderPlaced { Ref = Ref }
+                }
+                "Place an order" on PlaceOrder {
+                    emits OrderPlaced
+                }
+            }
+            invariants {
+                TotalPositive { Total >= 0 enforcement rejection }
+            }
+        }
+        value Money {
+            fields {
+                Cents : long
+            }
+            operations {
+                Zero() : Money
+            }
+        }
+        infrastructure service Mailer {
+            operations {
+                Send(To : string)
+            }
+        }
+        repository OrderRepository for Order {
+            Find(Ref : string) : Order
+        }
+        agreement StockMatches {
+            participants { Order, Order }
+            predicate { true }
+            reconciliation Recount {
+                trigger schedule "0 6 * * *"
+                detection query
+                compensation { PlaceOrder }
+                escalation {
+                    step Alert { when { true } action alert "stock drift" }
+                }
+            }
+        }
+    }
+}
+`;
+
+    it('the shortname, an operation, a parameter, an identity, a reference, an invariant, a condition, a step, an assignment', async () => {
+        for (const level of ['', ' observed']) {
+            const errs = await errors(capitalised(level));
+            // the agreement's two participants are one aggregate: its own rule, not a parse error
+            expect(errs.filter(m => !/DISTINCT/.test(m)), level).toEqual([]);
+        }
+        const r = await read({ text: capitalised(''), fileName: 'ordering.domain' });
+        const json = JSON.stringify(r.model);
+        for (const name of ['"shortname":"ORD"', '"name":"Place"', '"accepts":["Qty : int"]', '"identity":{"name":"Ref","type":"string"}', '"name":"Lines"', '"name":"TotalPositive"', '"name":"QtyPositive"', '"name":"Alert"', '"field":"Ref"', '"name":"Zero"', '"name":"Send"', '"name":"Find"']) {
+            expect(json, name).toContain(name);
+        }
+    }, TIMEOUT);
+
+    it('prints them bare, and they survive the four encodings', async () => {
+        const text = capitalised(' observed').replace(/        agreement StockMatches \{[\s\S]*?\n        \}\n(?=    \}\n\}\n$)/, '');
+        const dsl = (await convert({ text, fileName: 'ordering.domain', to: 'dsl', strict: true })).output;
+        expect(dsl).toContain('context Ordering (ORD) observed');
+        expect(dsl).toContain('Place(Qty : int) : Order');
+        expect(dsl).not.toContain('@"');
+        await fourEncodings(text);
+    }, TIMEOUT);
+
+    it('a named argument keeps the identifier rule: `f(Status = x)` is still a comparison passed positionally', async () => {
+        const text = '        value Money {\n            fields {\n                Status : string\n            }\n            invariants {\n                known { isEmpty(Status = "x") enforcement rejection }\n            }\n        }';
+        const r = await read({ text: strict(text), fileName: 'ordering.domain' });
+        expect(r.diagnostics.filter(d => d.severity === 'error')).toEqual([]);
+        expect(JSON.stringify(r.model)).not.toContain('"kind":"named"');
+    }, TIMEOUT);
+});
+
+describe('an observed organization: subdomains, models, a map, and the comments of a contexts file', () => {
+    const acme = `// A domain model lowered by codegraph, with a contexts file (fictional).
+organization Acme {
+  // basis: said
+  subdomain OrderTaking core
+    // basis: said
+  subdomain PriceSetting supporting
+    // basis: said
+
+  context Ordering (ORD) observed {
+    // basis: said
+    models OrderTaking
+    map {
+      downstream Pricing : ACL
+        // source: packages/order/src/order.ts:1-1 declared
+        // pattern: said
+    }
+
+    module @"packages/order/src/order.ts" :: "The order." {
+      // source: packages/order/src/order.ts:1-38 declared
+      // description: claimed
+      depends on {
+        @"packages/pricing/src/index.ts"
+          // source: packages/order/src/order.ts:1-1 declared
+      }
+
+      entity Order :: "A customer order." {
+        // source: packages/order/src/order.ts:7-38 claimed
+        // FINDING: no-identity: none was answered and no field carries an identity annotation
+        fields {
+          total : opaque "?"
+            // source: packages/order/src/order.ts:12-12 declared
+        }
+      }
+    }
+  }
+
+  context Pricing (PRC) observed {
+    // basis: said
+    models PriceSetting
+    map {
+      upstream Ordering : OHS
+        // pattern: said
+    }
+
+    module @"packages/pricing/src/index.ts" :: "Tax rules." {
+      // source: packages/pricing/src/index.ts:1-10 declared
+
+      domain service Tax :: "Tax rules applied to an amount." {
+        // source: packages/pricing/src/index.ts:1-10 claimed
+        operations {
+          applyTax(amount : decimal) : decimal {
+            // source: packages/pricing/src/index.ts:8-10 claimed
+            safe idempotent
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+    it('validates, with its findings and no warning', async () => {
+        const d = await diagnostics(acme);
+        expect(d.filter(x => x.severity === 'error' || x.severity === 'warning')).toEqual([]);
+        expect(d.filter(x => x.severity === 'info').map(x => x.code).sort()).toEqual(['no-identity', 'opaque']);
+    }, TIMEOUT);
+
+    it('survives the four encodings', async () => {
+        await fourEncodings(acme);
     }, TIMEOUT);
 });

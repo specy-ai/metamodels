@@ -49,12 +49,16 @@ export function typeNameToken(s: string): string {
     return TYPE_NAME_SHAPE.test(s) && !allKeywords().has(s) ? s : quoteName(s);
 }
 
-/** Where the grammar takes `Ident`: an operation, parameter, identity, reference or invariant name. */
+/** Where the grammar takes `Ident` (camelCase or quoted): a named argument, a metadata key. */
 export function identToken(s: string): string {
     return isIdent(s) ? s : quoteName(s);
 }
 
-/** Where the grammar takes `FieldName` (a field, an enum value) or a state name: either case, or quoted. */
+/**
+ * Where the grammar takes `Name` (either case, or quoted): a field, an enum value,
+ * a state, a shortname, an operation, a parameter, an identity, a reference, a
+ * scoped invariant, a condition, an escalation step, an assignment's field.
+ */
 export function memberToken(s: string): string {
     return isIdent(s) || typeNameToken(s) === s ? s : quoteName(s);
 }

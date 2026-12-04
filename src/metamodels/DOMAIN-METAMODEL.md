@@ -111,7 +111,7 @@ Type names are written in `PascalCase` (`Order`, `PlaceOrder`); field names, par
 - it is **the same name as its bare spelling** when it has one: `@"Order"` and `Order` name the same element;
 - it is not empty, holds no line break and, like every string of the language, no `"`.
 
-The `@` is the prefix the Data & Operation model uses for the same purpose (DATA-OPERATION-METAMODEL.md, Convention), so a name crosses from one model to the other unchanged. A field name and an enum value may also be capitalised bare (`CURRENCY`, `WEB`), as an identifier may.
+The `@` is the prefix the Data & Operation model uses for the same purpose (DATA-OPERATION-METAMODEL.md, Convention), so a name crosses from one model to the other unchanged. An identifier may also be capitalised bare (`CURRENCY`, `WEB`, a shortname `ORD`, an operation `Button`), except a call's named argument and a metadata key, where a capitalised name is written quoted.
 
 ## Conformance levels
 
@@ -217,7 +217,7 @@ An extraction says, after the anchor, how it came to know what it wrote: its **b
 | `claimed` | a reading of the code, a person's or a model's, whose references were checked against the code | not used: that model holds no reading |
 | `said` | a statement a person made in a file the extraction was given (which modules form a context) | not used |
 
-Where nothing anchors the element (a bounded context, a package that is no file), the basis is written alone, `// basis: derived`. A description is always a reading: on an element whose own basis is not `claimed` (an enum read in the code, a module), `// description: claimed` says so.
+Where nothing anchors the element (a bounded context, a package that is no file), the basis is written alone, `// basis: derived`. A description is always a reading: on an element whose own basis is not `claimed` (an enum read in the code, a module), `// description: claimed` says so. Likewise a context-map entry whose position the code shows (a module of one context imports one of the other) and whose pattern a person stated says so after its anchor, `// pattern: said`.
 
 ```
 context Src observed {

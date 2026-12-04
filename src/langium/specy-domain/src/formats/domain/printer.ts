@@ -12,7 +12,7 @@
  */
 import type { ConstructModel, ContextModel, DefinitionGroups, DomainModel, FieldModel, ModuleModel, OperationModel, OrganizationModel } from '../../cli/domain-model.js';
 import { IndentWriter, describe, isTypeName, literal, metaBlock, nameOrString, quote, satisfiesLine } from '../kit/dsl.js';
-import { identToken, isIdent, memberToken, typeNameToken } from './ident.js';
+import { isIdent, memberToken, typeNameToken } from './ident.js';
 import { printArgs, printExpression, printLiteral } from './expressions.js';
 
 type Rec = Record<string, unknown>;
@@ -67,7 +67,7 @@ function printOrganization(w: IndentWriter, org: OrganizationModel): void {
 function printContext(w: IndentWriter, ctx: ContextModel): void {
     const c = ctx as ContextModel & { satisfies?: string[] };
     const level = ctx.level ? ` ${ctx.level}` : '';
-    w.block(head('context', ctx.name, ctx, `${ctx.shortname ? ` (${identToken(ctx.shortname)})` : ''}${level}`), () => {
+    w.block(head('context', ctx.name, ctx, `${ctx.shortname ? ` (${memberToken(ctx.shortname)})` : ''}${level}`), () => {
         satisfiesLine(w, c.satisfies);
         if (ctx.requirementsSource) w.line(`requirements-source ${quote(ctx.requirementsSource)}`);
         if (ctx.models?.length) w.line(`models ${typeNames(ctx.models, ', ')}`);
@@ -291,7 +291,7 @@ export function refreshOf(refresh: Rec | undefined): string {
 
 function printIdentity(w: IndentWriter, identity: unknown): void {
     const id = identity as { name: string; type: string } | undefined;
-    if (id) w.line(`identity ${identToken(id.name)} : ${id.type}`);
+    if (id) w.line(`identity ${memberToken(id.name)} : ${id.type}`);
 }
 
 function printDuplicateDetection(w: IndentWriter, expr: unknown): void {
@@ -331,7 +331,7 @@ function printFields(w: IndentWriter, fields: FieldModel[] | undefined): void {
 }
 
 export function referenceLine(r: Rec): string {
-    return `${identToken(String(r.name))} : ${typeNameToken(String(r.target))} ${r.cardinality}${describe(r.description as string | undefined)}`;
+    return `${memberToken(String(r.name))} : ${typeNameToken(String(r.target))} ${r.cardinality}${describe(r.description as string | undefined)}`;
 }
 
 function printReferences(w: IndentWriter, refs: Rec[] | undefined): void {
@@ -386,7 +386,7 @@ function triggerOf(on: string, operations: OperationModel[] | undefined): string
 
 function opHead(op: OperationModel): string {
     const ret = op.returns ? ` : ${op.returns}` : '';
-    const base = op.on ? `${quote(op.name)} on ${typeNameToken(op.on)}` : `${identToken(op.name)}(${params(op)})${ret}`;
+    const base = op.on ? `${quote(op.name)} on ${typeNameToken(op.on)}` : `${memberToken(op.name)}(${params(op)})${ret}`;
     return `${base}${describe(op.description)}${metaHead(op.metadata)}`;
 }
 
@@ -491,7 +491,7 @@ function printAssignments(w: IndentWriter, headText: string, assignments: Rec[] 
         return;
     }
     w.block(headText, () => {
-        for (const a of assignments) w.line(`${identToken(String(a.field))} = ${printExpression(a.value)}`);
+        for (const a of assignments) w.line(`${memberToken(String(a.field))} = ${printExpression(a.value)}`);
     });
 }
 
@@ -567,7 +567,7 @@ export function printInvariantsBlock(w: IndentWriter, invariants: Rec[] | undefi
     w.block('invariants', () => {
         for (const inv of invariants) {
             const p = inv.params as string[] | undefined;
-            const h = `${identToken(String(inv.name))}${p ? `(${p.join(', ')})` : ''}${describe(inv.description as string | undefined)}${metaHead(inv.metadata as Record<string, unknown> | undefined)}`;
+            const h = `${memberToken(String(inv.name))}${p ? `(${p.join(', ')})` : ''}${describe(inv.description as string | undefined)}${metaHead(inv.metadata as Record<string, unknown> | undefined)}`;
             w.block(h, () => {
                 satisfiesLine(w, inv.satisfies as string[] | undefined);
                 w.line(printExpression(inv.expression));
@@ -607,7 +607,7 @@ export function printReconciliation(w: IndentWriter, r: Rec | undefined): void {
             w.block(`escalation${describe(desc)}${metaHead(meta)}`, () => {
                 satisfiesLine(w, sat);
                 for (const s of steps) {
-                    w.block(`step ${identToken(String(s.name))}${describe(s.description as string | undefined)}${metaHead(s.metadata as Record<string, unknown> | undefined)}`, () => {
+                    w.block(`step ${memberToken(String(s.name))}${describe(s.description as string | undefined)}${metaHead(s.metadata as Record<string, unknown> | undefined)}`, () => {
                         satisfiesLine(w, s.satisfies as string[] | undefined);
                         w.line(`when { ${printExpression(s.when)} }`);
                         w.line(`action ${printAction(s.action as Rec)}`);
