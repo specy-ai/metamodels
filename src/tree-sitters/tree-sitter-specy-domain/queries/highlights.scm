@@ -148,6 +148,7 @@
 (invariant_def "on" @keyword.operator)
 (non_terminal_step "when" @keyword.operator)
 (terminal_step "when" @keyword.operator)
+(effect_guard "when" @keyword.operator)
 
 ; safe / unsafe / idempotent are first-class operation attributes.
 (safety_decl) @keyword.modifier

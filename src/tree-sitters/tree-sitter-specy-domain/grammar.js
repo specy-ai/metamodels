@@ -712,15 +712,20 @@ module.exports = grammar({
 
     resolves_clause: $ => seq('resolves', $.type_name, 'from', $.dot_path),
 
-    creates_clause: $ => seq('creates', $.type_name, '{', repeat($.assignment_clause), '}'),
+    // An effect clause (`creates`, `sets`, `emits`, a service call) may carry a
+    // guard, `when { predicate }`: it takes effect only when the predicate holds.
+    effect_guard: $ => seq('when', '{', field('when', $.expression), '}'),
 
-    sets_clause: $ => seq('sets', $.type_name, '{', repeat($.assignment_clause), '}'),
+    creates_clause: $ => seq('creates', $.type_name, '{', repeat($.assignment_clause), '}', optional($.effect_guard)),
+
+    sets_clause: $ => seq('sets', $.type_name, '{', repeat($.assignment_clause), '}', optional($.effect_guard)),
 
     // `emits` is the concrete syntax of the event's 1..1 "raised by" relation.
     emits_clause: $ => seq(
       'emits',
       $.type_name,
       optional(seq('{', repeat($.assignment_clause), '}')),
+      optional($.effect_guard),
     ),
 
     assignment_clause: $ => seq(
@@ -733,6 +738,7 @@ module.exports = grammar({
     service_call_clause: $ => seq(
       $.dot_path, '(', optional($.arg_list), ')',
       optional($.description),
+      optional($.effect_guard),
     ),
 
     returns_clause: $ => seq('returns', $._value_expr),

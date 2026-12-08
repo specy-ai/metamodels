@@ -854,6 +854,10 @@
           "named": true
         },
         {
+          "type": "effect_guard",
+          "named": true
+        },
+        {
           "type": "type_name",
           "named": true
         }
@@ -1050,6 +1054,22 @@
     }
   },
   {
+    "type": "effect_guard",
+    "named": true,
+    "fields": {
+      "when": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "effects_clause",
     "named": true,
     "fields": {
@@ -1085,6 +1105,10 @@
       "types": [
         {
           "type": "assignment_clause",
+          "named": true
+        },
+        {
+          "type": "effect_guard",
           "named": true
         },
         {
@@ -3728,6 +3752,10 @@
         {
           "type": "dot_path",
           "named": true
+        },
+        {
+          "type": "effect_guard",
+          "named": true
         }
       ]
     }
@@ -3742,6 +3770,10 @@
       "types": [
         {
           "type": "assignment_clause",
+          "named": true
+        },
+        {
+          "type": "effect_guard",
           "named": true
         },
         {
