@@ -268,6 +268,8 @@ class Projector {
     private readonly allDefs = new Map<string, Def[]>();
     private readonly defByNode = new Map<AstNode, Def>();
     private readonly minted = new Map<string, AstNode>();
+    /** Per operation or transition, how many of its effect clauses carried a guard so far. */
+    private readonly effectGuards = new Map<string, number>();
     private readonly opIri = new Map<AstNode, string>();
     private readonly files: FileState[];
     private file!: FileState;
@@ -972,15 +974,19 @@ class Projector {
                     break;
                 case 'EmitsClause': {
                     const e = c as ast.EmitsClause;
-                    this.link(op, 'emits', this.resolve(e.event, EVENT, ctx, 'emits', c), g);
+                    const event = this.resolve(e.event, EVENT, ctx, 'emits', c);
+                    this.link(op, 'emits', event, g);
                     for (const a of e.assignments) this.cov.asText(a, 'assignment of an emitted event (in specy:body)');
+                    this.emitEffectGuard(op, e.when, event, scope, g);
                     break;
                 }
                 case 'CreatesClause':
                 case 'SetsClause': {
                     const e = c as ast.CreatesClause;
-                    this.link(op, c.$type === 'CreatesClause' ? 'creates' : 'sets', this.resolve(e.type, TYPE, ctx, c.$type === 'CreatesClause' ? 'creates' : 'sets', c), g);
+                    const type = this.resolve(e.type, TYPE, ctx, c.$type === 'CreatesClause' ? 'creates' : 'sets', c);
+                    this.link(op, c.$type === 'CreatesClause' ? 'creates' : 'sets', type, g);
                     for (const a of e.assignments) this.cov.asText(a, 'assignment of a created or set state (in specy:body)');
+                    this.emitEffectGuard(op, e.when, type, scope, g);
                     break;
                 }
                 case 'ResolvesClause': {
@@ -990,12 +996,15 @@ class Projector {
                     break;
                 }
                 case 'ServiceCallClause': {
-                    const segs = pathSegments((c as ast.ServiceCallClause).path);
+                    const e = c as ast.ServiceCallClause;
+                    const segs = pathSegments(e.path);
+                    let invoked: string | undefined;
                     if (segs.length >= 2) {
                         const target = this.find(segs[0], [...OWNER, 'InterfaceDef'], ctx);
-                        const hit = target?.members.ops.find(x => x.keys.includes(segs[1]));
-                        if (hit) this.link(op, 'invokes', hit.iri, g);
+                        invoked = target?.members.ops.find(x => x.keys.includes(segs[1]))?.iri;
+                        if (invoked) this.link(op, 'invokes', invoked, g);
                     }
+                    this.emitEffectGuard(op, e.when, invoked, scope, g);
                     this.cov.asText(c, 'service call: path, arguments and description (in specy:body; the resolved operation is specy:invokes)');
                     break;
                 }
@@ -1027,8 +1036,22 @@ class Projector {
         if (raising !== undefined) this.link(s, 'raises', this.resolve(raising, EVENT, scope.ctx, 'raising', c), g);
     }
 
+    /**
+     * The guard of an effect clause (`… when { predicate }`): a Predicate of the
+     * operation, or of the transition, that holds the clause, numbered in source
+     * order, and linked to what the clause emits, creates, sets or invokes when
+     * that resolved. The clause itself stays in specy:body.
+     */
+    private emitEffectGuard(owner: string, when: ast.Expression | undefined, effect: string | undefined, scope: Scope, g: string): void {
+        if (!when) return;
+        const n = (this.effectGuards.get(owner) ?? 0) + 1;
+        this.effectGuards.set(owner, n);
+        const p = this.emitPredicate(owner, 'effectGuard', `${owner}.when.${n}`, when, scope, g, when);
+        if (effect) this.link(p, 'guards', effect, g);
+    }
+
     /** A guard, duplicate detection, step condition: a Predicate node. */
-    private emitPredicate(owner: string, prop: string, s: string, expr: ast.Expression, scope: Scope, g: string, node: AstNode): void {
+    private emitPredicate(owner: string, prop: string, s: string, expr: ast.Expression, scope: Scope, g: string, node: AstNode): string {
         const p = this.mint(s, node);
         this.type(p, 'Predicate', g);
         this.link(owner, prop, p, g);
@@ -1036,6 +1059,7 @@ class Projector {
         this.reads(p, [expr], scope, g);
         const cst = node.$cstNode;
         if (cst) this.file.elements.push({ iri: p, g, start: cst.offset, end: cst.end });
+        return p;
     }
 
     /** Best-effort `specy:reads`: the types and fields an expression's paths name. */
@@ -1167,7 +1191,11 @@ class Projector {
             this.link(s, 'to', stateIri(t.target, t), g);
             this.link(s, 'triggeredBy', op, g);
             for (const c of t.conditions) this.emitCondition(c, s, scope, g);
-            for (const e of t.emits) this.link(s, 'emits', this.resolve(e.event, EVENT, owner.ctx, 'emits', e), g);
+            for (const e of t.emits) {
+                const event = this.resolve(e.event, EVENT, owner.ctx, 'emits', e);
+                this.link(s, 'emits', event, g);
+                this.emitEffectGuard(s, e.when, event, scope, g);
+            }
             if (t.emits.length) this.add(s, 'body', str(this.text(t.emits, 'the events a transition raises, with their payloads (specy:body)')), g);
         }
     }

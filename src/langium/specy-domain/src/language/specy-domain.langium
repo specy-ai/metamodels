@@ -594,21 +594,30 @@ ConditionName returns string:
 ResolvesClause:
     'resolves' type=TypeName 'from' source=DotPath;
 
+// An effect clause (`creates`, `sets`, `emits`, a service call) may carry a
+// guard, `when { predicate }`: the clause takes effect only when the predicate
+// holds, and the operation goes on either way (metamodel: Guarded effect). The
+// predicate is evaluated with the clause, over what the clause's own expressions
+// read. `when` is also a name (KeywordAsIdent): the `{` that follows it tells
+// the guard from a call `when(…)`.
 CreatesClause:
-    'creates' type=TypeName '{' (assignments+=AssignmentClause)* '}';
+    'creates' type=TypeName '{' (assignments+=AssignmentClause)* '}' EffectGuard?;
 
 SetsClause:
-    'sets' type=TypeName '{' (assignments+=AssignmentClause)* '}';
+    'sets' type=TypeName '{' (assignments+=AssignmentClause)* '}' EffectGuard?;
 
 // `emits` is the concrete syntax of the event's 1..1 "raised by" relation.
 EmitsClause:
-    'emits' event=TypeName ('{' (assignments+=AssignmentClause)* '}')?;
+    'emits' event=TypeName ('{' (assignments+=AssignmentClause)* '}')? EffectGuard?;
 
 AssignmentClause:
     field=Name '=' value=ValueExpr;
 
 ServiceCallClause:
-    path=DotPath '(' args=ArgList? ')' description=Description?;
+    path=DotPath '(' args=ArgList? ')' description=Description? EffectGuard?;
+
+fragment EffectGuard:
+    'when' '{' when=Expression '}';
 
 ReturnsClause:
     'returns' value=ValueExpr;

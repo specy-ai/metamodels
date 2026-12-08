@@ -317,6 +317,9 @@ specysh:OperationShape a sh:NodeShape ;
         sh:message "What an operation emits is a declared event."@en ] ;
     sh:property [ sh:path specy:hasPrecondition ; sh:class specy:Precondition ] ;
     sh:property [ sh:path specy:hasPostcondition ; sh:class specy:Postcondition ] ;
+    sh:property [
+        sh:path specy:effectGuard ; sh:class specy:Predicate ;
+        sh:message "The guard of an effect clause is a predicate (Operation: Guarded effect)."@en ] ;
     sh:property [ sh:path specy:hasParameter ; sh:class specy:Parameter ] ;
     sh:property [ sh:path specy:safety ; sh:maxCount 1 ; sh:in ( specy:Safe specy:Unsafe ) ] ;
     sh:property [ sh:path specy:idempotent ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
@@ -776,6 +779,9 @@ specysh:TransitionShape a sh:NodeShape ;
         sh:message "A transition is triggered by exactly one declared operation (State machine: each transition 1..1 triggered by an entity operation)."@en ] ;
     sh:property [ sh:path specy:hasPrecondition ; sh:class specy:Precondition ] ;
     sh:property [ sh:path specy:hasPostcondition ; sh:class specy:Postcondition ] ;
+    sh:property [
+        sh:path specy:effectGuard ; sh:class specy:Predicate ;
+        sh:message "The guard of an event a transition raises is a predicate (Operation: Guarded effect)."@en ] ;
     sh:property [
         sh:path specy:emits ; sh:class specy:Event ;
         sh:message "What a transition emits is a declared event."@en ] ;

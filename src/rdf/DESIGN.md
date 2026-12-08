@@ -39,6 +39,7 @@ The artefacts depend on no ecosystem: Turtle, SHACL and JSON-LD, readable by Jen
 | state machine, state | `<entity>.sm.<Machine>`, `<machine>.<state>` | `training:Session.sm.Lifecycle.planned` |
 | transition | `<machine>.t.<from or start>-<to>-<operation key>` | `training:Session.sm.Lifecycle.t.planned-done-CompleteSession` |
 | guard, duplicate detection | `<owner>.guard`, `<entity>.duplicateDetection` | |
+| guard of an effect | `<operation or transition>.when.<n>`, n counting its guarded clauses from 1, in source order | `ord:Order.op.PlaceOrder.when.1` |
 | escalation chain, step, action | `<reconciliation>.escalation`, `.<step>`, `.<step>.action` | |
 | context map entry | `<ctx ns>map.<position>.<Counterpart>` | `ord:map.downstream.Catalog` (all-constructs) |
 | metadata entry | `<element>.meta.<key>` | |
@@ -66,16 +67,19 @@ The artefacts depend on no ecosystem: Turtle, SHACL and JSON-LD, readable by Jen
 - a repository's `read by`, a value type's `embedded in`, an SPI's `used by`;
 - an API's `exposes from` when it names operations, since their owners are the artefacts.
 
-`specy:guardedBy` is declared but never asserted: it is the super-property of the two guards.
+`specy:guardedBy` is declared but never asserted: it is the super-property of the three expression guards.
 
 **The transition is a node.** It has `specy:from` (absent on the start transition `[*] --> s`), `specy:to`, `specy:triggeredBy`, which is the operation of the machine's entity, and its own `specy:hasPrecondition` / `specy:hasPostcondition`. The start state is the target of the from-less transitions. "Exactly one start state" is a SHACL-SPARQL count over them.
 
-**Three distinct guard properties:**
+**Four distinct guard properties:**
 - `specy:hasPrecondition` on a transition, the reference's "preconditions (guards)";
 - `specy:reactionGuard`, evaluated when the event arrives;
-- `specy:firingGuard` on a temporal event, evaluated at firing time.
+- `specy:firingGuard` on a temporal event, evaluated at firing time;
+- `specy:effectGuard` on an operation, or on a transition for an event it raises: the guard of one effect clause (`… when { p }`), evaluated with the clause.
 
-The last two are sub-properties of `specy:guardedBy`.
+The last three are sub-properties of `specy:guardedBy`.
+
+**A guarded effect is a predicate of the operation, not a node of its own.** The effects of an operation are direct links (`specy:emits`, `specy:creates`, `specy:sets`, `specy:invokes`), and their clauses stay in `specy:body`. A guard adds one `specy:Predicate` per guarded clause, linked from the operation by `specy:effectGuard`, with its `specy:expression`, its `specy:reads`, and `specy:guards` pointing at what the clause emits, creates, sets or invokes. `specy:emits` is asserted whether or not the clause is guarded: it says the operation may raise the event. "Which events does this operation raise only under a condition" is `?op specy:effectGuard [ specy:guards ?event ]`. Two guarded clauses on one target are two predicates on that target; which clause each belongs to is read in the body.
 
 **Predicates stay in the Specy language.** `specy:expression` holds the text as written, dedented, never rewritten into SPARQL. `specy:reads` links the expression to the types and fields its paths name, for impact analysis. This is best effort:
 - `command.x` reads the handled command and its field.
@@ -147,7 +151,7 @@ The rules stay checked:
 
 | What | Where it is |
 |---|---|
-| The expression tree of every predicate (precondition, postcondition, invariant, agreement predicate, reaction guard, firing guard, duplicate detection, step condition) | `specy:expression`, plus `specy:reads` for the names it resolves |
+| The expression tree of every predicate (precondition, postcondition, invariant, agreement predicate, reaction guard, firing guard, effect guard, duplicate detection, step condition) | `specy:expression`, plus `specy:reads` for the names it resolves |
 | The assignments of `emits`, `creates` and `sets`, the lookup path of `resolves`, the collection and binder of `foreach`, `returns`, a service call's arguments and description | `specy:body` of the operation; the structured part is `specy:emits`, `specy:creates`, `specy:sets`, `specy:resolves` and `specy:invokes` |
 | The offset of a relative temporal event | `specy:offsetBy` |
 | The path of an absolute temporal event's instant | `specy:instant`, plus `specy:references` to the field when it resolves |

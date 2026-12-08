@@ -167,6 +167,8 @@ organization Acme :: "Acme Corp" {
                         draft   --> placed  on "Place the order" {
                             precondition notEmpty { isNotEmpty(lines) }
                                 rejects "Cannot place an empty order"
+                            // an event a transition raises may be guarded too
+                            emits OrderPlaced { orderId = id } when { total.value > 0 }
                         }
                         placed  --> cancelled on cancel
                     }
@@ -317,6 +319,17 @@ organization Acme :: "Acme Corp" {
                         unsafe
                         PricingService.quote(sku = "x")
                         emits OrderPlaced { orderId = Order.id }
+                        // --- guarded effects: `when { … }` after a creates, a sets, an emits or a
+                        //     call. The effect happens only when its predicate holds, and the
+                        //     operation goes on either way: a precondition refuses, a guard does not.
+                        creates OrderLine { amount = 0 } when { isEmpty(Order.lines) }
+                        sets Order { placedAt = now() } when { Order.placedAt is not defined }
+                        emits OrderRejected {
+                            orderId = Order.id
+                            reason = "empty"
+                        } when { isEmpty(Order.lines) and Order.total.value = 0 }
+                        emits OrderRejected when { Order.total is not defined }
+                        StripeAdapter.refund(ref = Order.id) :: "Nothing is owed on an empty order" when { isEmpty(Order.lines) }
                     }
                 }
             }

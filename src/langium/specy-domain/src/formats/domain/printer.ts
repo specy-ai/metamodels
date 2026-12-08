@@ -466,13 +466,13 @@ export function printClause(w: IndentWriter, c: Rec): void {
             return;
         case 'creates':
         case 'sets':
-            printAssignments(w, `${c.kind} ${typeNameToken(String(c.type))}`, c.assignments as Rec[] | undefined, true);
+            printAssignments(w, `${c.kind} ${typeNameToken(String(c.type))}`, c.assignments as Rec[] | undefined, true, effectGuard(c));
             return;
         case 'emits':
-            printAssignments(w, `emits ${typeNameToken(String(c.event))}`, c.assignments as Rec[] | undefined, false);
+            printAssignments(w, `emits ${typeNameToken(String(c.event))}`, c.assignments as Rec[] | undefined, false, effectGuard(c));
             return;
         case 'serviceCall':
-            w.line(`${c.path}(${printArgs(c.args)})${describe(c.description as string | undefined)}`);
+            w.line(`${c.path}(${printArgs(c.args)})${describe(c.description as string | undefined)}${effectGuard(c)}`);
             return;
         case 'returns':
             w.line(`returns ${printExpression(c.value)}`);
@@ -487,14 +487,19 @@ export function printClause(w: IndentWriter, c: Rec): void {
     }
 }
 
-function printAssignments(w: IndentWriter, headText: string, assignments: Rec[] | undefined, braces: boolean): void {
+/** The guard of an effect clause, ` when { predicate }` after it, or nothing. */
+function effectGuard(c: Rec): string {
+    return c.when === undefined || c.when === null ? '' : ` when { ${printExpression(c.when)} }`;
+}
+
+function printAssignments(w: IndentWriter, headText: string, assignments: Rec[] | undefined, braces: boolean, guard = ''): void {
     if (!assignments?.length) {
-        w.line(braces ? `${headText} { }` : headText);
+        w.line(`${braces ? `${headText} { }` : headText}${guard}`);
         return;
     }
     w.block(headText, () => {
         for (const a of assignments) w.line(`${memberToken(String(a.field))} = ${printExpression(a.value)}`);
-    });
+    }, guard);
 }
 
 function metaOfClause(c: Rec): Record<string, unknown> | undefined {

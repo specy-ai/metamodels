@@ -33,10 +33,14 @@
  * `returns`, an enforcement `compensation` with no command, a repository with
  * no `for`, an external event with no `from`, a temporal event with no
  * `anchor`, an enum whose `values` are empty; a name that needs
- * quoting stays quoted (`@"…"`) inside a type's or a parameter's text).
+ * quoting stays quoted (`@"…"`) inside a type's or a parameter's text); 2.3.0:
+ * the guard of an effect, additive: a `creates`, `sets`, `emits` or
+ * `serviceCall` clause (a transition's `emits` included) may carry `when`, the
+ * predicate it happens under; a consumer that runs a model evaluates it, or
+ * refuses the model).
  * Consumers such as synthy pin the minimum they accept.
  */
-export const PARSER_VERSION = '2.2.0';
+export const PARSER_VERSION = '2.3.0';
 
 /**
  * The JSON Schema of the scenario document (`src/schemas/synth-scenario.schema.json`

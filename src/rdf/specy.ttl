@@ -716,7 +716,7 @@ specy:argumentMap a owl:DatatypeProperty ;
 specy:guardedBy a owl:ObjectProperty ;
     rdfs:label "guarded by"@en ;
     specy:referenceTerm "guarded by" ;
-    rdfs:comment "Super-property of the two expression guards. Never asserted: the projection asserts specy:reactionGuard or specy:firingGuard."@en .
+    rdfs:comment "Super-property of the three expression guards. Never asserted: the projection asserts specy:reactionGuard, specy:firingGuard or specy:effectGuard."@en .
 
 specy:reactionGuard a owl:ObjectProperty ;
     rdfs:subPropertyOf specy:guardedBy ;
@@ -727,6 +727,15 @@ specy:firingGuard a owl:ObjectProperty ;
     rdfs:subPropertyOf specy:guardedBy ;
     rdfs:label "firing guard"@en ;
     rdfs:comment "A predicate over entity state evaluated when a temporal event's moment arrives; false suppresses the event."@en .
+
+specy:effectGuard a owl:ObjectProperty ;
+    rdfs:subPropertyOf specy:guardedBy ;
+    rdfs:label "effect guard"@en ;
+    rdfs:comment "The guard of an effect clause of an operation, or of an event a transition raises (`creates`, `sets`, `emits` or a call, followed by `when { … }`): a predicate evaluated with the clause, on the state the clause reads; the clause takes effect only if it holds, and the operation goes on either way. One per guarded clause, in source order. The clause itself stays in specy:body; specy:guards names what it creates, sets, emits or invokes."@en .
+
+specy:guards a owl:ObjectProperty ;
+    rdfs:label "guards"@en ;
+    rdfs:comment "What the clause an effect guard is written on emits (an event), creates or sets (a type) or invokes (an operation). Absent when a call's operation did not resolve."@en .
 
 # =============================================================================
 # PROPERTIES — messages and events

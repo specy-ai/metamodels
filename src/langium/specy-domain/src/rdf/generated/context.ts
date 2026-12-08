@@ -63,6 +63,9 @@ export const CONTEXT: { '@context': Record<string, unknown> } = {
         "duplicateDetection": {
             "@type": "@vocab"
         },
+        "effectGuard": {
+            "@type": "@vocab"
+        },
         "effects": {
             "@type": "@vocab"
         },
@@ -97,6 +100,9 @@ export const CONTEXT: { '@context': Record<string, unknown> } = {
             "@type": "@vocab"
         },
         "guardedBy": {
+            "@type": "@vocab"
+        },
+        "guards": {
             "@type": "@vocab"
         },
         "handles": {
